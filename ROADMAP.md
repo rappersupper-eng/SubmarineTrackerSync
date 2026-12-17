@@ -74,6 +74,8 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 ## 0.3.0 – Gildentruhe und Materialwarnungen
 
 - [ ] Prüfen, welche Fächer nach dem Öffnen tatsächlich geladen sind. Je FC und Fach den Erfassungszeitpunkt, das meldende Mitglied und die Revision speichern. Bei veralteten, unvollständigen oder widersprüchlichen Daten die Abrechnung sperren. Alte Offline-Meldungen dürfen frische Bestände nicht ersetzen.
+- [ ] Gegenstände über die numerische FFXIV-Item-ID erkennen. Für den Katalog die Basis-ID verwenden und relevante Qualitätsmerkmale separat erfassen. Normal- und EX-Schmuck als eigene Item-IDs führen. Keine Zuordnung über Namen, Präfixe oder Chattexte.
+- [ ] Supabase speichert Bestände und Grenzwerte pro FC und Item-ID. Die Clients ermitteln Namen lokal über die Item-Tabelle in der jeweiligen Spielsprache (DE, EN, FR, JA). Das gilt für Lager, Overlay, Chat und Abrechnung. Fehlt ein Name, „Item #ID“ anzeigen und die Menge erhalten. Keine ungeprüften Verkaufspreise in Abrechnungen übernehmen.
 - [ ] Unter `/slager` Menge, NPC-Stückwert, Einzelwerte und Gesamtwert je FC anzeigen. Die acht Item-IDs und Werte anhand der Spieldaten prüfen. Ein zentraler Katalog versorgt Lager und Abrechnung.
 - [ ] Treibstoff (10155) und Reparaturmaterial (10373) separat erfassen. Beide zählen nicht zum Beutewert. Pro FC und Material einen gemeinsamen Mindestbestand speichern. Null deaktiviert die Überwachung.
 - [ ] Nur bei bestätigtem Bestand **unter** dem Grenzwert eine rote Overlaywarnung anzeigen, auch bei eingeklappter FC. Beim Unterschreiten einmal im Chat melden. Bei Erreichen des Grenzwerts Warnung entfernen und erneute Meldung ermöglichen. Fehlende Fächer lösen keinen Nullalarm aus.
@@ -84,6 +86,8 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 | Geborgener Ring | 8.000 | 27.000 |
 | Geborgener Armreif | 9.000 | 28.500 |
 | Geborgener Ohrring | 10.000 | 30.000 |
+
+**Sprachtest:** Dieselbe Truhe mit deutschem und englischem Client erfassen, anschließend französische und japanische Darstellung prüfen. Pro Item-ID müssen Bestand, Schwellenwert und Gil-Wert identisch bleiben. Sprachwechsel dürfen weder doppelte Positionen noch neue Warnungen erzeugen.
 
 **Abnahme:** Bei Grenze 100 die Folge 100 → 99 → 90 → 100 → 99 testen. Das ergibt zwei Chatwarnungen. Zusätzlich mit eingeschränkten Truhenrechten, Entnahmen und gleichzeitig geöffneten Truhen in zwei Clients testen. Eine Verschiebung zwischen Fächern darf keine doppelte Beute erzeugen.
 
