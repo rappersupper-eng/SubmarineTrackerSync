@@ -4,9 +4,10 @@ Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Nur 
 
 ## Einrichtung
 
-1. Im eigenen Supabase-Projekt Supabase/supabase.sql im SQL-Editor ausführen. test.sql ist nur für eine leere lokale Testdatenbank mit den Rollen anon und authenticated vorgesehen.
+1. Nur die Teamleitung richtet Supabase ein. Im eigenen Supabase-Projekt Supabase/supabase.sql im SQL-Editor ausführen. test.sql ist nur für eine leere lokale Testdatenbank mit den Rollen anon und authenticated vorgesehen.
 2. Unter GitHub Actions den Build öffnen und das Artefakt entpacken. Alternativ mit passender Dalamud-Entwicklungsumgebung und .NET 10 über `dotnet build -c Release` bauen. Alle DLLs im Ausgabeordner zusammenlassen und SubmarineTrackerSync.dll in Dalamud als Entwicklungsplugin eintragen. Das Originalplugin bleibt aktiv.
-3. Über /stsync die Projekt-ID (Teil vor .supabase.co) und den Publishable Key eintragen. Keine Secret- oder service_role-Schlüssel verwenden. Eine Person erstellt ein Team und kopiert den Code. Die anderen tragen dieselbe Projekt-ID und denselben Publishable Key ein und treten mit dem Code bei.
+3. **Teamleitung** öffnet /stsync → Neues Team erstellen, trägt die Projekt-ID und den öffentlichen Publishable Key ein und erstellt das Team. Keine Secret- oder service_role-Schlüssel verwenden. Mit **Einladung kopieren** die gesamte STS1-Einladung privat teilen. Bereits verbundene Teams können nach dem Update direkt eine Einladung kopieren.
+   **Mitglieder** brauchen nur das Plugin mit aktivem Tracker. In /stsync die Einladung mit Strg+V einfügen und **Team beitreten** anklicken. Die Verbindung wird nach erfolgreichem Beitritt lokal gespeichert. Die Einladung enthält Projekt-ID, öffentlichen Schlüssel und geheimen Teamcode im Klartext. Jedes Mitglied kann sie weitergeben. Nur vertrauenswürdige Einladungen verwenden.
 4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. /stteam öffnet das Overlay.
 5. Mit zwei Installationen testen. Nach einer Änderung im Original bis zu zwei Abrufintervalle warten, dann auf beiden PCs Level und Timer vergleichen. Original deaktivieren und prüfen, dass die Anzeige pausiert.
 
@@ -18,7 +19,7 @@ Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfig
 
 Unter **/stsync → Sync-Intervalle** kannst du den regulären Abruf und die Wartezeit nach einem Fehler separat von 5 bis 600 Sekunden einstellen. Mit **Intervalle speichern** gelten die Werte auf diesem PC auch nach einem Neustart. **Standardwerte** stellt 15 Sekunden für den Abruf und 30 Sekunden für die Wiederholung ein. Anschließend speichern.
 
-Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen die Zahl der Supabase-Anfragen. Die Timer im Overlay laufen unabhängig davon weiter. Bei einem fehlgeschlagenen ersten Beitritt bitte den Code prüfen und erneut beitreten.
+Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen die Zahl der Supabase-Anfragen. Die Timer im Overlay laufen unabhängig davon weiter. Bei einem fehlgeschlagenen ersten Beitritt bitte die Einladung prüfen und erneut beitreten.
 
 Beim Start zählt der lokale Stand nur als Vergleichsbasis. Während das Zusatzplugin aus ist, vorgenommene Änderungen werden deshalb nicht automatisch nachgetragen. Bei gleichzeitigen Updates derselben FC gewinnt die zuerst angenommene Version. Der andere Client meldet den Konflikt. Noch ausstehende Änderungen gehen beim Entladen verloren.
 

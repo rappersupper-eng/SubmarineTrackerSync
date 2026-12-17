@@ -104,7 +104,7 @@ public sealed class Plugin : IDalamudPlugin
                     : "Daten nicht lesbar. Tracker-Datenbank und Supabase prüfen.";
                 if (connecting)
                 {
-                    input=config.Code;
+                    input=Invitation();
                     config.Code="";
                     service?.Dispose();
                     service=null;
@@ -140,6 +140,12 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.End();
         }
     }
+    private string Invitation() => $"STS1:{config.Project}:{config.Key}:{config.Code}";
+
+    private static bool ValidProject(string project,string key) =>
+        Regex.IsMatch(project,@"\A[a-z0-9]{10,40}\z") &&
+        Regex.IsMatch(key,@"\Asb_publishable_[A-Za-z0-9_-]{10,480}\z");
+
     private void Main()
     {
         ImGui.TextUnformatted(status);
@@ -164,27 +170,45 @@ public sealed class Plugin : IDalamudPlugin
         }
         if (config.Code=="")
         {
-            ImGui.InputText("Projekt-ID",ref config.Project,64);
-            ImGui.InputText("Publishable Key",ref config.Key,512);
-            ImGui.InputText("Teamcode",ref input,80,ImGuiInputTextFlags.Password);
-            if (!Regex.IsMatch(config.Project,"^[a-z0-9]{10,40}$") || !config.Key.StartsWith("sb_publishable_"))
+            ImGui.TextUnformatted("Einladung aus der Zwischenablage mit Strg+V einfügen.");
+            ImGui.InputText("Einladung",ref input,1024,ImGuiInputTextFlags.Password);
+            if (ImGui.Button("Team beitreten"))
             {
-                ImGui.TextUnformatted("Supabase-Projekt-ID und Publishable Key eintragen.");
+                var parts=input.Trim().Split(':');
+                if (parts.Length!=4 || parts[0]!="STS1" || !ValidProject(parts[1],parts[2])
+                    || parts[3].Length!=64 || !parts[3].All(Uri.IsHexDigit))
+                {
+                    status="Ungültige Einladung. Bitte die vollständige STS1-Einladung kopieren.";
+                    return;
+                }
+                config.Project=parts[1];
+                config.Key=parts[2];
+                config.Code=parts[3].ToUpperInvariant();
+                connecting=true;
+                Start();
                 return;
             }
-            var create=ImGui.Button("Team erstellen");
-            ImGui.SameLine();
-            if (create || ImGui.Button("Beitreten"))
+            if (ImGui.CollapsingHeader("Neues Team erstellen (Teamleitung)"))
             {
-                if (!create && (input.Length!=64 || !input.All(Uri.IsHexDigit)))
-                {status="Der Code braucht 64 Hex-Zeichen.";return;}
-                config.Code=create?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)):input.ToUpperInvariant();
-                connecting=true;
-                Start(create);
+                ImGui.InputText("Projekt-ID",ref config.Project,64);
+                ImGui.InputText("Publishable Key",ref config.Key,512);
+                if (ImGui.Button("Team erstellen"))
+                {
+                    config.Project=config.Project.Trim();
+                    config.Key=config.Key.Trim();
+                    if (!ValidProject(config.Project,config.Key))
+                    {
+                        status="Projekt-ID und öffentlichen sb_publishable_ Schlüssel prüfen.";
+                        return;
+                    }
+                    config.Code=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                    connecting=true;
+                    Start(true);
+                }
             }
             return;
         }
-        if (ImGui.Button("Code kopieren")) ImGui.SetClipboardText(config.Code);
+        if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
         ImGui.SameLine();
         if (ImGui.Button("Overlay")) overlay=!overlay;
         ImGui.SameLine();
