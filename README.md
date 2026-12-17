@@ -12,7 +12,7 @@ Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliede
 
 ## Team und Anzeige
 
-**Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. `/stteam` funktioniert weiterhin manuell.
+**Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. Mit `/sus` oder `/stteam` kannst du das Overlay jederzeit ein- und ausblenden. Ist `/sus` bereits belegt, verwende `/stteam`.
 
 In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Alle Mitglieder können den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
 
@@ -32,7 +32,7 @@ In `/xlsettings` unter **Experimental → Custom Plugin Repositories** diese URL
 2. Alle Mitglieder installieren das Zusatzplugin wie oben beschrieben. Für Updates bleibt die Repository-URL gleich.
 3. **Teamleitung** öffnet /stsync → Neues Team erstellen, trägt die Projekt-ID und den öffentlichen Publishable Key ein und erstellt das Team. Keine Secret- oder service_role-Schlüssel verwenden. Mit **Einladung kopieren** die gesamte STS1-Einladung privat teilen. Bereits verbundene Teams können nach dem Update direkt eine Einladung kopieren.
    **Mitglieder** brauchen nur das Plugin mit aktivem Tracker. In /stsync die Einladung mit Strg+V einfügen und **Team beitreten** anklicken. Die Verbindung wird nach erfolgreichem Beitritt lokal gespeichert. Die Einladung enthält Projekt-ID, öffentlichen Schlüssel und geheimen Teamcode im Klartext. Jedes Mitglied kann sie weitergeben. Nur vertrauenswürdige Einladungen verwenden.
-4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. /stteam öffnet das Overlay.
+4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. `/sus` und `/stteam` öffnen und schließen das Overlay.
 5. Mit zwei Installationen testen. Nach einer Änderung im Original bis zu zwei Abrufintervalle warten, dann auf beiden PCs Level und Timer vergleichen. Original deaktivieren und prüfen, dass die Anzeige pausiert.
 
 ## Grenzen

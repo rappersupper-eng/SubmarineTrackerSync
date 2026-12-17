@@ -3,7 +3,7 @@
   "Name": "Submarine Tracker Sync",
   "InternalName": "SubmarineTrackerSync",
   "Punchline": "Gemeinsame U-Boot-Timer und Level für bis zu zehn FCs.",
-  "Description": "Benötigt SubmarineTracker. /stsync öffnet die Teamverwaltung, /stteam das Overlay.",
+  "Description": "Benötigt SubmarineTracker. /stsync öffnet die Teamverwaltung, /sus oder /stteam das Overlay.",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any"
 }

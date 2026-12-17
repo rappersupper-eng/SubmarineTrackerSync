@@ -27,6 +27,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly Config config;
     private readonly string path;
+    private readonly bool susRegistered;
     private bool open, overlay, active;
     private Service? service;
     private Service.Snapshot? state;
@@ -59,7 +60,9 @@ public sealed class Plugin : IDalamudPlugin
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
         commands.AddHandler("/stsync",new CommandInfo((_,_)=>open=!open){HelpMessage="Teamverwaltung"});
-        commands.AddHandler("/stteam",new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay"});
+        var toggleOverlay = new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay ein- oder ausblenden"};
+        commands.AddHandler("/stteam",toggleOverlay);
+        susRegistered = commands.AddHandler("/sus",toggleOverlay);
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Show;
         pi.UiBuilder.OpenMainUi+=Show;
@@ -88,6 +91,7 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
         commands.RemoveHandler("/stsync");
+        if (susRegistered) commands.RemoveHandler("/sus");
         commands.RemoveHandler("/stteam");
         Stop();
     }
