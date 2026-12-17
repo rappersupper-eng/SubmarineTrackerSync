@@ -16,6 +16,10 @@ Der Code liegt in der lokalen Plugin-Konfiguration. Jeder mit dem Code hat Lese-
 
 Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfigurationsordner schreibgeschützt. Übertragen werden FC-ID, Boot-ID, Level, Rückkehrzeit und technische Zugangsdaten und Revisionen. Nummerierung nach Boot-ID. Schemaänderungen des Originals können Anpassungen erfordern.
 
-Abruf alle 15 Sekunden, Wiederholung nach Fehlern nach 30 Sekunden. Beim Start zählt der lokale Stand nur als Vergleichsbasis. Während das Zusatzplugin aus ist, vorgenommene Änderungen werden deshalb nicht automatisch nachgetragen. Bei gleichzeitigen Updates derselben FC gewinnt die zuerst angenommene Version. Der andere Client meldet den Konflikt. Noch ausstehende Änderungen gehen beim Entladen verloren.
+Unter **/stsync → Sync-Intervalle** kannst du den regulären Abruf und die Wartezeit nach einem Fehler separat von 5 bis 600 Sekunden einstellen. Mit **Intervalle speichern** gelten die Werte auf diesem PC auch nach einem Neustart. **Standardwerte** stellt 15 Sekunden für den Abruf und 30 Sekunden für die Wiederholung ein. Anschließend speichern.
+
+Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen die Zahl der Supabase-Anfragen. Die Timer im Overlay laufen unabhängig davon weiter. Bei einem fehlgeschlagenen ersten Beitritt bitte den Code prüfen und erneut beitreten.
+
+Beim Start zählt der lokale Stand nur als Vergleichsbasis. Während das Zusatzplugin aus ist, vorgenommene Änderungen werden deshalb nicht automatisch nachgetragen. Bei gleichzeitigen Updates derselben FC gewinnt die zuerst angenommene Version. Der andere Client meldet den Konflikt. Noch ausstehende Änderungen gehen beim Entladen verloren.
 
 Geprüft wurden C#-Syntax, SQLite-Abfrage mit Testdaten und PostgreSQL-Funktion lokal. Build, Live-Supabase und Ingame-Test offen.

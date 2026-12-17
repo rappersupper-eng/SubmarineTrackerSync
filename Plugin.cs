@@ -12,6 +12,7 @@ namespace SubmarineTrackerSync;
 public class Config : IPluginConfiguration
 {
     public int Version {get;set;}=1;
+    public int PollSeconds = 15, RetrySeconds = 30;
     public string Project="", Key="", Code="";
 }
 
@@ -26,7 +27,10 @@ public sealed class Plugin : IDalamudPlugin
     private Service? service;
     private Service.Snapshot? state;
     private Task<Service.Snapshot>? job;
-    private long next,check;
+    private long lastCompleted,check;
+    private bool retry;
+    private int pollDraft, retryDraft;
+    private long DelayMs => 1000L * (retry ? config.RetrySeconds : config.PollSeconds);
     private string input="",status="",warning="";
     private bool connecting;
 
@@ -36,6 +40,8 @@ public sealed class Plugin : IDalamudPlugin
         this.commands=commands;
         this.framework=framework;
         config=pi.GetPluginConfig() as Config??new Config();
+        pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
+        retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
         commands.AddHandler("/stsync",new CommandInfo((_,_)=>open=!open){HelpMessage="Teamverwaltung"});
         commands.AddHandler("/stteam",new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay"});
@@ -52,7 +58,7 @@ public sealed class Plugin : IDalamudPlugin
         job=null;
         state=null;
         connecting=false;
-        next=0;
+        lastCompleted=0;
         status=warning="";
     }
     public void Dispose()
@@ -89,7 +95,7 @@ public sealed class Plugin : IDalamudPlugin
                 if (state.Warning!="") warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
                 status=$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
-                next=now+15000;
+                retry=false;
             }
             catch (Exception ex)
             {
@@ -103,12 +109,13 @@ public sealed class Plugin : IDalamudPlugin
                     service?.Dispose();
                     service=null;
                 }
-                next=now+30000;
+                retry=true;
             }
+            lastCompleted=now;
             job=null;
             connecting=false;
         }
-        if (job==null && config.Code!="" && now>=next) Start();
+        if (job==null && config.Code!="" && (lastCompleted==0 || now-lastCompleted>=DelayMs)) Start();
     }
     private void Draw()
     {
@@ -137,6 +144,24 @@ public sealed class Plugin : IDalamudPlugin
     {
         ImGui.TextUnformatted(status);
         if (connecting) { ImGui.TextUnformatted("Verbinde ..."); return; }
+        if (ImGui.CollapsingHeader("Sync-Intervalle"))
+        {
+            ImGui.SliderInt("Abruf (Sekunden)", ref pollDraft, 5, 600);
+            ImGui.SliderInt("Nach Fehler (Sekunden)", ref retryDraft, 5, 600);
+            if (ImGui.Button("Standardwerte"))
+            {
+                pollDraft=15;
+                retryDraft=30;
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Intervalle speichern"))
+            {
+                config.PollSeconds=pollDraft=Math.Clamp(pollDraft,5,600);
+                config.RetrySeconds=retryDraft=Math.Clamp(retryDraft,5,600);
+                pi.SavePluginConfig(config);
+            }
+            ImGui.TextUnformatted($"Aktiv: Abruf alle {config.PollSeconds} s, nach Fehlern {config.RetrySeconds} s");
+        }
         if (config.Code=="")
         {
             ImGui.InputText("Projekt-ID",ref config.Project,64);
