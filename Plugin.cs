@@ -15,6 +15,7 @@ public class Config : IPluginConfiguration
 {
     public int Version {get;set;}=1;
     public string MemberToken="", Alias="";
+    public bool OverlayPinned;
     public bool AutoOpenOnReturn = true;
     public int PollSeconds = 15, RetrySeconds = 30;
     public string Project="", Key="", Code="";
@@ -205,21 +206,100 @@ public sealed class Plugin : IDalamudPlugin
             if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
             ImGui.End();
         }
-        if (overlay)
+        if (overlay) DrawOverlay();
+    }
+
+    private void PinControl()
+    {
+        if (ImGui.Checkbox("Anpinnen",ref config.OverlayPinned))
+            pi.SavePluginConfig(config);
+        if (ImGui.IsItemHovered())
         {
-            ImGui.SetNextWindowSize(new System.Numerics.Vector2(365,350),ImGuiCond.FirstUseEver);
-            if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay))
-            {
-                ImGui.TextUnformatted(!active?"SubmarineTracker inaktiv":status==""?"Team über /stsync verbinden":status);
-                if (active)
-                {
-                    OverlayNotes();
-                    Fleet(true);
-                }
-            }
-            ImGui.End();
+            ImGui.BeginTooltip();
+            ImGui.TextUnformatted("Position und Größe des Overlays fixieren. Auch unter /stsync lösbar.");
+            ImGui.EndTooltip();
         }
     }
+
+    private void DrawOverlay()
+    {
+        var flags=config.OverlayPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
+        var unit=ImGui.GetFontSize();
+        ImGui.SetNextWindowSize(new Vector2(30*unit,23*unit),ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(21*unit,8*unit),new Vector2(float.MaxValue));
+        if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay,flags))
+        {
+            PinControl();
+            if (active && state!=null)
+            {
+                ImGui.SameLine();
+                ImGui.TextUnformatted($"{state.Team.Count} FCs  ·  {state.Team.Values.Sum(g=>g.Boats.Length)} Boote");
+            }
+            ImGui.PushTextWrapPos(0f);
+            if (!active) ImGui.TextUnformatted("SubmarineTracker inaktiv");
+            else if (!HasName(config.Alias)) ImGui.TextUnformatted("Anzeigenamen unter /stsync speichern");
+            else if (state==null || retry)
+                ImGui.TextUnformatted(status==""?"Team über /stsync verbinden":status);
+            ImGui.PopTextWrapPos();
+            if (active && state!=null)
+            {
+                Fleet(true);
+                OverlayNotes();
+                if (!retry && lastCompleted>0)
+                {
+                    ImGui.Separator();
+                    ImGui.TextUnformatted($"Abgleich vor {Math.Max(0,(Environment.TickCount64-lastCompleted)/1000)} s");
+                }
+            }
+        }
+        ImGui.End();
+    }
+
+    private void OverlayRows(ulong id,Group g,long now)
+    {
+        var unit=ImGui.GetFontSize();
+        var wide=ImGui.GetContentRegionAvail().X>=27*unit;
+        if (!ImGui.BeginTable($"##boats{id}",wide?4:3,ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+        ImGui.TableSetupColumn("U-Boot",ImGuiTableColumnFlags.WidthStretch,1.3f);
+        ImGui.TableSetupColumn("Lv.",ImGuiTableColumnFlags.WidthFixed,2.4f*unit);
+        ImGui.TableSetupColumn("Rückkehr",ImGuiTableColumnFlags.WidthFixed,5.9f*unit);
+        if (wide) ImGui.TableSetupColumn("Melder",ImGuiTableColumnFlags.WidthStretch,1f);
+        ImGui.TableHeadersRow();
+        for (int i=0;i<g.Boats.Length;i++)
+        {
+            var b=g.Boats[i];
+            var name=g.Labels?.GetValueOrDefault(b.Id) ?? state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(b.Id) ?? $"Boot {i+1}";
+            var report=g.Pickups?.GetValueOrDefault(b.Id);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(name);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(b.Rank.ToString());
+            ImGui.TableNextColumn();
+            var color=b.Return==0 ? new Vector4(.72f,.78f,.85f,1f) :
+                b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.8f,.48f,1f);
+            ImGui.PushStyleColor(ImGuiCol.Text,color);
+            ImGui.TextUnformatted(Time(b.Return,now));
+            ImGui.PopStyleColor();
+            var hover=ImGui.IsItemHovered();
+            if (wide)
+            {
+                ImGui.TableNextColumn();
+                ImGui.TextUnformatted(report==null?"–":state?.Members.GetValueOrDefault(report.Member)??report.By);
+                hover|=ImGui.IsItemHovered();
+            }
+            if (hover)
+            {
+                ImGui.BeginTooltip();
+                ImGui.TextUnformatted(name);
+                if (b.Return!=0) ImGui.TextUnformatted($"Rückkehr: {DateTimeOffset.FromUnixTimeSeconds(b.Return).ToLocalTime():dd.MM. HH:mm:ss}");
+                ImGui.TextUnformatted(report==null?"Keine Abholmeldung":"Abholmeldung: "+ReportText(report));
+                ImGui.EndTooltip();
+            }
+        }
+        ImGui.EndTable();
+    }
+
     private static bool HasName(string value) =>
         !string.IsNullOrWhiteSpace(value) && !value.Contains('#') && !value.Any(char.IsControl)
         && value.Trim().EnumerateRunes().Count()<=32;
@@ -288,6 +368,7 @@ public sealed class Plugin : IDalamudPlugin
             if (config.Code!="") Start();
         }
         if (!HasName(config.Alias)) return;
+        PinControl();
         if (ImGui.Checkbox("Overlay bei Rückkehr automatisch öffnen",ref config.AutoOpenOnReturn))
             pi.SavePluginConfig(config);
         if (ImGui.CollapsingHeader("Sync-Intervalle"))
@@ -430,8 +511,8 @@ public sealed class Plugin : IDalamudPlugin
         int ready=boats.Count(b=>b.Return<=now);
         var color=ready==boats.Length ? new Vector4(.12549f,.74902f,.33333f,.6f)
             : ready>0 ? new Vector4(1f,.81569f,.27451f,.6f) : new Vector4(.85882f,.22745f,.20392f,.6f);
-        string info=ready==boats.Length ? "Fertig" : ready>0 ? $"{ready}/{boats.Length} fertig"
-            : Time(boats.Min(b=>b.Return),now);
+        string info=$"{ready}/{boats.Length} bereit";
+        if (ready<boats.Length) info+="  ·  "+Time(boats.Where(b=>b.Return>now).Min(b=>b.Return),now);
         ImGui.PushStyleColor(ImGuiCol.Header,color);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered,color with { W=.82f });
         ImGui.PushStyleColor(ImGuiCol.HeaderActive,color with { W=1f });
@@ -462,6 +543,11 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var (id,g) in state.Team.OrderBy(x=>Label(x.Key,x.Value)))
         {
             if (!Header($"fc{id}",Label(id,g),g.Boats,now)) continue;
+            if (compact)
+            {
+                OverlayRows(id,g,now);
+                continue;
+            }
             int index=0;
             foreach (var b in g.Boats)
             {
@@ -474,13 +560,7 @@ public sealed class Plugin : IDalamudPlugin
                 ImGui.PopStyleColor();
                 if (g.Pickups?.GetValueOrDefault(b.Id) is { } report)
                 {
-                    if (!compact) ImGui.TextUnformatted("Abholmeldung: "+ReportText(report));
-                    else if (ImGui.IsItemHovered())
-                    {
-                        ImGui.BeginTooltip();
-                        ImGui.TextUnformatted("Abholmeldung: "+ReportText(report));
-                        ImGui.EndTooltip();
-                    }
+                    ImGui.TextUnformatted("Abholmeldung: "+ReportText(report));
                 }
             }
         }
