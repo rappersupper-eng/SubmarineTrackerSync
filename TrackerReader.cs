@@ -4,11 +4,34 @@ using MessagePack;
 namespace SubmarineTrackerSync;
 
 internal record Boat(uint Id, ushort Rank, uint Return);
-internal record Group(int Rev, Boat[] Boats, Dictionary<uint,string>? Labels=null);
-internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName);
+internal record Pickup(long At,string By,string Member);
+internal record Report(ulong Fc,uint Boat,long At);
+internal record Group(int Rev, Boat[] Boats, Dictionary<uint,string>? Labels=null, Dictionary<uint,Pickup>? Pickups=null);
+internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName, Dictionary<string,string>? Members=null);
 
 internal static class TrackerReader
 {
+    // Row IDs are local cursors. No inventory or item data is read.
+    internal static (long Cursor,List<Report> Reports) ReportsAfter(string path,long? cursor)
+    {
+        using var db=new SQLiteConnection(new SQLiteConnectionStringBuilder
+            {DataSource=path,ReadOnly=true,FailIfMissing=true,Pooling=false}.ConnectionString);
+        db.Open();
+        using var cmd=db.CreateCommand();
+        cmd.CommandTimeout=2;
+        cmd.CommandText="SELECT coalesce(max(rowid),0) FROM loot";
+        var end=Convert.ToInt64(cmd.ExecuteScalar());
+        var reports=new List<Report>();
+        if (cursor==null || end<=cursor.Value) return (end,reports);
+        cmd.CommandText="SELECT FreeCompanyId,SubmarineId,max([Date]) FROM loot WHERE rowid>@start AND rowid<=@end GROUP BY FreeCompanyId,SubmarineId";
+        cmd.Parameters.AddWithValue("@start",cursor.Value);
+        cmd.Parameters.AddWithValue("@end",end);
+        using var reader=cmd.ExecuteReader();
+        while (reader.Read()) reports.Add(new Report(MessagePackSerializer.Deserialize<ulong>((byte[])reader.GetValue(0)),
+            checked((uint)reader.GetInt64(1)),reader.GetInt64(2)));
+        return (end,reports);
+    }
+
     internal static Dictionary<ulong, Group> Read(string path)
     {
         var settings = new SQLiteConnectionStringBuilder

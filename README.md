@@ -2,6 +2,12 @@
 
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
+## Mitglieder und Abholmeldungen
+
+Unter `/stsync` → **Mitglieder** den eigenen Anzeigenamen speichern. Pro Installation wird nach der Verbindung ein Eintrag mit einem zufällig abgeleiteten Kürzel angelegt. Erst nach dem Update und dem ersten Abruf erscheinen bisherige Mitglieder. Alle Einträge bleiben auch offline sichtbar. **Team verlassen** entfernt den eigenen Eintrag, **Lokal trennen** behält ihn. Einladungen bleiben gültig. Namen sind selbst gewählt und keine verifizierten Spielidentitäten.
+
+Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliederliste. Im Overlay den Mauszeiger über die Zeit halten. Ein neuer lokaler Reisebericht in der loot-Tabelle des Originaltrackers gilt als Meldung der Installation. Gespeichert werden nur der letzte Melder und Zeitpunkt je Boot, keine Gegenstände. Ohne neue lokale Berichte während der Verbindung gibt es keine Zuordnung. Gleichzeitige Beobachter oder importierte Daten können die Zuordnung verfälschen.
+
 ## Team und Anzeige
 
 **Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. `/stteam` funktioniert weiterhin manuell.

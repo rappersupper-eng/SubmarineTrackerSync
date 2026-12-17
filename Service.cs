@@ -1,40 +1,49 @@
 using System.Net.Http.Json;
 namespace SubmarineTrackerSync;
 
-internal sealed class Service(string path, string project, string key, string code) : IDisposable
+internal sealed class Service(string path, string project, string key, string code,string token) : IDisposable
 {
     private readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect=false })
         { Timeout=TimeSpan.FromSeconds(12) };
     private Dictionary<ulong,Group>? last;
+    private Dictionary<string,string> members=new();
+    private long? cursor;
+    private readonly long since=DateTimeOffset.UtcNow.ToUnixTimeSeconds()-2;
     private string title="";
     private readonly Dictionary<ulong,Group> pending = new();
     private Dictionary<ulong,Group> fleet = new();
-    private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null)
+    private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post,
             $"https://{project}.supabase.co/rest/v1/rpc/stracker_sync");
         req.Headers.Add("apikey",key);
         req.Content=JsonContent.Create(new { secret=code,action,fc=name??id.ToString(),rev=group?.Rev??0,
-            boats=action=="labels"?(object?)group?.Labels:group?.Boats }, options:new System.Text.Json.JsonSerializerOptions());
+            boats=payload??(action=="labels"?(object?)group?.Labels:group?.Boats) }, options:new System.Text.Json.JsonSerializerOptions());
         using var res=await client.SendAsync(req).ConfigureAwait(false);
         res.EnsureSuccessStatusCode();
         var reply=await res.Content.ReadFromJsonAsync<Reply>().ConfigureAwait(false) ?? throw new InvalidDataException();
+        members=reply.Members??new();
         title=reply.TeamName??"";
         return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title);
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members);
 
     // One background operation at a time. Never publish a startup snapshot automatically.
-    internal async Task<Snapshot> Poll(bool create, ulong share,string? name)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave)
     {
+        if (leave)
+        {
+            await Rpc("leave",payload:new { Token=token });
+            return new(new(),new(),"","",new());
+        }
         var local=TrackerReader.Read(path);
         if (last == null)
         {
             fleet=(await Rpc(create?"create":"read",name:name??"")).Fleet;
             last=local;
             await SyncNames(local);
-            return new(local,fleet,"",title);
+            return await WithReports(local,alias,"");
         }
         if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
         foreach (var (id,entry) in local)
@@ -62,7 +71,34 @@ internal sealed class Service(string path, string project, string key, string co
         }
         await SyncNames(local);
         last=local;
-        return new(local,fleet,warning,title);
+        return await WithReports(local,alias,warning);
+    }
+    private async Task<Snapshot> WithReports(Dictionary<ulong,Group> local,string alias,string warning)
+    {
+        try
+        {
+            var id=MemberId(code,token);
+            if (members.GetValueOrDefault(id)!=alias)
+                fleet=(await Rpc("member",name:alias,payload:new {Token=token})).Fleet;
+            var (end,reports)=TrackerReader.ReportsAfter(path,cursor);
+            foreach (var r in reports)
+            {
+                if (r.At<since || r.At<DateTimeOffset.UtcNow.ToUnixTimeSeconds()-86300 ||
+                    !fleet.TryGetValue(r.Fc,out var g) || !g.Boats.Any(b=>b.Id==r.Boat)) continue;
+                fleet=(await Rpc("pickup",r.Fc,payload:new {Token=token,r.Boat,r.At})).Fleet;
+            }
+            cursor=end;
+        }
+        catch (Exception)
+        {
+            warning="Mitglieder oder Abholmeldungen nicht synchronisiert. Datenbankversion prüfen.";
+        }
+        return new(local,fleet,warning,title,members);
+    }
+    internal static string MemberId(string secret,string token)
+    {
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(secret+token))).ToLowerInvariant();
     }
     private async Task SyncNames(Dictionary<ulong,Group> local)
     {

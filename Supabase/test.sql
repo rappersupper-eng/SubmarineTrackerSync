@@ -36,5 +36,15 @@ begin
  r:=public.stracker_sync(a,'write','2',2,boats);
  assert r#>>'{Fleet,2,Labels,0}'='True@Shiva';
  assert r#>>'{Fleet,2,Boats,0,Rank}'='102';
+ r:=public.stracker_sync(a,'member','Alex',0,jsonb_build_object('Token',repeat('C',64)));
+ assert (select count(*) from jsonb_object_keys(r->'Members'))=1;
+ r:=public.stracker_sync(a,'pickup','2',0,jsonb_build_object('Token',repeat('C',64),'Boat',1,'At',floor(extract(epoch from now()))));
+ assert r#>>'{Fleet,2,Pickups,1,By}'='Alex';
+ assert r#>>'{Fleet,2,Rev}'='3';
+ r:=public.stracker_sync(a,'pickup','2',0,jsonb_build_object('Token',repeat('C',64),'Boat',1,'At',floor(extract(epoch from now()))-100));
+ assert (r#>>'{Fleet,2,Pickups,1,At}')::bigint=floor(extract(epoch from now()));
+ assert public.stracker_sync(b,'read','',0,null)->'Members'='{}';
+ r:=public.stracker_sync(a,'leave','',0,jsonb_build_object('Token',repeat('C',64)));
+ assert r->'Members'='{}';
  raise notice 'TESTS OK';
 end $$;
