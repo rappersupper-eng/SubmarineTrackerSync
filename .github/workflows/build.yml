@@ -1,9 +1,21 @@
 name: Build
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.cs'
+      - '**.csproj'
+      - 'SubmarineTrackerSync.json'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+concurrency:
+  group: plugin-release
+  cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   plugin:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,9 +28,35 @@ jobs:
           Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/stg/latest.zip -OutFile "$env:RUNNER_TEMP/dalamud.zip"
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
-          dotnet build SubmarineTrackerSync.csproj -c Release -o output
+          dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=0.1.0.$env:GITHUB_RUN_NUMBER -p:AssemblyVersion=0.1.0.$env:GITHUB_RUN_NUMBER
       - uses: actions/upload-artifact@v4
         with:
           name: SubmarineTrackerSync
           path: output/
           if-no-files-found: error
+
+      - name: Publish Dalamud repository and packaged plugin
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'SubmarineTrackerSync'
+          $zip = "output/$name/latest.zip"
+          Expand-Archive $zip "$env:RUNNER_TEMP/package"
+          $dir = "$env:RUNNER_TEMP/package"
+          $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
+          $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
+          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "0.1.0.$env:GITHUB_RUN_NUMBER") { throw "Package identity mismatch: $version" }
+          $tag = "v$version"
+          $base = "https://github.com/$env:GITHUB_REPOSITORY"
+          $url = "$base/releases/download/$tag/latest.zip"
+          $m.RepoUrl = $base
+          $m.LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+          $m.DownloadCount = 0
+          $m.DownloadLinkInstall = $url
+          $m.DownloadLinkUpdate = $url
+          $m.DownloadLinkTesting = $url
+          ConvertTo-Json -InputObject @($m) -Depth 12 | Set-Content repo.json -Encoding utf8NoBOM
+          gh release create $tag $zip repo.json --target $env:GITHUB_SHA --title "$name $version" --latest --notes "Dalamud repository: $base/releases/latest/download/repo.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
