@@ -27,7 +27,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly Config config;
     private readonly string path;
-    private readonly bool susRegistered;
+    private readonly bool susRegistered, snRegistered;
+    private bool noteOpen;
+    private string noteFeedback="";
     private bool open, overlay, active;
     private Service? service;
     private Service.Snapshot? state;
@@ -63,6 +65,8 @@ public sealed class Plugin : IDalamudPlugin
         var toggleOverlay = new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay ein- oder ausblenden"};
         commands.AddHandler("/stteam",toggleOverlay);
         susRegistered = commands.AddHandler("/sus",toggleOverlay);
+        snRegistered=commands.AddHandler("/sn",new CommandInfo((_,_)=>noteOpen=true){HelpMessage="Eigene Teamnotiz bearbeiten"});
+        if (config.Code!="" && !HasName(config.Alias)) open=true;
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Show;
         pi.UiBuilder.OpenMainUi+=Show;
@@ -75,7 +79,7 @@ public sealed class Plugin : IDalamudPlugin
         service=null;
         job=null;
         state=null;
-        noteDraft="";
+        noteFeedback=noteDraft="";
         noteDirty=savingNote=false;
         leaving=false;
         nextReturn=long.MaxValue;
@@ -91,15 +95,16 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
         commands.RemoveHandler("/stsync");
+        if (snRegistered) commands.RemoveHandler("/sn");
         if (susRegistered) commands.RemoveHandler("/sus");
         commands.RemoveHandler("/stteam");
         Stop();
     }
     private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null)
     {
-        if (!active || job!=null) return;
+        if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
-        var alias=config.Alias=="" ? "Mitglied "+Service.MemberId(config.Code,config.MemberToken)[..6] : config.Alias;
+        var alias=config.Alias.Trim();
         leaving=leave;
         savingNote=note!=null;
         job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note));
@@ -144,6 +149,7 @@ public sealed class Plugin : IDalamudPlugin
                     pi.SavePluginConfig(config);
                     return;
                 }
+                if (savingNote) noteFeedback=state.Notes.ContainsKey(Service.MemberId(config.Code,config.MemberToken))?"Notiz gespeichert.":"Notiz gelöscht.";
                 if (savingNote || !noteDirty)
                 {
                     noteDraft=state.Notes.GetValueOrDefault(Service.MemberId(config.Code,config.MemberToken))??"";
@@ -158,6 +164,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             catch (Exception ex)
             {
+                if (savingNote) noteFeedback="Speichern fehlgeschlagen. Bitte erneut versuchen.";
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
                     : "Daten nicht lesbar. Tracker-Datenbank und Supabase prüfen.";
@@ -176,7 +183,7 @@ public sealed class Plugin : IDalamudPlugin
             leaving=false;
             connecting=false;
         }
-        if (job==null && config.Code!="" && (lastCompleted==0 || now-lastCompleted>=DelayMs)) Start();
+        if (job==null && HasName(config.Alias) && config.Code!="" && (lastCompleted==0 || now-lastCompleted>=DelayMs)) Start();
     }
     private void Draw()
     {
@@ -190,17 +197,74 @@ public sealed class Plugin : IDalamudPlugin
             }
             ImGui.End();
         }
+        if (noteOpen)
+        {
+            ImGui.SetNextWindowSize(new Vector2(430,185),ImGuiCond.FirstUseEver);
+            if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
+            ImGui.End();
+        }
         if (overlay)
         {
             ImGui.SetNextWindowSize(new System.Numerics.Vector2(365,350),ImGuiCond.FirstUseEver);
             if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay))
             {
                 ImGui.TextUnformatted(!active?"SubmarineTracker inaktiv":status==""?"Team über /stsync verbinden":status);
-                if (active) Fleet(true);
+                if (active)
+                {
+                    OverlayNotes();
+                    Fleet(true);
+                }
             }
             ImGui.End();
         }
     }
+    private static bool HasName(string value) =>
+        !string.IsNullOrWhiteSpace(value) && !value.Contains('#') && !value.Any(char.IsControl)
+        && value.Trim().EnumerateRunes().Count()<=32;
+
+    private void NoteEditor()
+    {
+        if (!active || !HasName(config.Alias) || state==null ||
+            !state.Members.ContainsKey(Service.MemberId(config.Code,config.MemberToken)))
+        {
+            ImGui.TextUnformatted("Bitte zuerst in /stsync mit Anzeigenamen verbinden.");
+            if (ImGui.Button("Teamverwaltung öffnen")) open=true;
+            return;
+        }
+        ImGui.TextUnformatted($"{config.Alias} • Für alle im Team sichtbar");
+        if (savingNote) { ImGui.TextUnformatted("Speichere ..."); return; }
+        ImGui.SetNextItemWidth(-1f);
+        if (ImGui.InputText("##note",ref noteDraft,405))
+        {
+            noteDraft=string.Concat(noteDraft.EnumerateRunes().Take(100).Select(r=>r.ToString()));
+            noteDirty=true;
+            noteFeedback="";
+        }
+        ImGui.TextUnformatted($"{noteDraft.EnumerateRunes().Count()}/100");
+        if (job==null)
+        {
+            if (ImGui.Button("Speichern")) Start(note:noteDraft.Trim());
+            ImGui.SameLine();
+            if (ImGui.Button("Löschen")) Start(note:"");
+        }
+        else ImGui.TextUnformatted("Synchronisiere ...");
+        ImGui.TextUnformatted(noteFeedback);
+    }
+
+    private void OverlayNotes()
+    {
+        if (state==null || state.Notes.Count==0 ||
+            !ImGui.CollapsingHeader("Teamnotizen###sts-notes",ImGuiTreeNodeFlags.DefaultOpen)) return;
+        var mine=Service.MemberId(config.Code,config.MemberToken);
+        ImGui.PushTextWrapPos(0f);
+        foreach (var (id,alias) in state.Members.OrderByDescending(x=>x.Key==mine).ThenBy(x=>x.Value))
+        {
+            if (!state.Notes.TryGetValue(id,out var note) || string.IsNullOrWhiteSpace(note)) continue;
+            ImGui.TextUnformatted($"{alias}{(id==mine?" (du)":"")}: {note}");
+        }
+        ImGui.PopTextWrapPos();
+    }
+
     private string Invitation() => $"STS1:{config.Project}:{config.Key}:{config.Code}";
 
     private static bool ValidProject(string project,string key) =>
@@ -212,6 +276,16 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.TextUnformatted(status);
         if (leaving) { ImGui.TextUnformatted("Verlasse Team ..."); return; }
         if (connecting) { ImGui.TextUnformatted("Verbinde ..."); return; }
+        ImGui.InputText("Anzeigename *",ref aliasDraft,133);
+        if (!HasName(aliasDraft))
+            ImGui.TextUnformatted("Pflichtfeld • 1 bis 32 Zeichen ohne # und Steuerzeichen");
+        else if (aliasDraft.Trim()!=config.Alias && job==null && ImGui.Button("Anzeigenamen speichern"))
+        {
+            config.Alias=aliasDraft.Trim();
+            pi.SavePluginConfig(config);
+            if (config.Code!="") Start();
+        }
+        if (!HasName(config.Alias)) return;
         if (ImGui.Checkbox("Overlay bei Rückkehr automatisch öffnen",ref config.AutoOpenOnReturn))
             pi.SavePluginConfig(config);
         if (ImGui.CollapsingHeader("Sync-Intervalle"))
@@ -303,33 +377,7 @@ public sealed class Plugin : IDalamudPlugin
         if (ImGui.CollapsingHeader($"Mitglieder ({state.Members.Count})###members",ImGuiTreeNodeFlags.DefaultOpen))
         {
             var mine=Service.MemberId(config.Code,config.MemberToken);
-            ImGui.InputText("Mein Anzeigename",ref aliasDraft,33);
-            if (job==null && ImGui.Button("Anzeigenamen speichern") && ValidName(aliasDraft))
-            {
-                config.Alias=aliasDraft.Trim();
-                pi.SavePluginConfig(config);
-                Start();
-            }
-            if (state.Members.ContainsKey(mine) && !savingNote)
-            {
-                if (ImGui.InputText("Meine Teamnotiz",ref noteDraft,405))
-                {
-                    var runes=noteDraft.EnumerateRunes().Take(100);
-                    noteDraft=string.Concat(runes.Select(r=>r.ToString()));
-                    noteDirty=true;
-                }
-                ImGui.TextUnformatted($"{noteDraft.EnumerateRunes().Count()}/100");
-                if (job==null)
-                {
-                    ImGui.SameLine();
-                    if (ImGui.Button("Notiz speichern")) Start(note:noteDraft.Trim());
-                    else if (state.Notes.ContainsKey(mine))
-                    {
-                        ImGui.SameLine();
-                        if (ImGui.Button("Notiz löschen")) Start(note:"");
-                    }
-                }
-            }
+            if (ImGui.Button("Meine Notiz bearbeiten")) noteOpen=true;
             foreach (var (id,alias) in state.Members.OrderBy(x=>x.Value))
             {
                 ImGui.TextUnformatted($"{alias}  ·  {id[..6]}{(id==mine?" (du)":"")}");
