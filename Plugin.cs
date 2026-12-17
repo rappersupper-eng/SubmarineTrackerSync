@@ -36,10 +36,9 @@ public sealed class Plugin : IDalamudPlugin
     private Service.Snapshot? state;
     private Task<Service.Snapshot>? job;
     private long nextReturn = long.MaxValue;
-    private long lastCompleted,check;
-    private bool retry;
+    private long check;
+    private readonly SyncHealth health = new();
     private int pollDraft, retryDraft;
-    private long DelayMs => 1000L * (retry ? config.RetrySeconds : config.PollSeconds);
     private string input="",status="",warning="";
     private bool connecting, leaving, manualSync;
     private string aliasDraft;
@@ -86,7 +85,7 @@ public sealed class Plugin : IDalamudPlugin
         nextReturn=long.MaxValue;
         teamDraft="";
         connecting=false;
-        lastCompleted=0;
+        health.Reset();
         status=warning="";
     }
     public void Dispose()
@@ -162,7 +161,7 @@ public sealed class Plugin : IDalamudPlugin
                 if (state.Warning!="") warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
                 status=(manualSync?"Manuell abgeglichen • ":"")+$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
-                retry=false;
+                health.Complete(now,!state.Incomplete);
             }
             catch (Exception ex)
             {
@@ -177,16 +176,15 @@ public sealed class Plugin : IDalamudPlugin
                     service?.Dispose();
                     service=null;
                 }
-                retry=true;
+                health.Complete(now,false);
             }
-            lastCompleted=now;
             job=null;
             manualSync=false;
             savingNote=false;
             leaving=false;
             connecting=false;
         }
-        if (job==null && HasName(config.Alias) && config.Code!="" && (lastCompleted==0 || now-lastCompleted>=DelayMs)) Start();
+        if (job==null && HasName(config.Alias) && config.Code!="" && health.Due(now,config.PollSeconds,config.RetrySeconds)) Start();
     }
     private void Draw()
     {
@@ -238,21 +236,51 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.PushTextWrapPos(0f);
             if (!active) ImGui.TextUnformatted("SubmarineTracker inaktiv");
             else if (!HasName(config.Alias)) ImGui.TextUnformatted("Anzeigenamen unter /stsync speichern");
-            else if (state==null || retry)
-                ImGui.TextUnformatted(status==""?"Team über /stsync verbinden":status);
+            else if (config.Code=="") ImGui.TextUnformatted("Team über /stsync verbinden");
+            else DrawHealth();
             ImGui.PopTextWrapPos();
             if (active && state!=null)
             {
                 Fleet(true);
                 OverlayNotes();
-                if (!retry && lastCompleted>0)
-                {
-                    ImGui.Separator();
-                    ImGui.TextUnformatted($"Abgleich vor {Math.Max(0,(Environment.TickCount64-lastCompleted)/1000)} s");
-                }
             }
         }
         ImGui.End();
+    }
+
+    private void DrawHealth()
+    {
+        var now=Environment.TickCount64;
+        var (label,color)=health.State(now,config.PollSeconds) switch
+        {
+            SyncState.Connected => ("Verbunden",new Vector4(.38f,.94f,.55f,1f)),
+            SyncState.Delayed => ("Verzögert",new Vector4(1f,.82f,.24f,1f)),
+            SyncState.Failed => ("Verbindungsfehler",new Vector4(1f,.37f,.33f,1f)),
+            _ => ("Noch kein Abgleich",new Vector4(.75f,.8f,.9f,1f))
+        };
+        var detail="";
+        if (health.Age(now) is long age)
+        {
+            var seconds=age/1000;
+            var elapsed=seconds<60 ? $"{seconds} s" : seconds<3600
+                ? $"{seconds/60} min {seconds%60} s" : $"{seconds/3600} h {seconds/60%60} min";
+            detail=$" · Letzter Erfolg vor {elapsed}";
+        }
+        else if (health.Failures>0) detail=" · Noch kein Abgleich";
+        ImGui.PushStyleColor(ImGuiCol.Text,color);
+        ImGui.TextUnformatted(label+detail);
+        ImGui.PopStyleColor();
+        if (health.Failures>0)
+        {
+            ImGui.TextUnformatted($"{health.Failures} Fehlversuche · Wiederholung alle {config.RetrySeconds} s");
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.TextUnformatted(state?.Incomplete==true && warning!="" ? warning : status);
+                ImGui.EndTooltip();
+            }
+        }
+        ImGui.Separator();
     }
 
     private void OverlayRows(ulong id,Group g,long now)

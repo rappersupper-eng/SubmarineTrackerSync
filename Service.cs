@@ -1,10 +1,8 @@
-using System.Net.Http.Json;
 namespace SubmarineTrackerSync;
 
 internal sealed class Service(string path, string project, string key, string code,string token) : IDisposable
 {
-    private readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect=false })
-        { Timeout=TimeSpan.FromSeconds(12) };
+    private readonly TeamApi api=new(project,key,code);
     private Dictionary<ulong,Group>? last;
     private Dictionary<string,string> members=new();
     private Dictionary<string,string> notes=new();
@@ -14,23 +12,16 @@ internal sealed class Service(string path, string project, string key, string co
     private Dictionary<ulong,Group> fleet = new();
     private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post,
-            $"https://{project}.supabase.co/rest/v1/rpc/stracker_sync");
-        req.Headers.Add("apikey",key);
-        req.Content=JsonContent.Create(new { secret=code,action,fc=name??id.ToString(),rev=group?.Rev??0,
-            boats=payload??(action=="labels"?(object?)group?.Labels:group?.Boats) }, options:new System.Text.Json.JsonSerializerOptions());
-        using var res=await client.SendAsync(req).ConfigureAwait(false);
-        res.EnsureSuccessStatusCode();
-        var reply=await res.Content.ReadFromJsonAsync<Reply>().ConfigureAwait(false) ?? throw new InvalidDataException();
+        var reply=await api.Send(action,id,group,name,payload).ConfigureAwait(false);
         notes=reply.Notes??new();
         members=reply.Members??new();
         title=reply.TeamName??"";
         return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes);
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false);
 
-    // One background operation at a time. Never publish a startup snapshot automatically.
+    // One background operation at a time. Only merge already shared FCs unless the user explicitly shares one.
     internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool manual)
     {
         if (leave)
@@ -83,6 +74,7 @@ internal sealed class Service(string path, string project, string key, string co
 
     private async Task<Snapshot> WithReports(Dictionary<ulong,Group> local,string alias,string warning)
     {
+        var incomplete=false;
         try
         {
             var id=MemberId(code,token);
@@ -99,9 +91,10 @@ internal sealed class Service(string path, string project, string key, string co
         }
         catch (Exception)
         {
+            incomplete=true;
             warning="Mitglieder oder Abholmeldungen nicht synchronisiert. Datenbankversion prüfen.";
         }
-        return new(local,fleet,warning,title,members,notes);
+        return new(local,fleet,warning,title,members,notes,incomplete);
     }
     internal static string MemberId(string secret,string token)
     {
@@ -129,5 +122,5 @@ internal sealed class Service(string path, string project, string key, string co
             fleet=(await Rpc("labels",id,cloud with { Labels=names })).Fleet;
         }
     }
-    public void Dispose()=>client.Dispose();
+    public void Dispose()=>api.Dispose();
 }

@@ -8,6 +8,16 @@ create table if not exists stracker_private.teams (
 alter table stracker_private.teams add column if not exists team_name text not null default '';
 alter table stracker_private.teams add column if not exists members jsonb not null default '{}';
 alter table stracker_private.teams add column if not exists member_notes jsonb not null default '{}';
+-- Existing teams keep their leader. Never infer leadership from display names.
+alter table stracker_private.teams add column if not exists leader_member_id text;
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conrelid='stracker_private.teams'::regclass
+                 and conname='leader_is_member') then
+    alter table stracker_private.teams add constraint leader_is_member
+      check (leader_member_id is null or members ? leader_member_id);
+  end if;
+end $migration$;
 alter table stracker_private.teams enable row level security;
 revoke all on stracker_private.teams from public, anon, authenticated;
 

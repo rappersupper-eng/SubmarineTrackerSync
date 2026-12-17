@@ -4,6 +4,10 @@
 
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
+## Verbindungsstatus im Overlay
+
+Grün bedeutet, dass der letzte vollständige Abgleich innerhalb deines Abrufintervalls liegt. Gelb erscheint bei Überschreitung oder nach dem ersten Fehler. Rot erscheint nach drei fehlgeschlagenen Versuchen in Folge. Die Zeit bezieht sich immer auf den letzten Erfolg. Ohne ersten Erfolg steht dort „Noch kein Abgleich“. Bekannte Timer laufen während einer Verbindungsstörung weiter. Die Wiederholungen laufen bis zum Erfolg im eingestellten Fehlerintervall. Die tatsächliche Dauer eines Versuchs kommt jeweils hinzu.
+
 ## Automatischer und manueller Abgleich
 
 Unter `/stsync` liest **Jetzt synchronisieren** die lokalen Tracker-Daten und den aktuellen Teamstand. Für bereits geteilte FCs bleibt pro Boot-ID der spätere Rückkehrzeitpunkt und der höhere Rang erhalten. Geänderte Werte gehen ans Team. Anschließend wird der Teamstand neu geladen. Dabei wird keine weitere FC freigegeben. Bei vier belegten Plätzen bleiben die Teamboote erhalten. Das Original bleibt schreibgeschützt.
@@ -56,3 +60,10 @@ Unter **/stsync → Sync-Intervalle** kannst du den regulären Abruf und die War
 Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen die Zahl der Supabase-Anfragen. Die Timer im Overlay laufen unabhängig davon weiter. Bei einem fehlgeschlagenen ersten Beitritt bitte die Einladung prüfen und erneut beitreten.
 
 Bei gleichzeitigen Änderungen wird der aktuelle Teamstand erneut verglichen. Nach drei Konflikten folgt der nächste Versuch beim nächsten Abruf.
+
+
+## Datenbank aktualisieren
+
+Neue Projekte verwenden `Supabase/supabase.sql`. Für bestehende Installationen mit Mitgliedern ergänzt `Supabase/migrations/001_leader_membership.sql` die optionale Teamleitung und prüft, dass sie Mitglied des Teams ist. Eine vorhandene Leitung bleibt bestehen. Ein leeres Feld vergibt keine Rechte. Noch keine neuen Rollenzugriffe in dieser Version.
+
+Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt.

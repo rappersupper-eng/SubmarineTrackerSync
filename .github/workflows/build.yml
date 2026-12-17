@@ -22,7 +22,13 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Test manual timer merge
+      - name: Resolve release version
+        shell: pwsh
+        run: |
+          $prefix = ([xml](Get-Content SubmarineTrackerSync.csproj -Raw)).Project.PropertyGroup.VersionPrefix
+          if ($prefix -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VersionPrefix' }
+          "PLUGIN_VERSION=$prefix.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+      - name: Test timer merge and connection status
         run: dotnet run --project tests/TimerTests.csproj -c Release
       - name: Dalamud and Release build
         shell: pwsh
@@ -30,7 +36,7 @@ jobs:
           Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/stg/latest.zip -OutFile "$env:RUNNER_TEMP/dalamud.zip"
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
-          dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=0.1.0.$env:GITHUB_RUN_NUMBER -p:AssemblyVersion=0.1.0.$env:GITHUB_RUN_NUMBER
+          dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: SubmarineTrackerSync
@@ -49,7 +55,7 @@ jobs:
           $dir = "$env:RUNNER_TEMP/package"
           $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
-          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "0.1.0.$env:GITHUB_RUN_NUMBER") { throw "Package identity mismatch: $version" }
+          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
           $tag = "v$version"
           $base = "https://github.com/$env:GITHUB_REPOSITORY"
           $url = "$base/releases/download/$tag/latest.zip"

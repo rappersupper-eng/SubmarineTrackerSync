@@ -35,11 +35,12 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 
 ## 0.1.x – Bestand sichern und Grundlagen testen
 
-- [ ] Die in der bestehenden Datenbank ergänzte Spalte `leader_member_id` und die Mitgliedschaftsprüfung ins Repository übernehmen. Keine persönlichen Zuordnungen, Einladungen oder Zugangsdaten veröffentlichen. Die vorhandene Leitung bei der Migration erhalten.
-- [ ] Nummerierte SQL-Migrationen und ein passendes Installationsskript pflegen. Sowohl Neuinstallation als auch Upgrade mit bestehenden Teams, Notizen, Booten und Abholmeldungen testen. Wiederherstellung vor dem Umbau erproben.
-- [ ] Den Build von der fest eingestellten Versionsreihe `0.1.0` lösen. Paket, DLL und Manifest müssen dieselbe Version ausweisen. Die bestehende Adresse der `repo.json` bleibt gültig.
-- [ ] SQLite-Leser, Supabase-Aufrufe, Zusammenführen der Werte und Anzeige voneinander trennen. Bestehende Befehle `/stsync`, `/stteam`, `/sus` und `/sn` weiter unterstützen.
-- [ ] Im Overlay Zeit seit dem letzten erfolgreichen Abruf anzeigen. Grün innerhalb des Intervalls, Gelb bei Überschreitung oder erstem Fehler, Rot nach zwei zusätzlich gescheiterten Wiederholungen. Bei Erfolg zurücksetzen. Vor dem ersten Erfolg „Noch kein Abgleich“ anzeigen. Bei Ausfall bekannte Timer weiterzählen lassen.
+- [x] Die in der bestehenden Datenbank ergänzte Spalte `leader_member_id` und die Mitgliedschaftsprüfung ins Repository übernehmen. Keine persönlichen Zuordnungen, Einladungen oder Zugangsdaten veröffentlichen. Die vorhandene Leitung bei der Migration erhalten.
+- [x] Erste nummerierte SQL-Migration und Installationsskript lokal mit Neuinstallation und Upgrade prüfen.
+- [ ] Wiederherstellung eines Backups in einer isolierten Datenbank vor der Umstellung auf Rollen erproben.
+- [x] Den Build von der fest eingestellten Versionsreihe `0.1.0` lösen. Paket, DLL und Manifest müssen dieselbe Version ausweisen. Die bestehende Adresse der `repo.json` bleibt gültig.
+- [x] SQLite-Leser, Supabase-Aufrufe, Zusammenführen der Werte und Anzeige voneinander trennen. Bestehende Befehle `/stsync`, `/stteam`, `/sus` und `/sn` weiter unterstützen.
+- [x] Im Overlay Zeit seit dem letzten erfolgreichen Abruf anzeigen. Grün innerhalb des Intervalls, Gelb bei Überschreitung oder erstem Fehler, Rot nach zwei zusätzlich gescheiterten Wiederholungen. Bei Erfolg zurücksetzen. Vor dem ersten Erfolg „Noch kein Abgleich“ anzeigen. Bei Ausfall bekannte Timer weiterzählen lassen.
 
 **Abnahme:** Bei 300 Sekunden Abruf und 10 Sekunden Wiederholung schlagen die Versuche bei 300, 310 und 320 Sekunden fehl. Erwartet werden Gelb, Gelb, Rot. Der nächste Erfolg setzt auf Grün. Ein Update erhält lokale Einstellungen und Teamdaten.
 
