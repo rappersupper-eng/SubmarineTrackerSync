@@ -1,0 +1,202 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Configuration;
+using Dalamud.Game.Command;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
+namespace SubmarineTrackerSync;
+
+[Serializable]
+public class Config : IPluginConfiguration
+{
+    public int Version {get;set;}=1;
+    public string Project="", Key="", Code="";
+}
+
+public sealed class Plugin : IDalamudPlugin
+{
+    private readonly IDalamudPluginInterface pi;
+    private readonly ICommandManager commands;
+    private readonly IFramework framework;
+    private readonly Config config;
+    private readonly string path;
+    private bool open, overlay, active;
+    private Service? service;
+    private Service.Snapshot? state;
+    private Task<Service.Snapshot>? job;
+    private long next,check;
+    private string input="",status="",warning="";
+    private bool connecting;
+
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework)
+    {
+        this.pi=pi;
+        this.commands=commands;
+        this.framework=framework;
+        config=pi.GetPluginConfig() as Config??new Config();
+        path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
+        commands.AddHandler("/stsync",new CommandInfo((_,_)=>open=!open){HelpMessage="Teamverwaltung"});
+        commands.AddHandler("/stteam",new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay"});
+        pi.UiBuilder.Draw+=Draw;
+        pi.UiBuilder.OpenConfigUi+=Show;
+        pi.UiBuilder.OpenMainUi+=Show;
+        framework.Update+=Tick;
+    }
+    private void Show()=>open=true;
+    private void Stop()
+    {
+        service?.Dispose();
+        service=null;
+        job=null;
+        state=null;
+        connecting=false;
+        next=0;
+        status=warning="";
+    }
+    public void Dispose()
+    {
+        framework.Update-=Tick;
+        pi.UiBuilder.Draw-=Draw;
+        pi.UiBuilder.OpenConfigUi-=Show;
+        pi.UiBuilder.OpenMainUi-=Show;
+        commands.RemoveHandler("/stsync");
+        commands.RemoveHandler("/stteam");
+        Stop();
+    }
+    private void Start(bool create=false,ulong share=0)
+    {
+        if (!active || job!=null) return;
+        var worker=service??=new Service(path,config.Project,config.Key,config.Code);
+        job=Task.Run(()=>worker.Poll(create,share));
+    }
+    private void Tick(IFramework _)
+    {
+        var now=Environment.TickCount64;
+        if (now>=check)
+        {
+            check=now+1000;
+            active=pi.InstalledPlugins.Any(p=>p.InternalName=="SubmarineTracker" && p.IsLoaded);
+            if (!active) { Stop(); return; }
+        }
+        if (!active) return;
+        if (job is { IsCompleted:true })
+        {
+            try
+            {
+                state=job.GetAwaiter().GetResult();
+                if (state.Warning!="") warning=state.Warning;
+                if (connecting) { pi.SavePluginConfig(config); input=""; }
+                status=$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
+                next=now+15000;
+            }
+            catch (Exception ex)
+            {
+                status=ex is HttpRequestException or TaskCanceledException
+                    ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
+                    : "Daten nicht lesbar. Tracker-Datenbank und Supabase prüfen.";
+                if (connecting)
+                {
+                    input=config.Code;
+                    config.Code="";
+                    service?.Dispose();
+                    service=null;
+                }
+                next=now+30000;
+            }
+            job=null;
+            connecting=false;
+        }
+        if (job==null && config.Code!="" && now>=next) Start();
+    }
+    private void Draw()
+    {
+        if (open)
+        {
+            ImGui.SetNextWindowSize(new System.Numerics.Vector2(570,440),ImGuiCond.FirstUseEver);
+            if (ImGui.Begin("Submarine Tracker Sync###sts-main",ref open))
+            {
+                if (!active) ImGui.TextUnformatted("Bitte SubmarineTracker installieren und aktivieren.");
+                else Main();
+            }
+            ImGui.End();
+        }
+        if (overlay)
+        {
+            ImGui.SetNextWindowSize(new System.Numerics.Vector2(365,350),ImGuiCond.FirstUseEver);
+            if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay))
+            {
+                ImGui.TextUnformatted(!active?"SubmarineTracker inaktiv":status==""?"Team über /stsync verbinden":status);
+                if (active) Fleet();
+            }
+            ImGui.End();
+        }
+    }
+    private void Main()
+    {
+        ImGui.TextUnformatted(status);
+        if (connecting) { ImGui.TextUnformatted("Verbinde ..."); return; }
+        if (config.Code=="")
+        {
+            ImGui.InputText("Projekt-ID",ref config.Project,64);
+            ImGui.InputText("Publishable Key",ref config.Key,512);
+            ImGui.InputText("Teamcode",ref input,80,ImGuiInputTextFlags.Password);
+            if (!Regex.IsMatch(config.Project,"^[a-z0-9]{10,40}$") || !config.Key.StartsWith("sb_publishable_"))
+            {
+                ImGui.TextUnformatted("Supabase-Projekt-ID und Publishable Key eintragen.");
+                return;
+            }
+            var create=ImGui.Button("Team erstellen");
+            ImGui.SameLine();
+            if (create || ImGui.Button("Beitreten"))
+            {
+                if (!create && (input.Length!=64 || !input.All(Uri.IsHexDigit)))
+                {status="Der Code braucht 64 Hex-Zeichen.";return;}
+                config.Code=create?Convert.ToHexString(RandomNumberGenerator.GetBytes(32)):input.ToUpperInvariant();
+                connecting=true;
+                Start(create);
+            }
+            return;
+        }
+        if (ImGui.Button("Code kopieren")) ImGui.SetClipboardText(config.Code);
+        ImGui.SameLine();
+        if (ImGui.Button("Overlay")) overlay=!overlay;
+        ImGui.SameLine();
+        if (ImGui.Button("Lokal trennen"))
+        {
+            Stop();
+            config.Code=input="";
+            pi.SavePluginConfig(config);
+            return;
+        }
+        if (warning!="") { ImGui.TextUnformatted(warning); if(ImGui.Button("OK")) warning=""; }
+        if (state==null) return;
+        ImGui.Separator();
+        ImGui.TextUnformatted("Lokale FCs • Freigabe für alle mit Code");
+        foreach (var (id,boats) in state.Local)
+        {
+            ImGui.TextUnformatted($"FC {id}   •   {boats.Length} Boote");
+            ImGui.SameLine();
+            if (state.Team.ContainsKey(id)) ImGui.TextUnformatted("Geteilt");
+            else if (job==null && state.Team.Count<10 && ImGui.Button($"Freigeben##{id}")) Start(false,id);
+        }
+        ImGui.Separator();
+        Fleet();
+    }
+    private void Fleet()
+    {
+        if (state==null) return;
+        foreach (var (id,group) in state.Team.OrderBy(x=>x.Key))
+        {
+            if (!ImGui.CollapsingHeader($"FC {id}",ImGuiTreeNodeFlags.DefaultOpen)) continue;
+            var index=0;
+            foreach (var b in group.Boats)
+            {
+                var t=DateTimeOffset.FromUnixTimeSeconds(b.Return)-DateTimeOffset.UtcNow;
+                var text=b.Return==0?"Im Hafen":t<=TimeSpan.Zero?"Fertig":$"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}";
+                ImGui.TextUnformatted($"Boot {++index}     Lv. {b.Rank}     {text}");
+            }
+        }
+    }
+}

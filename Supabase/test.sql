@@ -1,0 +1,30 @@
+-- Only in a disposable local database with roles anon, authenticated.
+set role anon;
+do $$
+declare
+ a text:=repeat('A',64); b text:=repeat('B',64);
+ boats jsonb; r jsonb;
+begin
+ begin
+ perform * from stracker_private.teams;
+ raise exception 'table access';
+ exception when insufficient_privilege then null; end;
+ perform public.stracker_sync(a,'create','',0,null);
+ perform public.stracker_sync(b,'create','',0,null);
+ select jsonb_agg(jsonb_build_object('Id',i,'Rank',100,'Return',1900000000)) into boats from generate_series(1,4) i;
+ for i in 2..11 loop
+ r:=public.stracker_sync(a,'write',i::text,0,boats);
+ assert r->>'Status'='ok';
+ end loop;
+ assert public.stracker_sync(a,'write','12',0,boats)->>'Status'='full';
+ assert public.stracker_sync(b,'read','',0,null)->'Fleet'='{}';
+ begin
+ perform public.stracker_sync(a,'write','2',1,boats||boats);
+ assert false;
+ exception when raise_exception then null; end;
+ boats:=jsonb_set(jsonb_set(boats,'{0,Rank}','101'),'{0,Return}','0');
+ assert public.stracker_sync(a,'write','2',1,boats)->>'Status'='ok';
+ assert public.stracker_sync(a,'write','2',1,boats-'0'::int)->>'Status'='conflict';
+ assert public.stracker_sync(a,'read','',0,null)->'Fleet'->'2'=jsonb_build_object('Rev',2,'Boats',boats);
+ raise notice 'TESTS OK';
+end $$;

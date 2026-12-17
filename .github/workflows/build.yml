@@ -1,0 +1,24 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  plugin:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Dalamud and Release build
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/stg/latest.zip -OutFile "$env:RUNNER_TEMP/dalamud.zip"
+          Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
+          $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
+          dotnet build SubmarineTrackerSync.csproj -c Release -o output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SubmarineTrackerSync
+          path: output/
+          if-no-files-found: error
