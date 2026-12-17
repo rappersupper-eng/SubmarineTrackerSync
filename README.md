@@ -1,0 +1,21 @@
+# SubmarineTrackerSync
+
+Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Nur als Quellprojekt getestet. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
+
+## Einrichtung
+
+1. Im eigenen Supabase-Projekt Supabase/supabase.sql im SQL-Editor ausführen. test.sql ist nur für eine leere lokale Testdatenbank mit den Rollen anon und authenticated vorgesehen.
+2. Unter GitHub Actions den Build öffnen und das Artefakt entpacken. Alternativ mit passender Dalamud-Entwicklungsumgebung und .NET 10 über `dotnet build -c Release` bauen. Alle DLLs im Ausgabeordner zusammenlassen und SubmarineTrackerSync.dll in Dalamud als Entwicklungsplugin eintragen. Das Originalplugin bleibt aktiv.
+3. Über /stsync die Projekt-ID (Teil vor .supabase.co) und den Publishable Key eintragen. Keine Secret- oder service_role-Schlüssel verwenden. Eine Person erstellt ein Team und kopiert den Code. Die anderen tragen dieselbe Projekt-ID und denselben Publishable Key ein und treten mit dem Code bei.
+4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. /stteam öffnet das Overlay.
+5. Mit zwei Installationen testen. Nach einer Änderung im Original bis zu zwei Abrufintervalle warten, dann auf beiden PCs Level und Timer vergleichen. Original deaktivieren und prüfen, dass die Anzeige pausiert.
+
+## Grenzen
+
+Der Code liegt in der lokalen Plugin-Konfiguration. Jeder mit dem Code hat Lese- und Schreibzugriff. Lokal trennen löscht keine Cloud-Daten. Keine individuellen Konten, Sperren oder entfernbare FC-Freigaben. Die RPC erlaubt anonyme Teamerstellung. Nur für den privaten Kreis vorgesehen.
+
+Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfigurationsordner schreibgeschützt. Übertragen werden FC-ID, Boot-ID, Level, Rückkehrzeit und technische Zugangsdaten und Revisionen. Nummerierung nach Boot-ID. Schemaänderungen des Originals können Anpassungen erfordern.
+
+Abruf alle 15 Sekunden, Wiederholung nach Fehlern nach 30 Sekunden. Beim Start zählt der lokale Stand nur als Vergleichsbasis. Während das Zusatzplugin aus ist, vorgenommene Änderungen werden deshalb nicht automatisch nachgetragen. Bei gleichzeitigen Updates derselben FC gewinnt die zuerst angenommene Version. Der andere Client meldet den Konflikt. Noch ausstehende Änderungen gehen beim Entladen verloren.
+
+Geprüft wurden C#-Syntax, SQLite-Abfrage mit Testdaten und PostgreSQL-Funktion lokal. Build, Live-Supabase und Ingame-Test offen.
