@@ -13,6 +13,7 @@ namespace SubmarineTrackerSync;
 public class Config : IPluginConfiguration
 {
     public int Version {get;set;}=1;
+    public bool AutoOpenOnReturn = true;
     public int PollSeconds = 15, RetrySeconds = 30;
     public string Project="", Key="", Code="";
 }
@@ -28,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
     private Service? service;
     private Service.Snapshot? state;
     private Task<Service.Snapshot>? job;
+    private long nextReturn = long.MaxValue;
     private long lastCompleted,check;
     private bool retry;
     private int pollDraft, retryDraft;
@@ -59,6 +61,7 @@ public sealed class Plugin : IDalamudPlugin
         service=null;
         job=null;
         state=null;
+        nextReturn=long.MaxValue;
         teamDraft="";
         connecting=false;
         lastCompleted=0;
@@ -80,6 +83,16 @@ public sealed class Plugin : IDalamudPlugin
         var worker=service??=new Service(path,config.Project,config.Key,config.Code);
         job=Task.Run(()=>worker.Poll(create,share,name));
     }
+    private void ScheduleNextReturn(long utc)
+    {
+        nextReturn=long.MaxValue;
+        if (state==null) return;
+        foreach (var group in state.Team.Values)
+            foreach (var boat in group.Boats)
+                if (boat.Return>utc && boat.Return<nextReturn)
+                    nextReturn=boat.Return;
+    }
+
     private void Tick(IFramework _)
     {
         var now=Environment.TickCount64;
@@ -90,12 +103,20 @@ public sealed class Plugin : IDalamudPlugin
             if (!active) { Stop(); return; }
         }
         if (!active) return;
+        // Consume all simultaneous arrivals once, independently of network activity.
+        var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (utc>=nextReturn)
+        {
+            if (config.AutoOpenOnReturn) overlay=true;
+            ScheduleNextReturn(utc);
+        }
         if (job is { IsCompleted:true })
         {
             try
             {
                 var previous=state?.Title;
                 state=job.GetAwaiter().GetResult();
+                ScheduleNextReturn(utc);
                 if (previous!=state.Title) teamDraft=state.Title;
                 if (state.Warning!="") warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
@@ -155,6 +176,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         ImGui.TextUnformatted(status);
         if (connecting) { ImGui.TextUnformatted("Verbinde ..."); return; }
+        if (ImGui.Checkbox("Overlay bei Rückkehr automatisch öffnen",ref config.AutoOpenOnReturn))
+            pi.SavePluginConfig(config);
         if (ImGui.CollapsingHeader("Sync-Intervalle"))
         {
             ImGui.SliderInt("Abruf (Sekunden)", ref pollDraft, 5, 600);

@@ -4,6 +4,8 @@ Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der 
 
 ## Team und Anzeige
 
+**Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. `/stteam` funktioniert weiterhin manuell.
+
 In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Alle Mitglieder können den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
 
 Für bestehende eigene Supabase-Projekte einmal die aktualisierte Datei `Supabase/supabase.sql` ausführen. Bestehende Teams und Einladungen bleiben erhalten.
