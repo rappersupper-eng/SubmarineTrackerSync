@@ -20,6 +20,8 @@ Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliede
 
 ## Team und Anzeige
 
+Mit **Anpinnen** im Overlay oder unter `/stsync` sperrst du Position und Größe auf diesem Gerät. Die Sperre bleibt nach einem Neustart aktiv. Die FC-Zeilen zeigen die Zahl bereiter Boote und den nächsten laufenden Timer. Breite Fenster zeigen den letzten Melder als eigene Spalte. Bei wenig Platz zeigt ein Tooltip über der Rückkehrzeit die Abholmeldung. Die Teamnotizen stehen unter der Flotte.
+
 **Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. Mit `/sus` oder `/stteam` kannst du das Overlay jederzeit ein- und ausblenden. Ist `/sus` bereits belegt, verwende `/stteam`.
 
 In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Alle Mitglieder können den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
