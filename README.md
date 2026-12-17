@@ -1,11 +1,19 @@
 # SubmarineTrackerSync
 
-Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Nur als Quellprojekt getestet. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
+Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
+
+## Installation über Dalamud
+
+```text
+https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/repo.json
+```
+
+In `/xlsettings` unter **Experimental → Custom Plugin Repositories** diese URL hinzufügen, aktivieren und speichern. Anschließend in `/xlplugins` nach **Submarine Tracker Sync** suchen und installieren. Bei einem Wechsel vom Entwicklungsplugin zuerst dessen DLL-Pfad aus **Dev Plugin Locations** entfernen und Dalamud neu starten. Das Originalplugin SubmarineTracker bleibt installiert und aktiviert.
 
 ## Einrichtung
 
 1. Nur die Teamleitung richtet Supabase ein. Im eigenen Supabase-Projekt Supabase/supabase.sql im SQL-Editor ausführen. test.sql ist nur für eine leere lokale Testdatenbank mit den Rollen anon und authenticated vorgesehen.
-2. Unter GitHub Actions den Build öffnen und das Artefakt entpacken. Alternativ mit passender Dalamud-Entwicklungsumgebung und .NET 10 über `dotnet build -c Release` bauen. Alle DLLs im Ausgabeordner zusammenlassen und SubmarineTrackerSync.dll in Dalamud als Entwicklungsplugin eintragen. Das Originalplugin bleibt aktiv.
+2. Alle Mitglieder installieren das Zusatzplugin wie oben beschrieben. Für Updates bleibt die Repository-URL gleich.
 3. **Teamleitung** öffnet /stsync → Neues Team erstellen, trägt die Projekt-ID und den öffentlichen Publishable Key ein und erstellt das Team. Keine Secret- oder service_role-Schlüssel verwenden. Mit **Einladung kopieren** die gesamte STS1-Einladung privat teilen. Bereits verbundene Teams können nach dem Update direkt eine Einladung kopieren.
    **Mitglieder** brauchen nur das Plugin mit aktivem Tracker. In /stsync die Einladung mit Strg+V einfügen und **Team beitreten** anklicken. Die Verbindung wird nach erfolgreichem Beitritt lokal gespeichert. Die Einladung enthält Projekt-ID, öffentlichen Schlüssel und geheimen Teamcode im Klartext. Jedes Mitglied kann sie weitergeben. Nur vertrauenswürdige Einladungen verwenden.
 4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. /stteam öffnet das Overlay.
