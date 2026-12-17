@@ -37,7 +37,7 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 
 - [x] Die in der bestehenden Datenbank ergänzte Spalte `leader_member_id` und die Mitgliedschaftsprüfung ins Repository übernehmen. Keine persönlichen Zuordnungen, Einladungen oder Zugangsdaten veröffentlichen. Die vorhandene Leitung bei der Migration erhalten.
 - [x] Erste nummerierte SQL-Migration und Installationsskript lokal mit Neuinstallation und Upgrade prüfen.
-- [ ] Wiederherstellung eines Backups in einer isolierten Datenbank vor der Umstellung auf Rollen erproben.
+- [x] Lokales PostgreSQL-Backup mit synthetischen Testdaten in einem separaten Cluster wiederhergestellt. Leitung, Mitglied, Notiz, Boot und Abholmeldung nach der Migration geprüft. Vor der Rollenfreigabe bleibt ein Ingame-Test mit zwei Installationen offen.
 - [x] Den Build von der fest eingestellten Versionsreihe `0.1.0` lösen. Paket, DLL und Manifest müssen dieselbe Version ausweisen. Die bestehende Adresse der `repo.json` bleibt gültig.
 - [x] SQLite-Leser, Supabase-Aufrufe, Zusammenführen der Werte und Anzeige voneinander trennen. Bestehende Befehle `/stsync`, `/stteam`, `/sus` und `/sn` weiter unterstützen.
 - [x] Im Overlay Zeit seit dem letzten erfolgreichen Abruf anzeigen. Grün innerhalb des Intervalls, Gelb bei Überschreitung oder erstem Fehler, Rot nach zwei zusätzlich gescheiterten Wiederholungen. Bei Erfolg zurücksetzen. Vor dem ersten Erfolg „Noch kein Abgleich“ anzeigen. Bei Ausfall bekannte Timer weiterzählen lassen.
