@@ -2,6 +2,12 @@
 
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
+## Team und Anzeige
+
+In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Alle Mitglieder können den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
+
+Für bestehende eigene Supabase-Projekte einmal die aktualisierte Datei `Supabase/supabase.sql` ausführen. Bestehende Teams und Einladungen bleiben erhalten.
+
 ## Installation über Dalamud
 
 ```text
@@ -23,7 +29,7 @@ In `/xlsettings` unter **Experimental → Custom Plugin Repositories** diese URL
 
 Der Code liegt in der lokalen Plugin-Konfiguration. Jeder mit dem Code hat Lese- und Schreibzugriff. Lokal trennen löscht keine Cloud-Daten. Keine individuellen Konten, Sperren oder entfernbare FC-Freigaben. Die RPC erlaubt anonyme Teamerstellung. Nur für den privaten Kreis vorgesehen.
 
-Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfigurationsordner schreibgeschützt. Übertragen werden FC-ID, Boot-ID, Level, Rückkehrzeit und technische Zugangsdaten und Revisionen. Nummerierung nach Boot-ID. Schemaänderungen des Originals können Anpassungen erfordern.
+Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfigurationsordner schreibgeschützt. Übertragen werden Teamname, Gildenkürzel, Welt, Bootsname, FC-ID, Boot-ID, Level, Rückkehrzeit und technische Zugangsdaten und Revisionen. Nummerierung nach Boot-ID. Schemaänderungen des Originals können Anpassungen erfordern.
 
 Unter **/stsync → Sync-Intervalle** kannst du den regulären Abruf und die Wartezeit nach einem Fehler separat von 5 bis 600 Sekunden einstellen. Mit **Intervalle speichern** gelten die Werte auf diesem PC auch nach einem Neustart. **Standardwerte** stellt 15 Sekunden für den Abruf und 30 Sekunden für die Wiederholung ein. Anschließend speichern.
 

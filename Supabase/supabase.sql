@@ -5,6 +5,7 @@ create table if not exists stracker_private.teams (
   digest bytea primary key,
   fleet jsonb not null default '{}'
 );
+alter table stracker_private.teams add column if not exists team_name text not null default '';
 alter table stracker_private.teams enable row level security;
 revoke all on stracker_private.teams from public, anon, authenticated;
 
@@ -14,6 +15,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   k bytea := sha256(convert_to(secret,'UTF8'));
   data jsonb;
+  title text;
   b jsonb;
   n integer;
   result text := 'ok';
@@ -22,9 +24,27 @@ begin
   if action = 'create' then
     insert into stracker_private.teams(digest) values(k);
   end if;
-  select fleet into data from stracker_private.teams where digest=k for update;
+  select fleet,team_name into data,title from stracker_private.teams where digest=k for update;
   if not found then raise exception 'unknown'; end if;
-  if action = 'write' then
+  if action = 'rename' or (action='create' and fc is not null and fc not in ('','0')) then
+    if fc is null or char_length(trim(fc)) not between 1 and 40 or fc ~ '[[:cntrl:]#]' then
+      raise exception 'invalid name';
+    end if;
+    title := trim(fc);
+    update stracker_private.teams set team_name=title where digest=k;
+  elsif action = 'labels' then
+    if fc is null or not (data ? fc) or jsonb_typeof(boats) is distinct from 'object'
+       or length(boats::text)>2048 then raise exception 'invalid labels'; end if;
+    if exists (select 1 from jsonb_each(boats) e where
+        (e.key <> '0' and not exists (select 1 from jsonb_array_elements(data->fc->'Boats') x where x->>'Id'=e.key))
+        or jsonb_typeof(e.value)<>'string' or char_length(e.value #>> '{}')>100
+        or (e.value #>> '{}') ~ '[[:cntrl:]#]') then raise exception 'invalid label'; end if;
+    if (data->fc->>'Rev')::integer is distinct from rev then result:='conflict';
+    else
+      data:=jsonb_set(data,array[fc,'Labels'],boats);
+      update stracker_private.teams set fleet=data where digest=k;
+    end if;
+  elsif action = 'write' then
     if fc is null or fc !~ '^[1-9][0-9]{0,19}$' or fc::numeric > 18446744073709551615
       or fc='1' or jsonb_typeof(boats) is distinct from 'array'
       or jsonb_array_length(boats) not between 1 and 4 or length(boats::text)>1024
@@ -45,12 +65,12 @@ begin
     if rev is distinct from n then result := 'conflict';
     elsif n=0 and (select count(*) from jsonb_object_keys(data))>=10 then result := 'full';
     elsif data->fc->'Boats' is distinct from boats then
-      data := jsonb_set(data,array[fc],jsonb_build_object('Rev',n+1,'Boats',boats));
+      data := jsonb_set(data,array[fc],coalesce(data->fc,'{}'::jsonb) || jsonb_build_object('Rev',n+1,'Boats',boats));
       update stracker_private.teams set fleet=data where digest=k;
     end if;
   elsif action not in ('read','create') or action is null then raise exception 'action'; end if;
-  return jsonb_build_object('Status',result,'Fleet',data);
+  return jsonb_build_object('Status',result,'Fleet',data,'TeamName',title);
 end $$;
-revoke all on function public.stracker_sync(text,text,text,integer,jsonb) from public;
+revoke all on function public.stracker_sync(text,text,text,integer,jsonb) from public, anon, authenticated;
 grant execute on function public.stracker_sync(text,text,text,integer,jsonb) to anon;
 commit;

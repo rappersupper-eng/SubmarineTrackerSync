@@ -26,5 +26,15 @@ begin
  assert public.stracker_sync(a,'write','2',1,boats)->>'Status'='ok';
  assert public.stracker_sync(a,'write','2',1,boats-'0'::int)->>'Status'='conflict';
  assert public.stracker_sync(a,'read','',0,null)->'Fleet'->'2'=jsonb_build_object('Rev',2,'Boats',boats);
+ perform public.stracker_sync(a,'rename','Crew',0,null);
+ r:=public.stracker_sync(a,'labels','2',2,'{"0":"True@Shiva","1":"Orca"}');
+ assert r->>'TeamName'='Crew';
+ assert r#>>'{Fleet,2,Labels,1}'='Orca';
+ assert r#>>'{Fleet,2,Rev}'='2';
+ assert public.stracker_sync(b,'read','',0,null)->>'TeamName'='';
+ boats:=jsonb_set(boats,'{0,Rank}','102');
+ r:=public.stracker_sync(a,'write','2',2,boats);
+ assert r#>>'{Fleet,2,Labels,0}'='True@Shiva';
+ assert r#>>'{Fleet,2,Boats,0,Rank}'='102';
  raise notice 'TESTS OK';
 end $$;

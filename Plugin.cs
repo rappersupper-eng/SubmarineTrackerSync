@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using System.Numerics;
 using Dalamud.Configuration;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
@@ -33,6 +34,7 @@ public sealed class Plugin : IDalamudPlugin
     private long DelayMs => 1000L * (retry ? config.RetrySeconds : config.PollSeconds);
     private string input="",status="",warning="";
     private bool connecting;
+    private string teamDraft="";
 
     public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework)
     {
@@ -57,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
         service=null;
         job=null;
         state=null;
+        teamDraft="";
         connecting=false;
         lastCompleted=0;
         status=warning="";
@@ -71,11 +74,11 @@ public sealed class Plugin : IDalamudPlugin
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0)
+    private void Start(bool create=false,ulong share=0,string? name=null)
     {
         if (!active || job!=null) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code);
-        job=Task.Run(()=>worker.Poll(create,share));
+        job=Task.Run(()=>worker.Poll(create,share,name));
     }
     private void Tick(IFramework _)
     {
@@ -91,7 +94,9 @@ public sealed class Plugin : IDalamudPlugin
         {
             try
             {
+                var previous=state?.Title;
                 state=job.GetAwaiter().GetResult();
+                if (previous!=state.Title) teamDraft=state.Title;
                 if (state.Warning!="") warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
                 status=$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
@@ -190,6 +195,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             if (ImGui.CollapsingHeader("Neues Team erstellen (Teamleitung)"))
             {
+                ImGui.InputText("Teamname (optional)",ref teamDraft,41);
                 ImGui.InputText("Projekt-ID",ref config.Project,64);
                 ImGui.InputText("Publishable Key",ref config.Key,512);
                 if (ImGui.Button("Team erstellen"))
@@ -201,9 +207,10 @@ public sealed class Plugin : IDalamudPlugin
                         status="Projekt-ID und öffentlichen sb_publishable_ Schlüssel prüfen.";
                         return;
                     }
+                    if (!ValidName(teamDraft)) return;
                     config.Code=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                     connecting=true;
-                    Start(true);
+                    Start(true,name:teamDraft.Trim());
                 }
             }
             return;
@@ -222,10 +229,14 @@ public sealed class Plugin : IDalamudPlugin
         if (warning!="") { ImGui.TextUnformatted(warning); if(ImGui.Button("OK")) warning=""; }
         if (state==null) return;
         ImGui.Separator();
+        ImGui.InputText("Teamname",ref teamDraft,41);
+        if (job==null && ImGui.Button("Teamnamen speichern") && ValidName(teamDraft) && teamDraft.Trim()!="")
+            Start(name:teamDraft.Trim());
+        ImGui.Separator();
         ImGui.TextUnformatted("Lokale FCs • Freigabe für alle mit Code");
-        foreach (var (id,boats) in state.Local)
+        foreach (var (id,entry) in state.Local)
         {
-            ImGui.TextUnformatted($"FC {id}   •   {boats.Length} Boote");
+            ImGui.TextUnformatted($"{Label(id,entry)}   •   {entry.Boats.Length} Boote");
             ImGui.SameLine();
             if (state.Team.ContainsKey(id)) ImGui.TextUnformatted("Geteilt");
             else if (job==null && state.Team.Count<10 && ImGui.Button($"Freigeben##{id}")) Start(false,id);
@@ -233,18 +244,58 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.Separator();
         Fleet();
     }
+    private bool ValidName(string name)
+    {
+        if (!name.Contains('#') && !name.Any(char.IsControl) && name.Length<=40) return true;
+        status="Bitte maximal 40 Zeichen ohne # und Steuerzeichen verwenden.";
+        return false;
+    }
+
+    private string Label(ulong id,Group g) =>
+        g.Labels?.GetValueOrDefault(0u) ?? state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(0u) ?? $"FC {id}";
+
+    private static bool Header(string key,string label,Boat[] boats,long now)
+    {
+        int ready=boats.Count(b=>b.Return<=now);
+        var color=ready==boats.Length ? new Vector4(.12549f,.74902f,.33333f,.6f)
+            : ready>0 ? new Vector4(1f,.81569f,.27451f,.6f) : new Vector4(.85882f,.22745f,.20392f,.6f);
+        string info=ready==boats.Length ? "Fertig" : ready>0 ? $"{ready}/{boats.Length} fertig"
+            : Time(boats.Min(b=>b.Return),now);
+        ImGui.PushStyleColor(ImGuiCol.Header,color);
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered,color with { W=.82f });
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive,color with { W=1f });
+        var expanded=ImGui.CollapsingHeader($"{label}    {info}###{key}",ImGuiTreeNodeFlags.DefaultOpen);
+        ImGui.PopStyleColor(3);
+        return expanded;
+    }
+    private static string Time(uint end,long now)
+    {
+        if (end==0) return "Im Hafen";
+        if (end<=now) return "Fertig";
+        var t=TimeSpan.FromSeconds(end-now);
+        return $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}";
+    }
     private void Fleet()
     {
         if (state==null) return;
-        foreach (var (id,group) in state.Team.OrderBy(x=>x.Key))
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var all=state.Team.Values.SelectMany(g=>g.Boats).ToArray();
+        var title=string.IsNullOrWhiteSpace(state.Title)?"Alle":state.Title;
+        if (all.Length==0) { ImGui.TextUnformatted($"{title} • Keine FC freigegeben"); return; }
+        if (!Header("all",title,all,now)) return;
+        foreach (var (id,g) in state.Team.OrderBy(x=>Label(x.Key,x.Value)))
         {
-            if (!ImGui.CollapsingHeader($"FC {id}",ImGuiTreeNodeFlags.DefaultOpen)) continue;
-            var index=0;
-            foreach (var b in group.Boats)
+            if (!Header($"fc{id}",Label(id,g),g.Boats,now)) continue;
+            int index=0;
+            foreach (var b in g.Boats)
             {
-                var t=DateTimeOffset.FromUnixTimeSeconds(b.Return)-DateTimeOffset.UtcNow;
-                var text=b.Return==0?"Im Hafen":t<=TimeSpan.Zero?"Fertig":$"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}";
-                ImGui.TextUnformatted($"Boot {++index}     Lv. {b.Rank}     {text}");
+                index++;
+                var name=g.Labels?.GetValueOrDefault(b.Id) ?? state.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(b.Id) ?? $"Boot {index}";
+                ImGui.TextUnformatted($"{name}   Lv. {b.Rank}");
+                ImGui.SameLine();
+                ImGui.PushStyleColor(ImGuiCol.Text,b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.72f,.55f,1f));
+                ImGui.TextUnformatted(Time(b.Return,now));
+                ImGui.PopStyleColor();
             }
         }
     }

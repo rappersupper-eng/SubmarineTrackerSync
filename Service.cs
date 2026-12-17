@@ -5,47 +5,52 @@ internal sealed class Service(string path, string project, string key, string co
 {
     private readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect=false })
         { Timeout=TimeSpan.FromSeconds(12) };
-    private Dictionary<ulong,Boat[]>? last;
+    private Dictionary<ulong,Group>? last;
+    private string title="";
     private readonly Dictionary<ulong,Group> pending = new();
     private Dictionary<ulong,Group> fleet = new();
-    private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null)
+    private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post,
             $"https://{project}.supabase.co/rest/v1/rpc/stracker_sync");
         req.Headers.Add("apikey",key);
-        req.Content=JsonContent.Create(new { secret=code,action,fc=id.ToString(),rev=group?.Rev??0,
-            boats=group?.Boats }, options:new System.Text.Json.JsonSerializerOptions());
+        req.Content=JsonContent.Create(new { secret=code,action,fc=name??id.ToString(),rev=group?.Rev??0,
+            boats=action=="labels"?(object?)group?.Labels:group?.Boats }, options:new System.Text.Json.JsonSerializerOptions());
         using var res=await client.SendAsync(req).ConfigureAwait(false);
         res.EnsureSuccessStatusCode();
-        return await res.Content.ReadFromJsonAsync<Reply>().ConfigureAwait(false) ?? throw new InvalidDataException();
+        var reply=await res.Content.ReadFromJsonAsync<Reply>().ConfigureAwait(false) ?? throw new InvalidDataException();
+        title=reply.TeamName??"";
+        return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Boat[]> Local, Dictionary<ulong,Group> Team, string Warning);
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title);
 
     // One background operation at a time. Never publish a startup snapshot automatically.
-    internal async Task<Snapshot> Poll(bool create, ulong share)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name)
     {
         var local=TrackerReader.Read(path);
         if (last == null)
         {
-            fleet=(await Rpc(create?"create":"read")).Fleet;
+            fleet=(await Rpc(create?"create":"read",name:name??"")).Fleet;
             last=local;
-            return new(local,fleet,"");
+            await SyncNames(local);
+            return new(local,fleet,"",title);
         }
-        foreach (var (id,boats) in local)
+        if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
+        foreach (var (id,entry) in local)
         {
+            var boats=entry.Boats;
             if (id==share && !fleet.ContainsKey(id)) pending[id]=new(0,boats);
             if (!last.TryGetValue(id,out var before) || !fleet.TryGetValue(id,out var cloud)
-                || boats.SequenceEqual(before)) continue;
+                || boats.SequenceEqual(before.Boats)) continue;
             var basis=pending.GetValueOrDefault(id)??cloud;
             // Keep the team's values for every boat unchanged in this local interval.
-            var merged=boats.Select(b=>before.Contains(b)
+            var merged=boats.Select(b=>before.Boats.Contains(b)
                 ? basis.Boats.FirstOrDefault(x=>x.Id==b.Id)??b : b).ToArray();
             pending[id]=new(basis.Rev,merged);
         }
-        last=local;
         var warning="";
-        if (pending.Count==0) fleet=(await Rpc("read")).Fleet;
+        if (pending.Count==0 && name==null) fleet=(await Rpc("read")).Fleet;
         foreach (var (id,group) in pending.ToArray())
         {
             var reply=await Rpc("write",id,group);
@@ -55,7 +60,30 @@ internal sealed class Service(string path, string project, string key, string co
             if (reply.Status=="conflict" && !fleet[id].Boats.SequenceEqual(group.Boats))
                 warning=$"FC {id} wurde gleichzeitig aktualisiert. Teamstand beibehalten.";
         }
-        return new(local,fleet,warning);
+        await SyncNames(local);
+        last=local;
+        return new(local,fleet,warning,title);
+    }
+    private async Task SyncNames(Dictionary<ulong,Group> local)
+    {
+        foreach (var (id,entry) in local)
+        {
+            if (!fleet.TryGetValue(id,out var cloud) || entry.Labels==null) continue;
+            var names=cloud.Labels==null?new Dictionary<uint,string>():new Dictionary<uint,string>(cloud.Labels);
+            var changed=false;
+            foreach (var (key,value) in entry.Labels)
+            {
+                if (key!=0 && !cloud.Boats.Any(b=>b.Id==key)) continue;
+                if (string.IsNullOrWhiteSpace(value) || value.Length>100 || value.Contains('#') || value.Any(char.IsControl)) continue;
+                var previous=last?.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(key);
+                if (names.TryGetValue(key,out var existing) && (existing==value || previous==null || previous==value)) continue;
+                names[key]=value;
+                changed=true;
+            }
+            if (!changed) continue;
+            foreach (var k in names.Keys.Where(k=>k!=0 && !cloud.Boats.Any(b=>b.Id==k)).ToArray()) names.Remove(k);
+            fleet=(await Rpc("labels",id,cloud with { Labels=names })).Fleet;
+        }
     }
     public void Dispose()=>client.Dispose();
 }
