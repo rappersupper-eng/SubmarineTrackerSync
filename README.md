@@ -2,11 +2,11 @@
 
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
-## Manueller Abgleich
+## Automatischer und manueller Abgleich
 
 Unter `/stsync` liest **Jetzt synchronisieren** die lokalen Tracker-Daten und den aktuellen Teamstand. Für bereits geteilte FCs bleibt pro Boot-ID der spätere Rückkehrzeitpunkt und der höhere Rang erhalten. Geänderte Werte gehen ans Team. Anschließend wird der Teamstand neu geladen. Dabei wird keine weitere FC freigegeben. Bei vier belegten Plätzen bleiben die Teamboote erhalten. Das Original bleibt schreibgeschützt.
 
-Diese Auswahl gilt nur für den manuellen Abgleich. Ein alter lokaler Timer kann dabei einen bereits zurückgesetzten Team-Timer wieder einsetzen. Automatische Änderungen können weiterhin echte Abholungen und kürzere Fahrten melden.
+Die gleiche Regel gilt beim Start, bei automatischen Abrufen und beim Abholen. Ein Rückkehrzeitpunkt von 0 oder eine kürzere Fahrt setzt den bisherigen Zeitpunkt nicht zurück. Das Overlay kann daher nach der Abholung weiter „Fertig“ zeigen oder bis zum späteren Zeitpunkt herunterzählen. Abholmeldungen werden unabhängig davon gespeichert.
 
 ## Mitglieder und Abholmeldungen
 
@@ -51,6 +51,4 @@ Unter **/stsync → Sync-Intervalle** kannst du den regulären Abruf und die War
 
 Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen die Zahl der Supabase-Anfragen. Die Timer im Overlay laufen unabhängig davon weiter. Bei einem fehlgeschlagenen ersten Beitritt bitte die Einladung prüfen und erneut beitreten.
 
-Beim Start zählt der lokale Stand nur als Vergleichsbasis. Während das Zusatzplugin aus ist, vorgenommene Änderungen werden deshalb nicht automatisch nachgetragen. Bei gleichzeitigen Updates derselben FC gewinnt die zuerst angenommene Version. Der andere Client meldet den Konflikt. Noch ausstehende Änderungen gehen beim Entladen verloren.
-
-Geprüft wurden C#-Syntax, SQLite-Abfrage mit Testdaten und PostgreSQL-Funktion lokal. Build, Live-Supabase und Ingame-Test offen.
+Bei gleichzeitigen Änderungen wird der aktuelle Teamstand erneut verglichen. Nach drei Konflikten folgt der nächste Versuch beim nächsten Abruf.

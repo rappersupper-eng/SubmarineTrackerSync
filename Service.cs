@@ -11,7 +11,6 @@ internal sealed class Service(string path, string project, string key, string co
     private long? cursor;
     private readonly long since=DateTimeOffset.UtcNow.ToUnixTimeSeconds()-2;
     private string title="";
-    private readonly Dictionary<ulong,Group> pending = new();
     private Dictionary<ulong,Group> fleet = new();
     private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null)
     {
@@ -40,58 +39,32 @@ internal sealed class Service(string path, string project, string key, string co
             return new(new(),new(),"","",new(),new());
         }
         var local=TrackerReader.Read(path);
-        if (manual)
-        {
-            var result=await ManualSync(local);
-            await SyncNames(local);
-            last=local;
-            return await WithReports(local,alias,result);
-        }
-        if (last == null)
-        {
-            fleet=(await Rpc(create?"create":"read",name:name??"")).Fleet;
-            last=local;
-            await SyncNames(local);
-            return await WithReports(local,alias,"");
-        }
-        if (note!=null) fleet=(await Rpc("note",name:note,payload:new {Token=token})).Fleet;
-        if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
-        foreach (var (id,entry) in local)
-        {
-            var boats=entry.Boats;
-            if (id==share && !fleet.ContainsKey(id)) pending[id]=new(0,boats);
-            if (!last.TryGetValue(id,out var before) || !fleet.TryGetValue(id,out var cloud)
-                || boats.SequenceEqual(before.Boats)) continue;
-            var basis=pending.GetValueOrDefault(id)??cloud;
-            // Keep the team's values for every boat unchanged in this local interval.
-            var merged=boats.Select(b=>before.Boats.Contains(b)
-                ? basis.Boats.FirstOrDefault(x=>x.Id==b.Id)??b : b).ToArray();
-            pending[id]=new(basis.Rev,merged);
-        }
+        if (create) fleet=(await Rpc("create",name:name??"")).Fleet;
+        else if (note!=null) fleet=(await Rpc("note",name:note,payload:new {Token=token})).Fleet;
+        else if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
+        else fleet=(await Rpc("read")).Fleet;
+
         var warning="";
-        if (pending.Count==0 && name==null && note==null) fleet=(await Rpc("read")).Fleet;
-        foreach (var (id,group) in pending.ToArray())
+        if (share!=0 && !fleet.ContainsKey(share) && local.TryGetValue(share,out var entry))
         {
-            var reply=await Rpc("write",id,group);
+            var reply=await Rpc("write",share,entry);
             fleet=reply.Fleet;
-            pending.Remove(id);
             if (reply.Status=="full") warning="Team voll (10 FCs).";
-            if (reply.Status=="conflict" && !fleet[id].Boats.SequenceEqual(group.Boats))
-                warning=$"FC {id} wurde gleichzeitig aktualisiert. Teamstand beibehalten.";
         }
+        var conflicts=await MergeShared(local);
+        if (conflicts!="") warning=conflicts;
+        if (manual) fleet=(await Rpc("read")).Fleet;
         await SyncNames(local);
         last=local;
         return await WithReports(local,alias,warning);
     }
-    private async Task<string> ManualSync(Dictionary<ulong,Group> local)
+
+    private async Task<string> MergeShared(Dictionary<ulong,Group> local)
     {
-        fleet=(await Rpc("read")).Fleet;
         var warnings=new List<string>();
         foreach (var (id,entry) in local)
         {
             if (!fleet.ContainsKey(id)) continue;
-            // Recompute any queued automatic change against the latest team revision.
-            pending.Remove(id);
             for (var attempt=0;attempt<3;attempt++)
             {
                 var current=fleet[id];
@@ -105,7 +78,6 @@ internal sealed class Service(string path, string project, string key, string co
                 if (attempt==2) warnings.Add($"FC {id}: gleichzeitige Änderungen. Bitte erneut abgleichen.");
             }
         }
-        fleet=(await Rpc("read")).Fleet;
         return string.Join("\n",warnings);
     }
 

@@ -97,6 +97,17 @@ begin
     end loop;
     if (select count(distinct value->>'Id') from jsonb_array_elements(boats)) <> jsonb_array_length(boats)
       then raise exception 'duplicate'; end if;
+-- Merge under the team lock, including writes from older clients.
+    select jsonb_agg(v.item order by v.priority,v.pos) into boats from (
+      select jsonb_build_object('Id',coalesce(o.item->'Id',i.item->'Id'),
+          'Rank',greatest((o.item->>'Rank')::integer,(i.item->>'Rank')::integer),
+          'Return',greatest((o.item->>'Return')::bigint,(i.item->>'Return')::bigint)) as item,
+          (o.pos is null) as priority,coalesce(o.pos,i.pos) as pos
+      from jsonb_array_elements(data->fc->'Boats') with ordinality o(item,pos)
+      full join jsonb_array_elements(boats) with ordinality i(item,pos)
+        on (o.item->>'Id')=(i.item->>'Id')
+      order by priority,pos limit 4
+    ) v;
     n := coalesce((data->fc->>'Rev')::integer,0);
     if rev is distinct from n then result := 'conflict';
     elsif n=0 and (select count(*) from jsonb_object_keys(data))>=10 then result := 'full';
