@@ -1,5 +1,7 @@
 # SubmarineTrackerSync
 
+[Entwicklungsplan und Abnahmetests](ROADMAP.md)
+
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
 ## Automatischer und manueller Abgleich
