@@ -44,7 +44,23 @@ begin
  r:=public.stracker_sync(a,'pickup','2',0,jsonb_build_object('Token',repeat('C',64),'Boat',1,'At',floor(extract(epoch from now()))-100));
  assert (r#>>'{Fleet,2,Pickups,1,At}')::bigint=floor(extract(epoch from now()));
  assert public.stracker_sync(b,'read','',0,null)->'Members'='{}';
+ r:=public.stracker_sync(a,'note',repeat('ä',100),0,jsonb_build_object('Token',repeat('C',64)));
+ assert (select char_length(value) from jsonb_each_text(r->'Notes'))=100;
+ begin
+ perform public.stracker_sync(a,'note',repeat('a',101),0,jsonb_build_object('Token',repeat('C',64)));
+ assert false;
+ exception when raise_exception then null; end;
+ begin
+ perform public.stracker_sync(a,'note','forbidden',0,jsonb_build_object('Token',repeat('D',64)));
+ assert false;
+ exception when raise_exception then null; end;
+ r:=public.stracker_sync(a,'note','Neu',0,jsonb_build_object('Token',repeat('C',64)));
+ assert (select value from jsonb_each_text(r->'Notes'))='Neu';
+ assert public.stracker_sync(b,'read','',0,null)->'Notes'='{}';
+ r:=public.stracker_sync(a,'note','',0,jsonb_build_object('Token',repeat('C',64)));
+ assert r->'Notes'='{}';
+ perform public.stracker_sync(a,'note','Test',0,jsonb_build_object('Token',repeat('C',64)));
  r:=public.stracker_sync(a,'leave','',0,jsonb_build_object('Token',repeat('C',64)));
- assert r->'Members'='{}';
+ assert r->'Members'='{}' and r->'Notes'='{}';
  raise notice 'TESTS OK';
 end $$;

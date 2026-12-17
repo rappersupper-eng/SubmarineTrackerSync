@@ -7,6 +7,7 @@ create table if not exists stracker_private.teams (
 );
 alter table stracker_private.teams add column if not exists team_name text not null default '';
 alter table stracker_private.teams add column if not exists members jsonb not null default '{}';
+alter table stracker_private.teams add column if not exists member_notes jsonb not null default '{}';
 alter table stracker_private.teams enable row level security;
 revoke all on stracker_private.teams from public, anon, authenticated;
 
@@ -18,6 +19,7 @@ declare
   data jsonb;
   title text;
   roster jsonb;
+  notes jsonb;
   member_id text;
   vessel text;
   stamp bigint;
@@ -29,9 +31,9 @@ begin
   if action = 'create' then
     insert into stracker_private.teams(digest) values(k);
   end if;
-  select fleet,team_name,members into data,title,roster from stracker_private.teams where digest=k for update;
+  select fleet,team_name,members,member_notes into data,title,roster,notes from stracker_private.teams where digest=k for update;
   if not found then raise exception 'unknown'; end if;
-  if action in ('member','pickup','leave') then
+  if action in ('member','pickup','leave','note') then
     if coalesce(boats->>'Token','') !~ '^[A-F0-9]{64}$' then raise exception 'invalid token'; end if;
     member_id:=encode(sha256(convert_to(secret || (boats->>'Token'),'UTF8')),'hex');
     if action='member' then
@@ -39,9 +41,15 @@ begin
       if not (roster ? member_id) and (select count(*) from jsonb_object_keys(roster))>=100 then raise exception 'member limit'; end if;
       roster:=jsonb_set(roster,array[member_id],to_jsonb(trim(fc)));
       update stracker_private.teams set members=roster where digest=k;
+    elsif action='note' then
+      if not (roster ? member_id) or fc is null or char_length(fc)>100 or fc ~ '[[:cntrl:]]' then raise exception 'invalid note'; end if;
+      if trim(fc)='' then notes:=notes-member_id;
+      else notes:=jsonb_set(notes,array[member_id],to_jsonb(trim(fc))); end if;
+      update stracker_private.teams set member_notes=notes where digest=k;
     elsif action='leave' then
       roster:=roster-member_id;
-      update stracker_private.teams set members=roster where digest=k;
+      notes:=notes-member_id;
+      update stracker_private.teams set members=roster,member_notes=notes where digest=k;
     else
       vessel:=boats->>'Boat';
       stamp:=(boats->>'At')::bigint;
@@ -97,7 +105,7 @@ begin
       update stracker_private.teams set fleet=data where digest=k;
     end if;
   elsif action not in ('read','create') or action is null then raise exception 'action'; end if;
-  return jsonb_build_object('Status',result,'Fleet',data,'TeamName',title,'Members',roster);
+  return jsonb_build_object('Status',result,'Fleet',data,'TeamName',title,'Members',roster,'Notes',notes);
 end $$;
 revoke all on function public.stracker_sync(text,text,text,integer,jsonb) from public, anon, authenticated;
 grant execute on function public.stracker_sync(text,text,text,integer,jsonb) to anon;

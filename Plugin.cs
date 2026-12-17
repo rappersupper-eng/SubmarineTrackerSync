@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
+using System.Text;
 using Dalamud.Configuration;
 using Dalamud.Game.Command;
 using Dalamud.Plugin;
@@ -38,6 +39,8 @@ public sealed class Plugin : IDalamudPlugin
     private string input="",status="",warning="";
     private bool connecting, leaving;
     private string aliasDraft;
+    private string noteDraft="";
+    private bool noteDirty, savingNote;
     private string teamDraft="";
 
     public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework)
@@ -69,6 +72,8 @@ public sealed class Plugin : IDalamudPlugin
         service=null;
         job=null;
         state=null;
+        noteDraft="";
+        noteDirty=savingNote=false;
         leaving=false;
         nextReturn=long.MaxValue;
         teamDraft="";
@@ -86,13 +91,14 @@ public sealed class Plugin : IDalamudPlugin
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false)
+    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null)
     {
         if (!active || job!=null) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
         var alias=config.Alias=="" ? "Mitglied "+Service.MemberId(config.Code,config.MemberToken)[..6] : config.Alias;
         leaving=leave;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave));
+        savingNote=note!=null;
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -134,6 +140,11 @@ public sealed class Plugin : IDalamudPlugin
                     pi.SavePluginConfig(config);
                     return;
                 }
+                if (savingNote || !noteDirty)
+                {
+                    noteDraft=state.Notes.GetValueOrDefault(Service.MemberId(config.Code,config.MemberToken))??"";
+                    noteDirty=false;
+                }
                 ScheduleNextReturn(utc);
                 if (previous!=state.Title) teamDraft=state.Title;
                 if (state.Warning!="") warning=state.Warning;
@@ -157,6 +168,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             lastCompleted=now;
             job=null;
+            savingNote=false;
             leaving=false;
             connecting=false;
         }
@@ -294,8 +306,36 @@ public sealed class Plugin : IDalamudPlugin
                 pi.SavePluginConfig(config);
                 Start();
             }
+            if (state.Members.ContainsKey(mine) && !savingNote)
+            {
+                if (ImGui.InputText("Meine Teamnotiz",ref noteDraft,405))
+                {
+                    var runes=noteDraft.EnumerateRunes().Take(100);
+                    noteDraft=string.Concat(runes.Select(r=>r.ToString()));
+                    noteDirty=true;
+                }
+                ImGui.TextUnformatted($"{noteDraft.EnumerateRunes().Count()}/100");
+                if (job==null)
+                {
+                    ImGui.SameLine();
+                    if (ImGui.Button("Notiz speichern")) Start(note:noteDraft.Trim());
+                    else if (state.Notes.ContainsKey(mine))
+                    {
+                        ImGui.SameLine();
+                        if (ImGui.Button("Notiz löschen")) Start(note:"");
+                    }
+                }
+            }
             foreach (var (id,alias) in state.Members.OrderBy(x=>x.Value))
+            {
                 ImGui.TextUnformatted($"{alias}  ·  {id[..6]}{(id==mine?" (du)":"")}");
+                if (state.Notes.TryGetValue(id,out var note))
+                {
+                    ImGui.PushTextWrapPos(0f);
+                    ImGui.TextUnformatted("    "+note);
+                    ImGui.PopTextWrapPos();
+                }
+            }
             var latest=state.Team.Values.SelectMany(g=>g.Pickups?.Values.AsEnumerable()??Enumerable.Empty<Pickup>()).MaxBy(p=>p.At);
             ImGui.TextUnformatted(latest==null?"Noch keine Abholmeldung":"Letzte Abholmeldung: "+ReportText(latest));
         }

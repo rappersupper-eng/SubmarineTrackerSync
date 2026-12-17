@@ -7,6 +7,7 @@ internal sealed class Service(string path, string project, string key, string co
         { Timeout=TimeSpan.FromSeconds(12) };
     private Dictionary<ulong,Group>? last;
     private Dictionary<string,string> members=new();
+    private Dictionary<string,string> notes=new();
     private long? cursor;
     private readonly long since=DateTimeOffset.UtcNow.ToUnixTimeSeconds()-2;
     private string title="";
@@ -22,20 +23,21 @@ internal sealed class Service(string path, string project, string key, string co
         using var res=await client.SendAsync(req).ConfigureAwait(false);
         res.EnsureSuccessStatusCode();
         var reply=await res.Content.ReadFromJsonAsync<Reply>().ConfigureAwait(false) ?? throw new InvalidDataException();
+        notes=reply.Notes??new();
         members=reply.Members??new();
         title=reply.TeamName??"";
         return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members);
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes);
 
     // One background operation at a time. Never publish a startup snapshot automatically.
-    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note)
     {
         if (leave)
         {
             await Rpc("leave",payload:new { Token=token });
-            return new(new(),new(),"","",new());
+            return new(new(),new(),"","",new(),new());
         }
         var local=TrackerReader.Read(path);
         if (last == null)
@@ -45,6 +47,7 @@ internal sealed class Service(string path, string project, string key, string co
             await SyncNames(local);
             return await WithReports(local,alias,"");
         }
+        if (note!=null) fleet=(await Rpc("note",name:note,payload:new {Token=token})).Fleet;
         if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
         foreach (var (id,entry) in local)
         {
@@ -59,7 +62,7 @@ internal sealed class Service(string path, string project, string key, string co
             pending[id]=new(basis.Rev,merged);
         }
         var warning="";
-        if (pending.Count==0 && name==null) fleet=(await Rpc("read")).Fleet;
+        if (pending.Count==0 && name==null && note==null) fleet=(await Rpc("read")).Fleet;
         foreach (var (id,group) in pending.ToArray())
         {
             var reply=await Rpc("write",id,group);
@@ -93,7 +96,7 @@ internal sealed class Service(string path, string project, string key, string co
         {
             warning="Mitglieder oder Abholmeldungen nicht synchronisiert. Datenbankversion prüfen.";
         }
-        return new(local,fleet,warning,title,members);
+        return new(local,fleet,warning,title,members,notes);
     }
     internal static string MemberId(string secret,string token)
     {

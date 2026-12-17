@@ -6,6 +6,8 @@ Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der 
 
 Unter `/stsync` → **Mitglieder** den eigenen Anzeigenamen speichern. Pro Installation wird nach der Verbindung ein Eintrag mit einem zufällig abgeleiteten Kürzel angelegt. Erst nach dem Update und dem ersten Abruf erscheinen bisherige Mitglieder. Alle Einträge bleiben auch offline sichtbar. **Team verlassen** entfernt den eigenen Eintrag, **Lokal trennen** behält ihn. Einladungen bleiben gültig. Namen sind selbst gewählt und keine verifizierten Spielidentitäten.
 
+Jedes Mitglied hat eine eigene einzeilige Teamnotiz mit maximal 100 Zeichen. Unter **Mitglieder** auf **Notiz speichern** klicken. Alle sehen den Text beim nächsten Abruf. Nur die Installation mit dem zugehörigen Mitgliedsschlüssel kann ihn bearbeiten oder löschen. Der Austritt entfernt die Notiz. Keine Geheimnisse eintragen.
+
 Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliederliste. Im Overlay den Mauszeiger über die Zeit halten. Ein neuer lokaler Reisebericht in der loot-Tabelle des Originaltrackers gilt als Meldung der Installation. Gespeichert werden nur der letzte Melder und Zeitpunkt je Boot, keine Gegenstände. Ohne neue lokale Berichte während der Verbindung gibt es keine Zuordnung. Gleichzeitige Beobachter oder importierte Daten können die Zuordnung verfälschen.
 
 ## Team und Anzeige
