@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Test manual timer merge
+        run: dotnet run --project tests/TimerTests.csproj -c Release
       - name: Dalamud and Release build
         shell: pwsh
         run: |

@@ -40,7 +40,7 @@ public sealed class Plugin : IDalamudPlugin
     private int pollDraft, retryDraft;
     private long DelayMs => 1000L * (retry ? config.RetrySeconds : config.PollSeconds);
     private string input="",status="",warning="";
-    private bool connecting, leaving;
+    private bool connecting, leaving, manualSync;
     private string aliasDraft;
     private string noteDraft="";
     private bool noteDirty, savingNote;
@@ -81,7 +81,7 @@ public sealed class Plugin : IDalamudPlugin
         state=null;
         noteFeedback=noteDraft="";
         noteDirty=savingNote=false;
-        leaving=false;
+        manualSync=leaving=false;
         nextReturn=long.MaxValue;
         teamDraft="";
         connecting=false;
@@ -100,14 +100,15 @@ public sealed class Plugin : IDalamudPlugin
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null)
+    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false)
     {
         if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
         var alias=config.Alias.Trim();
+        manualSync=manual;
         leaving=leave;
         savingNote=note!=null;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note));
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -159,7 +160,7 @@ public sealed class Plugin : IDalamudPlugin
                 if (previous!=state.Title) teamDraft=state.Title;
                 if (state.Warning!="") warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
-                status=$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
+                status=(manualSync?"Manuell abgeglichen • ":"")+$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
                 retry=false;
             }
             catch (Exception ex)
@@ -179,6 +180,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             lastCompleted=now;
             job=null;
+            manualSync=false;
             savingNote=false;
             leaving=false;
             connecting=false;
@@ -348,6 +350,13 @@ public sealed class Plugin : IDalamudPlugin
             }
             return;
         }
+        if (job==null)
+        {
+            if (ImGui.Button("Jetzt synchronisieren")) Start(manual:true);
+            ImGui.SameLine();
+            ImGui.TextUnformatted("Spätere Rückkehr pro Boot behalten");
+        }
+        else if (manualSync) ImGui.TextUnformatted("Teamdaten werden abgeglichen ...");
         if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
         ImGui.SameLine();
         if (ImGui.Button("Overlay")) overlay=!overlay;

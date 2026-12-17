@@ -32,7 +32,7 @@ internal sealed class Service(string path, string project, string key, string co
     internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes);
 
     // One background operation at a time. Never publish a startup snapshot automatically.
-    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool manual)
     {
         if (leave)
         {
@@ -40,6 +40,13 @@ internal sealed class Service(string path, string project, string key, string co
             return new(new(),new(),"","",new(),new());
         }
         var local=TrackerReader.Read(path);
+        if (manual)
+        {
+            var result=await ManualSync(local);
+            await SyncNames(local);
+            last=local;
+            return await WithReports(local,alias,result);
+        }
         if (last == null)
         {
             fleet=(await Rpc(create?"create":"read",name:name??"")).Fleet;
@@ -76,6 +83,32 @@ internal sealed class Service(string path, string project, string key, string co
         last=local;
         return await WithReports(local,alias,warning);
     }
+    private async Task<string> ManualSync(Dictionary<ulong,Group> local)
+    {
+        fleet=(await Rpc("read")).Fleet;
+        var warnings=new List<string>();
+        foreach (var (id,entry) in local)
+        {
+            if (!fleet.ContainsKey(id)) continue;
+            // Recompute any queued automatic change against the latest team revision.
+            pending.Remove(id);
+            for (var attempt=0;attempt<3;attempt++)
+            {
+                var current=fleet[id];
+                var merged=TimerMerge.Highest(current.Boats,entry.Boats);
+                if (attempt==0 && entry.Boats.Any(b=>!merged.Any(m=>m.Id==b.Id)))
+                    warnings.Add($"FC {id}: abweichende Boot-IDs, vier Teamplätze belegt.");
+                if (merged.SequenceEqual(current.Boats)) break;
+                var reply=await Rpc("write",id,new Group(current.Rev,merged));
+                fleet=reply.Fleet;
+                if (reply.Status=="ok") break;
+                if (attempt==2) warnings.Add($"FC {id}: gleichzeitige Änderungen. Bitte erneut abgleichen.");
+            }
+        }
+        fleet=(await Rpc("read")).Fleet;
+        return string.Join("\n",warnings);
+    }
+
     private async Task<Snapshot> WithReports(Dictionary<ulong,Group> local,string alias,string warning)
     {
         try

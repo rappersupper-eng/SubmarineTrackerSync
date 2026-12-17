@@ -3,7 +3,6 @@ using MessagePack;
 
 namespace SubmarineTrackerSync;
 
-internal record Boat(uint Id, ushort Rank, uint Return);
 internal record Pickup(long At,string By,string Member);
 internal record Report(ulong Fc,uint Boat,long At);
 internal record Group(int Rev, Boat[] Boats, Dictionary<uint,string>? Labels=null, Dictionary<uint,Pickup>? Pickups=null);

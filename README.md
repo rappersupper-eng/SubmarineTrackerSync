@@ -2,6 +2,12 @@
 
 Eigenständiges Dalamud-Zusatzplugin für SubmarineTracker 2.0.6.3, API 15. Der Ingame-Test steht noch aus. Das Original bleibt unverändert. Ohne geladenen Tracker pausieren Datenzugriff und Synchronisation.
 
+## Manueller Abgleich
+
+Unter `/stsync` liest **Jetzt synchronisieren** die lokalen Tracker-Daten und den aktuellen Teamstand. Für bereits geteilte FCs bleibt pro Boot-ID der spätere Rückkehrzeitpunkt und der höhere Rang erhalten. Geänderte Werte gehen ans Team. Anschließend wird der Teamstand neu geladen. Dabei wird keine weitere FC freigegeben. Bei vier belegten Plätzen bleiben die Teamboote erhalten. Das Original bleibt schreibgeschützt.
+
+Diese Auswahl gilt nur für den manuellen Abgleich. Ein alter lokaler Timer kann dabei einen bereits zurückgesetzten Team-Timer wieder einsetzen. Automatische Änderungen können weiterhin echte Abholungen und kürzere Fahrten melden.
+
 ## Mitglieder und Abholmeldungen
 
 Unter `/stsync` zuerst den Pflicht-Anzeigenamen speichern (1–32 Zeichen). Bestehende Mitglieder ohne Namen bleiben im Team und synchronisieren nach dem Speichern wieder. Pro Installation wird nach der Verbindung ein Eintrag mit einem zufällig abgeleiteten Kürzel angelegt. Erst nach dem Update und dem ersten Abruf erscheinen bisherige Mitglieder. Alle Einträge bleiben auch offline sichtbar. **Team verlassen** entfernt den eigenen Eintrag, **Lokal trennen** behält ihn. Einladungen bleiben gültig. Namen sind selbst gewählt und keine verifizierten Spielidentitäten.
