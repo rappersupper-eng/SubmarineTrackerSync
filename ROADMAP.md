@@ -99,6 +99,8 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.3.0 – Gildentruhe und Materialwarnungen
 
+[0.3.0.27 veröffentlicht](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.3.0.27) · Windows-Build, C#-Tests und PostgreSQL-Tests bestanden. Ohne Spieltest freigegeben. Pause vor 0.4.0.
+
 - [ ] Spieltest mit eingeschränkten Rechten, Fachwechsel und paralleler Entnahme durchführen. Die Freigabe ohne Spieltest gilt nur mit fünf vollständig geladenen Fächern.
 - [x] Beim Öffnen geladene Fächer prüfen. Je FC und Fach den Erfassungszeitpunkt, das meldende Mitglied und die Revision speichern. Bei veralteten, unvollständigen oder widersprüchlichen Daten die Abrechnung sperren. Alte Offline-Meldungen dürfen frische Bestände nicht ersetzen.
 - [x] Gegenstände über die numerische FFXIV-Item-ID erkennen. Für den Katalog die Basis-ID verwenden und relevante Qualitätsmerkmale separat erfassen. Normal- und EX-Schmuck als eigene Item-IDs führen. Keine Zuordnung über Namen, Präfixe oder Chattexte.
