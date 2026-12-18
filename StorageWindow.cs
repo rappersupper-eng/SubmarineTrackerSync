@@ -1,0 +1,156 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Plugin.Services;
+using System.Numerics;
+using Lumina.Excel.Sheets;
+
+namespace SubmarineTrackerSync;
+
+public partial class Config
+{
+    public bool MaterialChat=true;
+}
+
+public sealed partial class Plugin
+{
+    private readonly IDataManager data;
+    private readonly bool storageRegistered;
+    private readonly ChestReader reader=new();
+    private readonly MaterialAlerts materialAlerts=new();
+    private readonly Dictionary<ulong,LimitDraft> drafts=new();
+    private bool storageOpen,stockOnline;
+
+    private sealed class LimitDraft(Stock stock)
+    {
+        internal readonly int Revision=stock.Revision;
+        internal int Fuel=stock.Limits.GetValueOrDefault(10155u);
+        internal int Repair=stock.Limits.GetValueOrDefault(10373u);
+    }
+
+    private string ItemName(uint id)=>Catalog.Label(id,data.GetExcelSheet<Item>().GetRowOrDefault(id)?.Name.ExtractText());
+    private int? Price(uint id)
+    {
+        var row=data.GetExcelSheet<Item>().GetRowOrDefault(id);
+        return row.HasValue && row.Value.PriceLow==Catalog.Prices[id]?Catalog.Prices[id]:null;
+    }
+
+    private void ResetStorage()
+    {
+        stockOnline=false;
+        drafts.Clear();
+        reader.Reset();
+        materialAlerts.Reset();
+    }
+
+    private void NotifyStock(Service.Snapshot snapshot,long utc)
+    {
+        if (snapshot.Inventory==null || snapshot.Incomplete) { ResetStorage(); return; }
+        stockOnline=true;
+        foreach (var fc in drafts.Keys.Where(id=>!snapshot.Team.ContainsKey(id)).ToArray()) drafts.Remove(fc);
+        foreach (var (fc,id) in materialAlerts.Update(snapshot.Inventory,utc))
+        {
+            if (!config.MaterialChat || !snapshot.Team.TryGetValue(fc,out var group)) continue;
+            var stock=snapshot.Inventory[fc];
+            chat.Print($"[Lager] {Label(fc,group)} • {ItemName(id)} unter Mindestbestand ({stock.Material(id)}/{stock.Limits[id]}).");
+        }
+    }
+
+    private void StockWarnings()
+    {
+        if (!stockOnline || state?.Inventory==null) return;
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        foreach (var (fc,stock) in state.Inventory)
+        foreach (var id in Catalog.Materials)
+        {
+            if (!stock.Low(id,now) || !state.Team.TryGetValue(fc,out var group)) continue;
+            ImGui.PushStyleColor(ImGuiCol.Text,new Vector4(1f,.29f,.26f,1f));
+            ImGui.PushTextWrapPos(0);
+            ImGui.TextUnformatted($"! {Label(fc,group)} • {ItemName(id)} {stock.Material(id)}/{stock.Limits[id]}");
+            ImGui.PopTextWrapPos();
+            ImGui.PopStyleColor();
+        }
+    }
+
+    private void DrawStorage()
+    {
+        ImGui.SetNextWindowSize(new Vector2(700,530),ImGuiCond.FirstUseEver);
+        if (ImGui.Begin("FC-Lager###sts-stock",ref storageOpen))
+        {
+            ImGui.PushTextWrapPos(0);
+            if (state?.Rights==null || state.Pending) ImGui.TextUnformatted("Zuerst über /stsync einem Team beitreten und freischalten lassen.");
+            else if (!state.Rights.Secured) ImGui.TextUnformatted("Die Leitung muss zuerst in /sadmin die FC-Rechte aktivieren.");
+            else if (state.Team.Count==0) ImGui.TextUnformatted("Keine FC zugewiesen.");
+            else
+            {
+                ImGui.TextUnformatted(job==null?status:"Abgleich läuft …");
+                if (!stockOnline) ImGui.TextUnformatted("Verbindung unterbrochen. Keine bestätigten Gesamtwerte.");
+                if (warning!="") ImGui.TextUnformatted(warning);
+                if (reader.Status!="") ImGui.TextUnformatted(reader.Status);
+                if (ImGui.Checkbox("Materialwarnungen im eigenen Chat",ref config.MaterialChat)) pi.SavePluginConfig(config);
+                StockWarnings();
+                foreach (var (fc,group) in state.Team)
+                    if (ImGui.CollapsingHeader($"{Label(fc,group)}##stock{fc}",ImGuiTreeNodeFlags.DefaultOpen))
+                        DrawCompanyStock(fc,state.Inventory?.GetValueOrDefault(fc)??new Stock(),state);
+            }
+            ImGui.PopTextWrapPos();
+        }
+        ImGui.End();
+    }
+
+    private void DrawCompanyStock(ulong fc,Stock stock,Service.Snapshot snapshot)
+    {
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var confirmed=stockOnline && stock.Confirmed(now);
+        var loaded=Enumerable.Range(1,5).Where(i=>stock.Pages.TryGetValue(i,out var p) && p.At==stock.At).ToArray();
+        if (stock.At==0) ImGui.TextUnformatted("Noch keine Erfassung. Gildentruhe öffnen und alle fünf Fächer laden.");
+        else
+        {
+            ImGui.TextUnformatted($"{loaded.Length}/5 Fächer • {DateTimeOffset.FromUnixTimeSeconds(stock.At).ToLocalTime():dd.MM.yyyy HH:mm:ss}");
+            if (!confirmed) ImGui.TextUnformatted("Unvollständig oder veraltet. Kein Gesamtwert und keine Bestandswarnung.");
+            if (ImGui.TreeNode($"Fachdetails##{fc}"))
+            {
+                for (int i=1;i<=5;i++)
+                {
+                    if (!stock.Pages.TryGetValue(i,out var page)) { ImGui.TextUnformatted($"Fach {i} • unbekannt"); continue; }
+                    var member=snapshot.Members.GetValueOrDefault(page.Member)??"Ehemaliges Mitglied";
+                    ImGui.TextUnformatted($"Fach {i} • {member} • {DateTimeOffset.FromUnixTimeSeconds(page.At).ToLocalTime():dd.MM. HH:mm:ss} • Rev. {page.Revision}"+(page.At==stock.At?"":" • älter"));
+                }
+                ImGui.TreePop();
+            }
+        }
+        if (confirmed && ImGui.BeginTable($"goods{fc}",4,ImGuiTableFlags.RowBg|ImGuiTableFlags.SizingStretchProp))
+        {
+            ImGui.TableSetupColumn("Beute",ImGuiTableColumnFlags.WidthStretch,2.4f);
+            ImGui.TableSetupColumn("Menge");
+            ImGui.TableSetupColumn("Gil/Stück");
+            ImGui.TableSetupColumn("Wert (Gil)");
+            ImGui.TableHeadersRow();
+            foreach (var id in Catalog.Prices.Keys)
+            {
+                var price=Price(id);
+                var count=stock.Count(id);
+                var hq=stock.Count(id,true);
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn(); ImGui.TextUnformatted(ItemName(id));
+                ImGui.TableNextColumn(); ImGui.TextUnformatted(hq==0?$"{count}":$"{count} + {hq} HQ");
+                ImGui.TableNextColumn(); ImGui.TextUnformatted(price?.ToString("N0")??"ungeprüft");
+                ImGui.TableNextColumn(); ImGui.TextUnformatted(price.HasValue && hq==0?((long)count*price.Value).ToString("N0"):"–");
+            }
+            ImGui.EndTable();
+            var value=stock.Value(now,Price);
+            ImGui.TextUnformatted(value.HasValue?$"Beutewert • {value.Value:N0} Gil":"Beutewert offen • Preis oder Qualität prüfen");
+        }
+        ImGui.Separator();
+        foreach (var id in Catalog.Materials)
+        {
+            var limit=stock.Limits.GetValueOrDefault(id);
+            ImGui.TextUnformatted($"{ItemName(id)} • {(confirmed?stock.Material(id).ToString():"unbekannt")} • Minimum {(limit==0?"aus":limit.ToString())}");
+        }
+        if (snapshot.Rights?.Admin!=true || !stockOnline) return;
+        if (!drafts.TryGetValue(fc,out var draft) || draft.Revision!=stock.Revision) drafts[fc]=draft=new(stock);
+        ImGui.InputInt($"{ItemName(10155)}##fuel{fc}",ref draft.Fuel);
+        ImGui.InputInt($"{ItemName(10373)}##repair{fc}",ref draft.Repair);
+        if (draft.Fuel is <0 or >999999 || draft.Repair is <0 or >999999) ImGui.TextUnformatted("Wert von 0 bis 999999 eingeben.");
+        else if (job==null && ImGui.Button($"Mindestbestände speichern (0 = aus)##{fc}"))
+            Start(stock:new("limits",fc,draft.Revision,new Dictionary<uint,int>{{10155,draft.Fuel},{10373,draft.Repair}}));
+    }
+}

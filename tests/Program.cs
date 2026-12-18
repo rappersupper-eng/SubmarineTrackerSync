@@ -88,3 +88,29 @@ stream.Reset();
 Check(Observe(130,130,128,"offline").Count==0,"reconnect");
 Observe(140,150,128,"offline");
 Check(stream.Observe(new(),new(),new(),"me",150).Count==0,"revoked FC");
+
+Stock Sample(int fuel,bool full=true)
+{
+    var stock=new Stock {At=100,Revision=2,Complete=full,Limits=new(){{10155,100}}};
+    for (int i=1;i<=5;i++) stock.Pages[i]=new(new(),100,"member",2);
+    stock.Pages[1].Items["10155"]=fuel;
+    stock.Pages[1].Items["10373"]=400;
+    stock.Pages[2].Items["22500"]=2;
+    stock.Pages[4].Items["22507"]=1;
+    return stock;
+}
+var stockTest=Sample(99);
+Check(stockTest.Value(110,id=>Catalog.Prices[id])==50500,"NPC total excludes materials");
+Check(stockTest.Value(110,id=>null)==null && stockTest.Value(90000,id=>1)==null,"unknown price or expired");
+Check(!Sample(0,false).Low(10155,110) && !stockTest.Low(10373,110),"partial or disabled");
+stockTest.Pages.Remove(3);
+Check(!stockTest.Confirmed(110),"missing tab");
+var signals=new MaterialAlerts();
+var warnings=0;
+foreach (int qty in new[]{100,99,90,100,99}) warnings+=signals.Update(new(){{2,Sample(qty)}},110).Count;
+Check(warnings==2,"two material crossings");
+foreach (var name in new[]{"Ring","Ring EN","Bague","指輪",null})
+{
+    Check(Catalog.Label(22500,name)==(name??"Item #22500"),"localized label");
+    Check(signals.Update(new(){{2,Sample(99)}},110).Count==0,"language must not trigger warnings");
+}
