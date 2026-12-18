@@ -24,6 +24,7 @@ internal sealed class ChestReader
     internal unsafe StockCommand? Scan(long now,long utc,Dictionary<ulong,Group> allowed,Dictionary<ulong,Stock> stock)
     {
         if (now<next) return null;
+        if (now-next>800) previous="";
         next=now+400;
         var agent=AgentFreeCompanyChest.Instance();
         if (agent==null || !agent->IsAgentActive() || !agent->IsAddonShown() || !agent->IsAddonReady())

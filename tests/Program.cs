@@ -114,3 +114,12 @@ foreach (var name in new[]{"Ring","Ring EN","Bague","指輪",null})
     Check(Catalog.Label(22500,name)==(name??"Item #22500"),"localized label");
     Check(signals.Update(new(){{2,Sample(99)}},110).Count==0,"language must not trigger warnings");
 }
+var missing=Sample(90,false);
+var crossing=new MaterialAlerts();
+crossing.Update(new(){{2,Sample(110)}},110);
+Check(crossing.Update(new(){{2,missing}},110).Count==0,"missing tab must not alert");
+Check(crossing.Update(new(){{2,Sample(90)}},110).Count==1,"first complete low capture");
+Check(crossing.Update(new(){{2,Sample(90)}},100000).Count==0,"expired stock must not alert");
+var quality=Sample(100);
+quality.Pages[1].Items["22500:HQ"]=1;
+Check(quality.Count(22500,true)==1 && quality.Value(110,id=>Catalog.Prices[id])==null,"no unchecked HQ pricing");
