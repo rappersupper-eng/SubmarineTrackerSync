@@ -80,8 +80,20 @@ Die Wartezeit zählt ab Ende des letzten Versuchs. Kürzere Intervalle erhöhen 
 Bei gleichzeitigen Änderungen wird der aktuelle Teamstand erneut verglichen. Nach drei Konflikten folgt der nächste Versuch beim nächsten Abruf.
 
 
+## Gildentruhe und Lager
+
+**Voraussetzung.** Das Team benötigt aktive FC-Rechte. Die Leitung prüft in `/sadmin` die Zuweisungen und bestätigt die Umstellung. Nur zugewiesene Mitglieder synchronisieren die jeweilige Truhe. Die Leitung und Offiziere können Mindestbestände nur für ihre eigenen FCs ändern.
+
+1. Im Spiel die Gildentruhe öffnen und unter `/slager` den Ladezustand prüfen. Die fünf Gegenstandsfächer nacheinander ansehen und auf „5/5 Fächer“ warten. Gil und Kristalle werden nicht gelesen. Das Plugin bewegt keine Gegenstände.
+2. Jedes geladene Fach muss 50 lesbare Plätze haben. Der Leser übernimmt erst eine mindestens 1,6 Sekunden unveränderte Aufnahme. Unter **Fachdetails** stehen Zeitpunkt, meldendes Mitglied und Revision. Ein leeres geladenes Fach zählt als erfasst. Ältere Fächer ergänzen keine Teilaufnahme. Bei fehlenden Rechten kann die Gesamtanzeige deshalb gesperrt bleiben.
+3. Nur eine gemeinsame Erfassung aller fünf Fächer bis zu einem Alter von 24 Stunden liefert Gesamtwerte und rote Warnungen. Bei konkurrierenden Änderungen oder einer abgelehnten Meldung die Truhe erneut öffnen. Die Datenbank verwirft veraltete Revisionen und Meldungen, die über 30 Sekunden unterwegs waren. Die Systemzeit muss stimmen.
+4. Die acht Schmuckarten sind über die IDs 22500 bis 22507 getrennt. Das Plugin vergleicht den Stückwert mit der lokalen Spieltabelle. Bei abweichendem Preis oder ungeprüfter HQ-Variante bleibt der Gesamtwert offen. Material zählt nicht zum Beutewert. Namen kommen aus der Spielsprache. Fehlt ein Name, bleibt die Position mit ihrer ID sichtbar.
+5. Unter `/slager` pro FC die Mindestbestände für Treibstoff (10155) und Reparaturmaterial (10373) festlegen. Null deaktiviert die jeweilige Überwachung. Rote Hinweise bleiben auch über eingeklappten FCs sichtbar. Der Chat meldet das Unterschreiten einmal und erst nach Erreichen des Grenzwerts erneut. Der erste Abruf setzt den Vergleichsstand. Chatmeldungen lassen sich lokal ausschalten.
+
+Die Fächererkennung bei eingeschränkten Spielrechten und die Anzeige auf vier echten Sprachclients sind noch im Spiel zu prüfen.
+
 ## Datenbank aktualisieren
 
-Für Version 0.2.1 auf einem bestehenden 0.2.0-Projekt einmal `Supabase/migrations/003_condition.sql` ausführen. Für ein neues Projekt zuerst `Supabase/supabase.sql`, danach `Supabase/migrations/002_roles.sql` und `Supabase/migrations/003_condition.sql` ausführen. Für bestehende 0.1.0.17-Projekte Migration 002 und anschließend 003 anwenden. Ältere Projekte vorab auf den Stand 0.1.0.17 bringen. Vorher sichern. Nach Migration 002 keine alten Installationsskripte mehr ausführen.
+Für 0.3.0 auf einem 0.2.1-Projekt einmal `Supabase/migrations/004_chest.sql` ausführen. Neue Projekte beginnen mit `Supabase/supabase.sql` und wenden anschließend 002, 003 und 004 in dieser Reihenfolge an. Bei 0.1.0.17 mit 002 beginnen, bei 0.2.0 mit 003. Ältere Projekte vorab auf den Stand 0.1.0.17 bringen. Vorher sichern. Nach Migration 002 keine alten Installationsskripte mehr ausführen.
 
-Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 und 003, `Supabase/test_roles.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt ein Testteam.
+Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 bis 004, `Supabase/test_roles.sql`, `Supabase/test_chest.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt zwei Testteams.

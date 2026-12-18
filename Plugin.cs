@@ -52,10 +52,12 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IChatGui chat)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IChatGui chat,IDataManager data)
     {
         this.condition=condition;
         this.chat=chat;
+        this.data=data;
+        storageRegistered=commands.AddHandler("/slager",new CommandInfo((_,_)=>storageOpen=!storageOpen){HelpMessage="FC-Lager und Mindestbestände"});
         this.pi=pi;
         this.commands=commands;
         this.framework=framework;
@@ -98,6 +100,7 @@ public sealed partial class Plugin : IDalamudPlugin
         watcher?.Dispose();
         watcher=null;
         health.Reset();
+        ResetStorage();
         events.Reset();
         status=warning="";
     }
@@ -107,6 +110,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
+        if (storageRegistered) commands.RemoveHandler("/slager");
         if (adminRegistered) commands.RemoveHandler("/sadmin");
         commands.RemoveHandler("/stsync");
         if (snRegistered) commands.RemoveHandler("/sn");
@@ -114,7 +118,7 @@ public sealed partial class Plugin : IDalamudPlugin
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false,bool changed=false,AdminCommand? command=null)
+    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false,bool changed=false,AdminCommand? command=null,StockCommand? stock=null)
     {
         if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
@@ -123,7 +127,7 @@ public sealed partial class Plugin : IDalamudPlugin
         leaving=leave || command?.Action is "delete" or "move";
         var join=connecting && !create;
         savingNote=note!=null;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command));
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -180,6 +184,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
+                NotifyStock(state,utc);
                 NotifyFleet(state,utc);
                 ScheduleNextReturn(utc);
                 if (previous!=state.Title) teamDraft=state.Title;
@@ -191,6 +196,7 @@ public sealed partial class Plugin : IDalamudPlugin
             catch (Exception ex)
             {
                 events.Reset();
+                ResetStorage();
                 if (savingNote) noteFeedback="Speichern fehlgeschlagen. Bitte erneut versuchen.";
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
@@ -226,6 +232,8 @@ public sealed partial class Plugin : IDalamudPlugin
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
             var changed=(health.Failures==0 || due) && changes.Take(now);
             if (changed || due) Start(changed:changed);
+            else if (health.Failures==0 && state is { Rights.Secured:true, Inventory: { } stocks } &&
+                reader.Scan(now,utc,state.Team,stocks) is { } scan) Start(stock:scan);
         }
     }
     private void Draw()
@@ -246,6 +254,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
             ImGui.End();
         }
+        if (storageOpen) DrawStorage();
         if (adminOpen) DrawAdmin();
         if (overlay && !InDuty) DrawOverlay();
     }
@@ -288,6 +297,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.PopTextWrapPos();
             if (active && state!=null)
             {
+                StockWarnings();
                 Fleet(true);
                 if (config.ShowNotes) OverlayNotes();
             }
@@ -531,6 +541,8 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextUnformatted("Spätere Rückkehr pro Boot behalten");
         }
         else if (manualSync) ImGui.TextUnformatted("Teamdaten werden abgeglichen ...");
+        if (ImGui.Button("Lager /slager")) storageOpen=true;
+        ImGui.SameLine();
         if (ImGui.Button("Verwaltung /sadmin")) adminOpen=true;
         if (state?.Rights?.Admin==true)
         {

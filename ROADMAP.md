@@ -99,12 +99,13 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.3.0 – Gildentruhe und Materialwarnungen
 
-- [ ] Prüfen, welche Fächer nach dem Öffnen tatsächlich geladen sind. Je FC und Fach den Erfassungszeitpunkt, das meldende Mitglied und die Revision speichern. Bei veralteten, unvollständigen oder widersprüchlichen Daten die Abrechnung sperren. Alte Offline-Meldungen dürfen frische Bestände nicht ersetzen.
-- [ ] Gegenstände über die numerische FFXIV-Item-ID erkennen. Für den Katalog die Basis-ID verwenden und relevante Qualitätsmerkmale separat erfassen. Normal- und EX-Schmuck als eigene Item-IDs führen. Keine Zuordnung über Namen, Präfixe oder Chattexte.
-- [ ] Supabase speichert Bestände und Grenzwerte pro FC und Item-ID. Die Clients ermitteln Namen lokal über die Item-Tabelle in der jeweiligen Spielsprache (DE, EN, FR, JA). Das gilt für Lager, Overlay, Chat und Abrechnung. Fehlt ein Name, „Item #ID“ anzeigen und die Menge erhalten. Keine ungeprüften Verkaufspreise in Abrechnungen übernehmen.
-- [ ] Unter `/slager` Menge, NPC-Stückwert, Einzelwerte und Gesamtwert je FC anzeigen. Die acht Item-IDs und Werte anhand der Spieldaten prüfen. Ein zentraler Katalog versorgt Lager und Abrechnung.
-- [ ] Treibstoff (10155) und Reparaturmaterial (10373) separat erfassen. Beide zählen nicht zum Beutewert. Pro FC und Material einen gemeinsamen Mindestbestand speichern. Null deaktiviert die Überwachung.
-- [ ] Nur bei bestätigtem Bestand **unter** dem Grenzwert eine rote Overlaywarnung anzeigen, auch bei eingeklappter FC. Beim Unterschreiten einmal im Chat melden. Bei Erreichen des Grenzwerts Warnung entfernen und erneute Meldung ermöglichen. Fehlende Fächer lösen keinen Nullalarm aus.
+- [ ] Spieltest mit eingeschränkten Rechten, Fachwechsel und paralleler Entnahme durchführen. Die Freigabe ohne Spieltest gilt nur mit fünf vollständig geladenen Fächern.
+- [x] Beim Öffnen geladene Fächer prüfen. Je FC und Fach den Erfassungszeitpunkt, das meldende Mitglied und die Revision speichern. Bei veralteten, unvollständigen oder widersprüchlichen Daten die Abrechnung sperren. Alte Offline-Meldungen dürfen frische Bestände nicht ersetzen.
+- [x] Gegenstände über die numerische FFXIV-Item-ID erkennen. Für den Katalog die Basis-ID verwenden und relevante Qualitätsmerkmale separat erfassen. Normal- und EX-Schmuck als eigene Item-IDs führen. Keine Zuordnung über Namen, Präfixe oder Chattexte.
+- [x] Supabase speichert Bestände und Grenzwerte pro FC und Item-ID. Die Clients ermitteln Namen lokal über die Item-Tabelle in der jeweiligen Spielsprache (DE, EN, FR, JA). Das gilt für Lager, Overlay, Chat und Abrechnung. Fehlt ein Name, „Item #ID“ anzeigen und die Menge erhalten. Keine ungeprüften Verkaufspreise in Abrechnungen übernehmen.
+- [x] Unter `/slager` Menge, NPC-Stückwert, Einzelwerte und Gesamtwert je FC anzeigen. Die acht Item-IDs und Werte anhand der Spieldaten prüfen. Ein zentraler Katalog versorgt Lager und Abrechnung.
+- [x] Treibstoff (10155) und Reparaturmaterial (10373) separat erfassen. Beide zählen nicht zum Beutewert. Pro FC und Material einen gemeinsamen Mindestbestand speichern. Null deaktiviert die Überwachung.
+- [x] Nur bei bestätigtem Bestand **unter** dem Grenzwert eine rote Overlaywarnung anzeigen, auch bei eingeklappter FC. Beim Unterschreiten einmal im Chat melden. Bei Erreichen des Grenzwerts Warnung entfernen und erneute Meldung ermöglichen. Fehlende Fächer lösen keinen Nullalarm aus.
 
 | Beute | Normal in Gil | EX in Gil |
 |---|---:|---:|
@@ -132,7 +133,7 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 ## Entscheidungen vor der jeweiligen Freigabe
 
 - **0.2.0 entschieden** – Offiziere verwalten nur eigene FCs für andere Mitglieder. Bei verlorenem Leitungsschlüssel übernimmt ausschließlich der Datenbankbetreiber nach Identitätsprüfung die Wiederherstellung.
-- **Vor 0.3.0:** Im Spiel prüfen, welche Truhenfächer für einen vollständigen Bestand zwingend einzusehen sind.
+- **Für 0.3.0 entschieden** – Alle fünf Gegenstandsfächer müssen gemeinsam geladen sein. Teilaufnahmen liefern keinen Gesamtwert und keine Warnungen.
 - **Vor 0.4.0:** Rundung prozentualer Kosten, Rest-Gil und den Ausnahmefall einer erneuten Einlagerung vor bestätigtem Leerstand festlegen. Bis dahin bleibt die Abrechnung in diesem Fall gesperrt.
 
 ## Freigabe jedes Updates

@@ -34,3 +34,37 @@ with ThreadPoolExecutor(2) as pool:
 assert sum(r.returncode==0 for r in results)==1
 assert sum('access denied' in r.stderr for r in results)==1
 print('Concurrent transfer and legacy upgrade OK')
+
+# Use a separate synthetic team. Two clients start from the same revision.
+import json
+s='4'*64
+a='5'*64
+b='6'*64
+other=hashlib.sha256((s+b).encode()).hexdigest()
+setup=run(f"""set role anon;
+select public.stracker_v2('{s}','{a}','create','Test',0,'{{"Alias":"First"}}');
+select public.stracker_v2('{s}','{a}','share','2',0,'[{{"Id":2,"Rank":4,"Return":100}}]');
+select public.stracker_v2('{s}','{b}','join','',0,'{{"Alias":"Second"}}');
+select public.stracker_v2('{s}','{a}','approve','',0,'{{"Target":"{other}"}}');
+select public.stracker_v2('{s}','{a}','grant','2',0,'{{"Target":"{other}"}}');""")
+assert setup.returncode==0,setup.stderr
+def capture(token):
+    pages={str(i):{} for i in range(1,6)}
+    pages['1' if token==a else '2']={'22500':2}
+    barrier.wait()
+    return run(f"""begin;
+    set local role anon;
+    select public.stracker_chest('{s}','{token}','capture','2',0,
+       jsonb_build_object('At',floor(extract(epoch from now())),'Pages','{json.dumps(pages)}'::jsonb))->>'Status';
+    select pg_sleep(0.3);
+    commit;""")
+with ThreadPoolExecutor(2) as pool:
+    results=list(pool.map(capture,[a,b]))
+assert all(r.returncode==0 for r in results),[r.stderr for r in results]
+assert sum('conflict' in r.stdout for r in results)==1
+result=run(f"""set role anon;
+select public.stracker_chest('{s}','{a}','inventory','',0,null)#>'{{Stock,2}}';""")
+inventory=json.loads(result.stdout.strip().splitlines()[-1])
+assert inventory['Revision']==1 and inventory['Complete']
+assert sum(p['Items'].get('22500',0) for p in inventory['Pages'].values())==2
+print('Concurrent chest capture OK')
