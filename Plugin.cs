@@ -57,6 +57,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.condition=condition;
         this.chat=chat;
         this.data=data;
+        payRegistered=commands.AddHandler("/spay",new CommandInfo((_,_)=>TogglePay()){HelpMessage="Abrechnungen und Auszahlungen"});
         storageRegistered=commands.AddHandler("/slager",new CommandInfo((_,_)=>storageOpen=!storageOpen){HelpMessage="FC-Lager und Mindestbestände"});
         this.pi=pi;
         this.commands=commands;
@@ -101,6 +102,7 @@ public sealed partial class Plugin : IDalamudPlugin
         watcher=null;
         health.Reset();
         ResetStorage();
+        ResetPay();
         events.Reset();
         status=warning="";
     }
@@ -110,6 +112,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
+        if (payRegistered) commands.RemoveHandler("/spay");
         if (storageRegistered) commands.RemoveHandler("/slager");
         if (adminRegistered) commands.RemoveHandler("/sadmin");
         commands.RemoveHandler("/stsync");
@@ -127,7 +130,9 @@ public sealed partial class Plugin : IDalamudPlugin
         leaving=leave || command?.Action is "delete" or "move";
         var join=connecting && !create;
         savingNote=note!=null;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock));
+        var accounting=payOpen;
+        if (accounting) payRefresh=false;
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -184,6 +189,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
+                ReceivePay(state);
                 NotifyStock(state,utc);
                 NotifyFleet(state,utc);
                 ScheduleNextReturn(utc);
@@ -197,6 +203,8 @@ public sealed partial class Plugin : IDalamudPlugin
             {
                 events.Reset();
                 ResetStorage();
+                ResetPay();
+                payFeedback="Serverantwort fehlt. Verlauf prüfen, bevor du erneut bestätigst.";
                 if (savingNote) noteFeedback="Speichern fehlgeschlagen. Bitte erneut versuchen.";
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
@@ -231,7 +239,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
             var changed=(health.Failures==0 || due) && changes.Take(now);
-            if (changed || due) Start(changed:changed);
+            if (changed || due || (payOpen && payRefresh)) Start(changed:changed);
             else if (health.Failures==0 && state is { Rights.Secured:true, Inventory: { } stocks } &&
                 reader.Scan(now,utc,state.Team,stocks) is { } scan) Start(stock:scan);
         }
@@ -254,6 +262,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
             ImGui.End();
         }
+        if (payOpen) DrawPay();
         if (storageOpen) DrawStorage();
         if (adminOpen) DrawAdmin();
         if (overlay && !InDuty) DrawOverlay();
@@ -541,6 +550,7 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TextUnformatted("Spätere Rückkehr pro Boot behalten");
         }
         else if (manualSync) ImGui.TextUnformatted("Teamdaten werden abgeglichen ...");
+        if (ImGui.Button("Abrechnung /spay")) TogglePay();
         if (ImGui.Button("Lager /slager")) storageOpen=true;
         ImGui.SameLine();
         if (ImGui.Button("Verwaltung /sadmin")) adminOpen=true;

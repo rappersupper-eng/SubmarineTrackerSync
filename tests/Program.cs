@@ -123,3 +123,22 @@ Check(crossing.Update(new(){{2,Sample(90)}},100000).Count==0,"expired stock must
 var quality=Sample(100);
 quality.Pages[1].Items["22500:HQ"]=1;
 Check(quality.Count(22500,true)==1 && quality.Value(110,id=>Catalog.Prices[id])==null,"no unchecked HQ pricing");
+
+Check(CostPolicy.Parse("percent","33,33",out var basis) && basis==3333,"percent basis points");
+Check(CostPolicy.Parse("percent","0.01",out basis) && basis==1,"one basis point");
+Check(!CostPolicy.Parse("percent","100.01",out _) && !CostPolicy.Parse("percent","1.999",out _) &&
+      !CostPolicy.Parse("fixed","-1",out _) && !CostPolicy.Parse("fixed","2.5",out _),"invalid costs");
+var invoice=new Settlement
+{
+    Gross=50500,Cost=500,Net=50000,Revision=2,Captured=100,Fingerprint=new string('a',64),
+    Counts=Catalog.Prices.Keys.ToDictionary(k=>k,k=>(long)Sample(99).Count(k)),
+    Prices=new(Catalog.Prices),Shares=new(){{"one",new("One",50000)}}
+};
+Check(invoice.Verified(Sample(99),101,id=>Catalog.Prices[id]),"valid preview");
+Check(!invoice.Verified(Sample(99),101,id=>null) && !invoice.Verified(Sample(99,false),101,id=>Catalog.Prices[id]),"reject unverified prices or partial captures");
+invoice.Net--;
+Check(!invoice.Verified(Sample(99),101,id=>Catalog.Prices[id]),"sum mismatch");
+var ledger=new Ledger(new(),[new(2,1,100,500,null),new(3,1,100,300,null),new(2,5,200,100,new(300,"user","Admin"))]);
+Check(ledger.Due==800 && ledger.Paid==100,"personal cross-FC balance");
+var decoded=System.Text.Json.JsonSerializer.Deserialize<Ledger>(System.Text.Json.JsonSerializer.Serialize(ledger));
+Check(decoded?.Due==800 && decoded.Paid==100,"ledger round trip");

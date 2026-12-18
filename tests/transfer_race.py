@@ -68,3 +68,30 @@ inventory=json.loads(result.stdout.strip().splitlines()[-1])
 assert inventory['Revision']==1 and inventory['Complete']
 assert sum(p['Items'].get('22500',0) for p in inventory['Pages'].values())==2
 print('Concurrent chest capture OK')
+
+# Reuse the separate chest test team. A losing request must re-read the archive.
+promote=run(f"""set role anon;
+select public.stracker_v2('{s}','{a}','promote','',0,'{{"Target":"{other}"}}');
+select public.stracker_pay('{s}','{a}','pay_read','',0,null)#>'{{Ledger,Books,2,Preview}}';""")
+assert promote.returncode==0,promote.stderr
+quote=json.loads(promote.stdout.strip().splitlines()[-1])
+assert quote["Net"]==16000
+payload=json.dumps(dict(Fingerprint=quote['Fingerprint'],Prices=quote['Prices'],Confirm="yes"))
+def close_sale(token):
+    barrier.wait()
+    return run(f"""begin;
+    set local role anon;
+    select public.stracker_pay('{s}','{token}','pay_close','2',1,'{payload}') ->> 'Status';
+    select pg_sleep(0.3);
+    commit;""")
+with ThreadPoolExecutor(2) as pool:
+    results=list(pool.map(close_sale,[a,b]))
+assert all(r.returncode==0 for r in results),[r.stderr for r in results]
+assert sum('closed' in r.stdout for r in results)==1
+assert sum('changed' in r.stdout for r in results)==1
+again=run(f"""set role anon;
+select public.stracker_pay('{s}','{a}','pay_close','2',1,'{payload}');""")
+document=json.loads(again.stdout.strip().splitlines()[-1])
+assert document["Status"]=="changed" and len(document["Ledger"]["Books"]["2"]["History"])==1
+assert document["Ledger"]["Mine"][0]["Amount"]==8000
+print("Concurrent settlement and retry OK")
