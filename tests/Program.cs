@@ -36,3 +36,26 @@ Check(!health.Due(340000,300,10) && health.Due(340000,5,10),"live poll setting")
 health.Reset();
 health.Complete(400000,false);
 Check(health.Age(400000)==null && health.State(400000,5)==SyncState.Delayed,"no prior success");
+
+var changes = new TrackerChanges();
+Check(!changes.Take(1000),"no write");
+changes.Signal(1000);
+changes.Signal(1100);
+Check(!changes.Take(1199) && changes.Take(1200) && !changes.Take(1201),"coalesce writes");
+changes.Signal(1300);
+Check(changes.Take(6000),"retain changes during a running sync");
+Check(!team[0].Collected(null) && !team[0].Collected(119) && team[0].Collected(120),"pickup applies to current voyage only");
+
+var directory = Directory.CreateTempSubdirectory();
+try
+{
+    var database = Path.Combine(directory.FullName,"submarine-sqlite.db");
+    foreach (var suffix in new[]{"","-wal"})
+    {
+        var signal = new TrackerChanges();
+        using var watch = signal.Watch(database);
+        File.WriteAllText(database+suffix,"write");
+        Check(SpinWait.SpinUntil(()=>signal.Take(Environment.TickCount64),5000),"database notification "+suffix);
+    }
+}
+finally { directory.Delete(true); }

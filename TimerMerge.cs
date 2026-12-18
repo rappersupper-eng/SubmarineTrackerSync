@@ -1,6 +1,9 @@
 namespace SubmarineTrackerSync;
 
-internal record Boat(uint Id, ushort Rank, uint Return);
+internal record Boat(uint Id, ushort Rank, uint Return)
+{
+    internal bool Collected(long? pickup) => pickup.HasValue && pickup.Value >= Return;
+}
 
 internal static class TimerMerge
 {

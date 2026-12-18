@@ -1,8 +1,21 @@
 # SubmarineTrackerSync – Entwicklungsplan
 
-Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neuer Funktionen
+Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Version bis zum Weiter pausieren.
 
 **Ziel für 0.2.0** ist eine verlässliche Team- und Rechteverwaltung. Lager und Auszahlungen folgen in eigenen Versionen. Die Versionsnummern sind Zielmarken. Eine Etappe wird freigegeben, sobald ihre Abnahmetests bestanden sind.
+
+## Offene Fehler
+
+- [ ] **Keine automatische Synchronisierung nach der Bootsabholung**
+
+  1. Boot wird abgeholt.
+  2. Original-Tracker aktualisiert sich sofort.
+  3. Neuer Tracker zeigt weiterhin den alten Status.
+  4. Erst ein manueller Klick auf **Sync** aktualisiert den neuen Tracker.
+
+  **Soll:** Automatische Übernahme der Änderungen ohne manuellen Sync.
+
+  **Status:** Im Quellcode umgesetzt. Spieltest mit langem Abrufintervall und zwei kurz nacheinander abgeholten Booten steht aus.
 
 ## Reihenfolge
 
@@ -35,6 +48,11 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 
 ## 0.1.x – Bestand sichern und Grundlagen testen
 
+- [x] Windows-Build und automatisierte C#-Tests für den Sofortabgleich erfolgreich abgeschlossen (GitHub Actions, Läufe 15 und 16). [Testpaket 0.1.0.16](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50290543674) mit geprüfter DLL- und Manifestversion.
+- [ ] Spieltest mit zwei Installationen. Abruf auf 300 Sekunden setzen, zwei Boote nacheinander abholen und die lokale Anzeige ohne manuellen Sync prüfen. Auf dem zweiten Gerät die Übernahme beim nächsten Abruf prüfen.
+- [ ] Overlay mit offenem und geschlossenem Ausgangszustand beim Betreten und Verlassen eines Inhalts prüfen. Eine Rückkehr während des Inhalts darf das Overlay nicht öffnen.
+- [ ] 0.1.x veröffentlichen und vor 0.2.0 pausieren. Die Veröffentlichung ohne vorherigen Spieltest wurde ausdrücklich freigegeben.
+
 - [x] Die in der bestehenden Datenbank ergänzte Spalte `leader_member_id` und die Mitgliedschaftsprüfung ins Repository übernehmen. Keine persönlichen Zuordnungen, Einladungen oder Zugangsdaten veröffentlichen. Die vorhandene Leitung bei der Migration erhalten.
 - [x] Erste nummerierte SQL-Migration und Installationsskript lokal mit Neuinstallation und Upgrade prüfen.
 - [x] Lokales PostgreSQL-Backup mit synthetischen Testdaten in einem separaten Cluster wiederhergestellt. Leitung, Mitglied, Notiz, Boot und Abholmeldung nach der Migration geprüft. Vor der Rollenfreigabe bleibt ein Ingame-Test mit zwei Installationen offen.
@@ -66,6 +84,7 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 
 ## 0.2.1 – Overlay und Benachrichtigungen
 
+- [ ] Beim Betreten eines Spielinhalts das Overlay automatisch ausblenden. Während des gesamten Inhalts bleibt es verborgen. Beim Verlassen die vorherige Sichtbarkeit wiederherstellen. Im Quellcode umgesetzt. Spieltest mit zuvor geöffnetem und geschlossenem Overlay steht aus.
 - [ ] Schriftgröße, Transparenz, Farben, Position, Größe und Fixierung einstellbar machen. Level, Zustand, Abholmeldung und Teamnotizen einzeln ein- und ausblenden.
 - [ ] Den letzten Melder direkt am Boot anzeigen. Für den Reparaturwert die Berechnung des Originaltrackers anhand eines echten Boots vergleichen. Als Vorschlag die niedrigste verbleibende Haltbarkeit der vier Bauteile in Prozent anzeigen. Fehlende Werte mit „unbekannt“ kennzeichnen.
 - [ ] Chatnachrichten für Rückkehr, neue Abholmeldungen anderer Mitglieder und neue oder geänderte Teamnotizen einzeln schaltbar machen. Ereignisse je Boot und Fahrt beziehungsweise je Notizänderung unterscheiden.

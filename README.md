@@ -10,9 +10,11 @@ Grün bedeutet, dass der letzte vollständige Abgleich innerhalb deines Abrufint
 
 ## Automatischer und manueller Abgleich
 
+Der Tracker reagiert auf Änderungen der lokalen SQLite-Datei und ihres WAL. Er bündelt Schreibvorgänge für 200 ms und startet dann den Abgleich. Läuft bereits ein Abgleich, folgt der nächste danach. Bei Verbindungsfehlern gilt die eingestellte Wartezeit. Der regelmäßige Abruf bleibt als Rückfall erhalten.
+
 Unter `/stsync` liest **Jetzt synchronisieren** die lokalen Tracker-Daten und den aktuellen Teamstand. Für bereits geteilte FCs bleibt pro Boot-ID der spätere Rückkehrzeitpunkt und der höhere Rang erhalten. Geänderte Werte gehen ans Team. Anschließend wird der Teamstand neu geladen. Dabei wird keine weitere FC freigegeben. Bei vier belegten Plätzen bleiben die Teamboote erhalten. Das Original bleibt schreibgeschützt.
 
-Die gleiche Regel gilt beim Start, bei automatischen Abrufen und beim Abholen. Ein Rückkehrzeitpunkt von 0 oder eine kürzere Fahrt setzt den bisherigen Zeitpunkt nicht zurück. Das Overlay kann daher nach der Abholung weiter „Fertig“ zeigen oder bis zum späteren Zeitpunkt herunterzählen. Abholmeldungen werden unabhängig davon gespeichert.
+Die gleiche Regel gilt beim Start, bei automatischen Abrufen und beim Abholen. Ein Rückkehrzeitpunkt von 0 oder eine kürzere Fahrt setzt den bisherigen Zeitpunkt nicht zurück. Liegt eine Abholmeldung zur letzten Rückkehr vor, zeigen beide Ansichten „Abgeholt“. Eine spätere Rückkehrzeit hat wieder Vorrang. Abholmeldungen werden unabhängig davon gespeichert.
 
 ## Mitglieder und Abholmeldungen
 
@@ -25,6 +27,8 @@ Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliede
 ## Team und Anzeige
 
 Mit **Anpinnen** im Overlay oder unter `/stsync` sperrst du Position und Größe auf diesem Gerät. Die Sperre bleibt nach einem Neustart aktiv. Die FC-Zeilen zeigen die Zahl bereiter Boote und den nächsten laufenden Timer. Breite Fenster zeigen den letzten Melder als eigene Spalte. Bei wenig Platz zeigt ein Tooltip über der Rückkehrzeit die Abholmeldung. Die Teamnotizen stehen unter der Flotte.
+
+Während eines Spielinhalts bleibt das Overlay verborgen. Ablaufende Timer öffnen es währenddessen nicht. Nach dem Verlassen gilt wieder die bisherige Sichtbarkeit.
 
 **Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. Mit `/sus` oder `/stteam` kannst du das Overlay jederzeit ein- und ausblenden. Ist `/sus` bereits belegt, verwende `/stteam`.
 
