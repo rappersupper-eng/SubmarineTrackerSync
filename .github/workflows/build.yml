@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [test/0.5.1-overlay-title]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -14,7 +14,7 @@ concurrency:
   group: plugin-release
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 jobs:
   roles:
     runs-on: ubuntu-latest
@@ -38,7 +38,6 @@ jobs:
           python3 tests/transfer_race.py
   plugin:
     needs: roles
-    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,45 +65,3 @@ jobs:
           path: output/
           if-no-files-found: error
 
-      - name: Publish Dalamud repository and packaged plugin
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $name = 'SubmarineTrackerSync'
-          $zip = "output/$name/latest.zip"
-          Expand-Archive $zip "$env:RUNNER_TEMP/package"
-          $dir = "$env:RUNNER_TEMP/package"
-          $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
-          $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
-          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
-          $tag = "v$version"
-          $base = "https://github.com/$env:GITHUB_REPOSITORY"
-          $url = "$base/releases/download/$tag/latest.zip"
-          $m.RepoUrl = $base
-          $m.LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-          $m.DownloadCount = 0
-          $m.DownloadLinkInstall = $url
-          $m.DownloadLinkUpdate = $url
-          $m.DownloadLinkTesting = $url
-          ConvertTo-Json -InputObject @($m) -Depth 12 | Set-Content repo.json -Encoding utf8NoBOM
-          gh release create $tag $zip repo.json --target $env:GITHUB_SHA --title "$name $version" --latest --notes "Dalamud repository: $base/releases/latest/download/repo.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
-          $verified = $false
-          foreach ($attempt in 1..6) {
-            try {
-              $public = Invoke-RestMethod "$base/releases/latest/download/repo.json" -TimeoutSec 20
-              if ($public[0].AssemblyVersion -ne $version -or $public[0].DownloadLinkUpdate -ne $url -or $public[0].DownloadLinkInstall -ne $url) { throw 'Public manifest not current' }
-              $download = "$env:RUNNER_TEMP/public.zip"
-              Invoke-WebRequest $url -OutFile $download -TimeoutSec 30
-              if ((Get-FileHash $download).Hash -ne (Get-FileHash $zip).Hash) { throw 'Package hash mismatch' }
-              Write-Host "Verified public manifest and ZIP SHA256 for $version"
-              $verified = $true
-              break
-            } catch {
-              Write-Warning $_
-              Start-Sleep -Seconds 5
-            }
-          }
-          if (!$verified) { throw 'Public download verification failed after release' }
