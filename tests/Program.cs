@@ -142,3 +142,14 @@ var ledger=new Ledger(new(),[new(2,1,100,500,null),new(3,1,100,300,null),new(2,5
 Check(ledger.Due==800 && ledger.Paid==100,"personal cross-FC balance");
 var decoded=System.Text.Json.JsonSerializer.Deserialize<Ledger>(System.Text.Json.JsonSerializer.Serialize(ledger));
 Check(decoded?.Due==800 && decoded.Paid==100,"ledger round trip");
+
+var observations=new Dictionary<string,long>();
+var trip=new Boat(4,100,200);
+var ships=new Dictionary<ulong,Group>{{2,new(1,[trip,new(5,99,0),new(6,110,99)])}};
+Check(Voyages.Update(observations,ships,100) && observations.Count==1,"only active voyages");
+Check(!Voyages.Update(observations,ships,150) && Voyages.Progress(observations,2,trip,150)==.5f,"stable progress");
+Check(Voyages.Progress(observations,3,trip,150)==null && Voyages.Ready(ships[2],100)==1,"FC isolation and harbor");
+Check(Voyages.Next(ships[2],150)==trip && Voyages.Next(ships[2],200)==null,"next arrival");
+Check(Voyages.Total(ships,new(){{2,Sample(110)}},110,id=>Catalog.Prices[id])==50500,"home valuation");
+Check(Voyages.Total(ships,new(),110,id=>Catalog.Prices[id])==null,"no missing stock as zero");
+Check(Voyages.Update(observations,new(),150) && observations.Count==0,"clear revoked voyage");

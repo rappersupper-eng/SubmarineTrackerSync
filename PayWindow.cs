@@ -6,7 +6,7 @@ namespace SubmarineTrackerSync;
 public sealed partial class Plugin
 {
     private readonly bool payRegistered;
-    private bool payOpen,payRefresh;
+    private bool payRefresh;
     private string payFeedback="",question="";
     private StockCommand? payDecision;
     private readonly Dictionary<ulong,CostDraft> costDrafts=new();
@@ -26,13 +26,6 @@ public sealed partial class Plugin
         payDecision=null;
         question=payFeedback="";
         payRefresh=false;
-    }
-
-    private void TogglePay()
-    {
-        ResetPay();
-        payOpen=!payOpen;
-        payRefresh=payOpen;
     }
 
     private void ReceivePay(Service.Snapshot snapshot)
@@ -62,25 +55,12 @@ public sealed partial class Plugin
         payFeedback="";
     }
 
-    private void DrawPay()
-    {
-        ImGui.SetNextWindowSize(new Vector2(740,600),ImGuiCond.FirstUseEver);
-        if (ImGui.Begin("Abrechnung und Auszahlungen###sts-pay",ref payOpen))
-        {
-            ImGui.PushTextWrapPos(0);
-            PayBody();
-            ImGui.PopTextWrapPos();
-        }
-        ImGui.End();
-        if (!payOpen) ResetPay();
-    }
-
     private void PayBody()
     {
         if (payFeedback!="") Line(payFeedback);
         if (job!=null) Line("Abgleich läuft …");
         if (job==null && ImGui.Button("Neu laden")) { payRefresh=true; return; }
-        if (state?.Rights==null || state.Pending) { Line("Zuerst über /stsync verbinden und freischalten lassen."); return; }
+        if (state?.Rights==null || state.Pending) { Line("Zuerst über /sm verbinden und freischalten lassen."); return; }
         if (!state.Rights.Secured) { Line("Die Leitung muss zuerst unter /sadmin die FC-Rechte aktivieren."); return; }
         if (payRefresh || !stockOnline || state.Incomplete || state.Ledger is not { } ledger)
         {

@@ -20,12 +20,19 @@ public sealed partial class Plugin
 
     private void OverlaySettings()
     {
-        if (ImGui.CollapsingHeader("Overlay anpassen"))
+        PinControl();
+        if (ImGui.Checkbox("Bei Rückkehr öffnen",ref config.AutoOpenOnReturn)) pi.SavePluginConfig(config);
+        if (ImGui.Button(overlay?"Overlay ausblenden":"Overlay einblenden")) overlay=!overlay;
+        ImGui.Separator();
+        Heading("Darstellung");
         {
             var changed=ImGui.SliderFloat("Schriftgröße",ref config.TextScale,.75f,1.6f,"%.2f");
             changed|=ImGui.SliderFloat("Hintergrunddeckkraft",ref config.BackgroundAlpha,0f,1f,"%.2f");
             changed|=ImGui.ColorEdit4("Zurück",ref config.ReadyColor);
             changed|=ImGui.ColorEdit4("Unterwegs",ref config.SailingColor);
+            changed|=ImGui.Checkbox("Bootsname",ref config.ShowName);
+            changed|=ImGui.Checkbox("Fortschritt",ref config.ShowProgress);
+            changed|=ImGui.Checkbox("Rückkehrzeit",ref config.ShowTime);
             changed|=ImGui.Checkbox("Level",ref config.ShowRank);
             changed|=ImGui.Checkbox("Haltbarkeit",ref config.ShowCondition);
             changed|=ImGui.Checkbox("Letzter Abholer",ref config.ShowPickup);
@@ -34,9 +41,15 @@ public sealed partial class Plugin
             if (ImGui.Button("Position und Größe zurücksetzen")) { resetBounds=true; overlay=true; }
             if (changed) pi.SavePluginConfig(config);
         }
-        if (ImGui.CollapsingHeader("Lokale Chatmeldungen"))
+    }
+
+    private void Notifications()
+    {
+        Line("Diese Hinweise erscheinen nur in deinem Chat.");
+
         {
-            var changed=ImGui.Checkbox("Rückkehr",ref config.ChatReturn);
+            var changed=ImGui.Checkbox("Material unter Mindestbestand",ref config.MaterialChat);
+            changed|=ImGui.Checkbox("Rückkehr",ref config.ChatReturn);
             changed|=ImGui.Checkbox("Abholung durch andere",ref config.ChatPickup);
             changed|=ImGui.Checkbox("Neue oder geänderte Notizen anderer",ref config.ChatNotes);
             if (changed) pi.SavePluginConfig(config);

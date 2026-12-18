@@ -17,7 +17,7 @@ public sealed partial class Plugin
     private readonly ChestReader reader=new();
     private readonly MaterialAlerts materialAlerts=new();
     private readonly Dictionary<ulong,LimitDraft> drafts=new();
-    private bool storageOpen,stockOnline;
+    private bool stockOnline;
 
     private sealed class LimitDraft(Stock stock)
     {
@@ -72,11 +72,7 @@ public sealed partial class Plugin
 
     private void DrawStorage()
     {
-        ImGui.SetNextWindowSize(new Vector2(700,530),ImGuiCond.FirstUseEver);
-        if (ImGui.Begin("FC-Lager###sts-stock",ref storageOpen))
-        {
-            ImGui.PushTextWrapPos(0);
-            if (state?.Rights==null || state.Pending) ImGui.TextUnformatted("Zuerst über /stsync einem Team beitreten und freischalten lassen.");
+            if (state?.Rights==null || state.Pending) ImGui.TextUnformatted("Zuerst über /sm einem Team beitreten und freischalten lassen.");
             else if (!state.Rights.Secured) ImGui.TextUnformatted("Die Leitung muss zuerst in /sadmin die FC-Rechte aktivieren.");
             else if (state.Team.Count==0) ImGui.TextUnformatted("Keine FC zugewiesen.");
             else
@@ -85,15 +81,12 @@ public sealed partial class Plugin
                 if (!stockOnline) ImGui.TextUnformatted("Verbindung unterbrochen. Keine bestätigten Gesamtwerte.");
                 if (warning!="") ImGui.TextUnformatted(warning);
                 if (reader.Status!="") ImGui.TextUnformatted(reader.Status);
-                if (ImGui.Checkbox("Materialwarnungen im eigenen Chat",ref config.MaterialChat)) pi.SavePluginConfig(config);
+
                 StockWarnings();
                 foreach (var (fc,group) in state.Team)
                     if (ImGui.CollapsingHeader($"{Label(fc,group)}##stock{fc}",ImGuiTreeNodeFlags.DefaultOpen))
                         DrawCompanyStock(fc,state.Inventory?.GetValueOrDefault(fc)??new Stock(),state);
             }
-            ImGui.PopTextWrapPos();
-        }
-        ImGui.End();
     }
 
     private void DrawCompanyStock(ulong fc,Stock stock,Service.Snapshot snapshot)
