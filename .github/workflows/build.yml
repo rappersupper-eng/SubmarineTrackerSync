@@ -6,7 +6,7 @@ on:
       - '**.cs'
       - '**.csproj'
       - 'Supabase/**'
-      - 'tests/concurrent.py'
+      - 'tests/transfer_race.py'
       - 'SubmarineTrackerSync.json'
       - '.github/workflows/build.yml'
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
       - run: |
           psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated;'
           psql -v ON_ERROR_STOP=1 -f Supabase/supabase.sql -f Supabase/migrations/002_roles.sql -f Supabase/test_roles.sql
-          python3 tests/concurrent.py
+          python3 tests/transfer_race.py
   plugin:
     needs: roles
     runs-on: windows-latest

@@ -18,7 +18,7 @@ Die gleiche Regel gilt beim Start, bei automatischen Abrufen und beim Abholen. E
 
 ## Mitglieder und Abholmeldungen
 
-Unter `/stsync` zuerst den Pflicht-Anzeigenamen speichern (1–32 Zeichen). Bestehende Mitglieder ohne Namen bleiben im Team und synchronisieren nach dem Speichern wieder. Pro Installation wird nach der Verbindung ein Eintrag mit einem zufällig abgeleiteten Kürzel angelegt. Erst nach dem Update und dem ersten Abruf erscheinen bisherige Mitglieder. Alle Einträge bleiben auch offline sichtbar. **Team verlassen** entfernt den eigenen Eintrag, **Lokal trennen** behält ihn. Einladungen bleiben gültig. Namen sind selbst gewählt und keine verifizierten Spielidentitäten.
+Unter `/stsync` einen Anzeigenamen speichern. Der Name ist frei wählbar. Zur Identifikation dient ein persönlicher Schlüssel. **Lokal trennen** behält die Mitgliedschaft. **Team verlassen** entfernt Mitgliedschaft, Zuweisungen und Notiz. Die Leitung muss vorher übergeben.
 
 Jedes Mitglied hat eine eigene einzeilige Teamnotiz mit maximal 100 Zeichen. Mit `/sn` oder unter **Mitglieder → Meine Notiz bearbeiten** das Notizfenster öffnen und **Speichern** wählen. Das Overlay zeigt im aufklappbaren Bereich **Teamnotizen** die eigene Notiz zuerst, dann alle anderen mit Namen. Alle sehen den Text beim nächsten Abruf. Nur die Installation mit dem zugehörigen Mitgliedsschlüssel kann ihn bearbeiten oder löschen. Der Austritt entfernt die Notiz. Keine Geheimnisse eintragen.
 
@@ -32,9 +32,17 @@ Während eines Spielinhalts bleibt das Overlay verborgen. Ablaufende Timer öffn
 
 **Overlay bei Rückkehr automatisch öffnen** ist in `/stsync` standardmäßig aktiviert. Sobald ein bekannter Team-Timer abläuft, öffnet sich das Overlay unabhängig vom Abrufintervall. Gleichzeitig eintreffende Boote lösen nur ein Öffnen aus. Nach dem Schließen bleibt es bis zur nächsten Rückkehr geschlossen. Beim Start bereits abgelaufene Timer und Boote im Hafen lösen kein Öffnen aus. Die Einstellung gilt lokal. Mit `/sus` oder `/stteam` kannst du das Overlay jederzeit ein- und ausblenden. Ist `/sus` bereits belegt, verwende `/stteam`.
 
-In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Alle Mitglieder können den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
+In `/stsync` beim Erstellen einen Teamnamen angeben oder später **Teamnamen speichern** wählen. Nur die Leitung kann den gemeinsamen Namen ändern. Die Anzeige verwendet Gildenkürzel@Welt und die Namen der Boote aus dem Originaltracker. Fehlende Namen werden beim nächsten Abruf aus den lokalen Daten ergänzt. Grün bedeutet alle zurück oder im Hafen, Gelb teilweise zurück und Rot alle unterwegs. Die Kopfzeile zeigt die früheste Rückkehr, wenn noch alle unterwegs sind.
 
-Für bestehende eigene Supabase-Projekte einmal die aktualisierte Datei `Supabase/supabase.sql` ausführen. Bestehende Teams und Einladungen bleiben erhalten.
+## Rechteverwaltung mit /sadmin
+
+1. **Bestehendes Team** – Zuerst alle Installationen aktualisieren. Bis zur Aktivierung gilt noch der alte Zugriff per Teamcode. Die hinterlegte Leitung prüft die Mitglieder und weist jeder Person die richtigen FCs zu, auch sich selbst. Jede Zuweisung ist zugleich für die künftige Gewinnbeteiligung maßgeblich.
+2. **Umstellen** – Unter `/sadmin` auf **FC-Rechte aktivieren** klicken und bestätigen. Danach sind alte Clients gesperrt. Eine Rückkehr zum alten Zugriff ist in der Oberfläche nicht vorgesehen. Neue Teams starten direkt mit aktiven Rechten.
+3. **Freischalten** – Leitung und Offiziere prüfen Anfragen anhand der Geräte-ID mit der anfragenden Person. Neue Mitglieder erhalten zunächst keine FC. Offiziere können anderen nur eigene FCs zuweisen oder entziehen. Die Leitung kann alle Zuordnungen verwalten. Änderungen werden auf anderen Geräten beim nächsten erfolgreichen Abruf sichtbar.
+4. **Übergabe** – Nur die Leitung kann Offiziere ernennen, zurückstufen, das Team umbenennen, löschen oder die Leitung übergeben. Nach bestätigter Übergabe wird die bisherige Leitung Offizier.
+5. **Gerätewechsel** – Im umgestellten Team auf dem neuen Gerät beitreten. Die Anfrage offen lassen. Die Geräte-ID aus `/sadmin` am bisherigen Gerät unter **Eigenes Gerät wechseln** eingeben und prüfen. Nach Bestätigung verliert das alte Gerät den Teamzugriff. Auf dem neuen Gerät bleibt die bisherige Mitglieds-ID erhalten.
+
+Bei verlorener Leitung oder einem Team ohne hinterlegte Leitung darf nur der Datenbankbetreiber nach unabhängiger Identitätsprüfung die Zuordnung wiederherstellen. Der Teamcode und der Anzeigename genügen dafür nicht. Den alten Gerätezugang sperren und die geprüfte Geräte-ID der bestehenden Mitglieds-ID in einer Transaktion zuordnen. Es gibt keine automatische Übernahme durch den ersten Beitritt.
 
 ## Installation über Dalamud
 
@@ -46,16 +54,16 @@ In `/xlsettings` unter **Experimental → Custom Plugin Repositories** diese URL
 
 ## Einrichtung
 
-1. Nur die Teamleitung richtet Supabase ein. Im eigenen Supabase-Projekt Supabase/supabase.sql im SQL-Editor ausführen. test.sql ist nur für eine leere lokale Testdatenbank mit den Rollen anon und authenticated vorgesehen.
+1. Die Teamleitung richtet das Projekt wie unter **Datenbank aktualisieren** beschrieben ein.
 2. Alle Mitglieder installieren das Zusatzplugin wie oben beschrieben. Für Updates bleibt die Repository-URL gleich.
-3. **Teamleitung** öffnet /stsync → Neues Team erstellen, trägt die Projekt-ID und den öffentlichen Publishable Key ein und erstellt das Team. Keine Secret- oder service_role-Schlüssel verwenden. Mit **Einladung kopieren** die gesamte STS1-Einladung privat teilen. Bereits verbundene Teams können nach dem Update direkt eine Einladung kopieren.
-   **Mitglieder** brauchen nur das Plugin mit aktivem Tracker. In /stsync die Einladung mit Strg+V einfügen und **Team beitreten** anklicken. Die Verbindung wird nach erfolgreichem Beitritt lokal gespeichert. Die Einladung enthält Projekt-ID, öffentlichen Schlüssel und geheimen Teamcode im Klartext. Jedes Mitglied kann sie weitergeben. Nur vertrauenswürdige Einladungen verwenden.
-4. Im Original die Daten einer FC aktualisieren. In /stsync ihre ID prüfen und einmalig freigeben. Maximal zehn FCs mit je vier Booten. Alle Mitglieder teilen danach Änderungen für diese FCs. `/sus` und `/stteam` öffnen und schließen das Overlay.
+3. **Teamleitung** öffnet /stsync → Neues Team erstellen, trägt die Projekt-ID und den öffentlichen Publishable Key ein und erstellt das Team. Keine Secret- oder service_role-Schlüssel verwenden. Mit **Einladung kopieren** die gesamte STS1-Einladung privat teilen.
+   **Mitglieder** brauchen nur das Plugin mit aktivem Tracker. In /stsync die Einladung mit Strg+V einfügen und **Team beitreten** anklicken. Die Verbindung wird nach erfolgreichem Beitritt lokal gespeichert. Die Einladung enthält Projekt-ID, öffentlichen Schlüssel und geheimen Teamcode im Klartext. Nur vertrauenswürdige Einladungen verwenden.
+4. Die Leitung prüft die lokale FC in `/stsync` und gibt sie frei. Das weist der Leitung die FC zu. Weitere Zuweisungen erfolgen unter `/sadmin`. Maximal zehn FCs mit je vier Booten. `/sus` und `/stteam` schalten das Overlay um.
 5. Mit zwei Installationen testen. Nach einer Änderung im Original bis zu zwei Abrufintervalle warten, dann auf beiden PCs Level und Timer vergleichen. Original deaktivieren und prüfen, dass die Anzeige pausiert.
 
 ## Grenzen
 
-Der Code liegt in der lokalen Plugin-Konfiguration. Jeder mit dem Code hat Lese- und Schreibzugriff. Lokal trennen löscht keine Cloud-Daten. Keine individuellen Konten, Sperren oder entfernbare FC-Freigaben. Die RPC erlaubt anonyme Teamerstellung. Nur für den privaten Kreis vorgesehen.
+Teamcode und persönlicher Schlüssel liegen in der Plugin-Konfiguration. Diese Datei privat halten. Bei aktivierten Rechten erlaubt der Code allein nur eine Anfrage. Die Serverprüfung bezieht sich auf die gespeicherten Teamdaten. Lokale Daten des Originaltrackers bleiben unverändert.
 
 Der Reader öffnet SubmarineTracker/submarine-sqlite.db neben dem eigenen Konfigurationsordner schreibgeschützt. Übertragen werden Teamname, Gildenkürzel, Welt, Bootsname, FC-ID, Boot-ID, Level, Rückkehrzeit und technische Zugangsdaten und Revisionen. Nummerierung nach Boot-ID. Schemaänderungen des Originals können Anpassungen erfordern.
 
@@ -68,6 +76,6 @@ Bei gleichzeitigen Änderungen wird der aktuelle Teamstand erneut verglichen. Na
 
 ## Datenbank aktualisieren
 
-Neue Projekte verwenden `Supabase/supabase.sql`. Für bestehende Installationen mit Mitgliedern ergänzt `Supabase/migrations/001_leader_membership.sql` die optionale Teamleitung und prüft, dass sie Mitglied des Teams ist. Eine vorhandene Leitung bleibt bestehen. Ein leeres Feld vergibt keine Rechte. Noch keine neuen Rollenzugriffe in dieser Version.
+Für ein neues Projekt zuerst `Supabase/supabase.sql`, dann einmal `Supabase/migrations/002_roles.sql` ausführen. Für bestehende 0.1.0.17-Projekte nur Migration 002 anwenden. Ältere Projekte vorab auf den Stand 0.1.0.17 bringen. Vorher sichern. Nach Migration 002 keine alten Installationsskripte mehr ausführen.
 
-Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt.
+Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migration 002, `Supabase/test_roles.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt ein Testteam.

@@ -125,7 +125,7 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## Entscheidungen vor der jeweiligen Freigabe
 
-- **Vor 0.2.0:** Delegationsbereich der Offiziere und Wiederherstellung bei verlorenem Leitungsschlüssel bestätigen.
+- **0.2.0 entschieden** – Offiziere verwalten nur eigene FCs für andere Mitglieder. Bei verlorenem Leitungsschlüssel übernimmt ausschließlich der Datenbankbetreiber nach Identitätsprüfung die Wiederherstellung.
 - **Vor 0.3.0:** Im Spiel prüfen, welche Truhenfächer für einen vollständigen Bestand zwingend einzusehen sind.
 - **Vor 0.4.0:** Rundung prozentualer Kosten, Rest-Gil und den Ausnahmefall einer erneuten Einlagerung vor bestätigtem Leerstand festlegen. Bis dahin bleibt die Abrechnung in diesem Fall gesperrt.
 
