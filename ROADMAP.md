@@ -125,9 +125,9 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 1. Unter `/spay` pro FC einen frischen und vollständigen Truhenstand auswählen. Es zählt der tatsächliche Bestand der acht Beutearten. Die Loot-Historie dient nicht als Abrechnungsgrundlage.
 2. Vorschau mit Stückzahlen, Preisen, Bruttowert, Betriebskosten, verteilbarem Gewinn, Beteiligten und Beträgen anzeigen. Betriebskosten je FC deaktiviert, prozentual oder als fester Gil-Betrag. Keine negative Verteilung und kein Abschluss ohne Beteiligte.
 3. Beim Bestätigen Rechte, Bestandsrevision, Kosten und Empfänger erneut prüfen. Bei Änderungen neue Vorschau fordern. Pro FC nur eine Abrechnung für denselben Bestand zulassen, auch bei Doppelklick oder zeitgleichen Bestätigungen.
-4. Beträge in ganzen Gil gleichmäßig auf alle zum Abschluss zugewiesenen Mitglieder verteilen. Vorschlag für Rest-Gil: in stabiler Reihenfolge je ein Gil ergänzen, bei der nächsten Abrechnung die Reihenfolge rotieren. Die Summe aller Anteile plus Kosten muss exakt dem Bruttowert entsprechen.
+4. Beträge in ganzen Gil gleichmäßig auf alle zum Abschluss zugewiesenen Mitglieder verteilen. Rest-Gil einzeln nach aufsteigender Mitglieds-ID in fester Reihenfolge verteilen. Die Summe aller Anteile plus Kosten muss exakt dem Bruttowert entsprechen.
 5. Bestätigte Abrechnung mit Werten und Mitglieds-IDs archivieren. Spätere Änderungen an Rollen, Namen oder Preisen ändern keine abgeschlossenen Beträge. Persönliche Auszahlungen über die beteiligten FCs summieren.
-6. Alle acht Gegenstandsarten manuell entnehmen und verkaufen. Erst ein neuer, vollständiger Nullbestand dieser acht Arten hebt die Sperre auf. Material darf in der Truhe bleiben. Ohne bestätigten Leerstand bleibt die FC gesperrt.
+6. Alle acht Gegenstandsarten manuell entnehmen und verkaufen. Erst ein neuer, vollständiger Nullbestand dieser acht Arten hebt die Sperre auf. Material darf in der Truhe bleiben. Bei neuer Einlagerung vor bestätigtem Leerstand darf nur die zugewiesene Leitung den Vorgang nach Prüfung mit Begründung klären.
 7. Gil im Spiel manuell auszahlen und je Empfänger mit Zeitpunkt und bestätigender Person dokumentieren. Eine bestätigte Entnahme ist keine Zahlungsbestätigung. Offene Forderungen bleiben erhalten.
 
 **Abnahme:** A verteilt 1.000 Gil auf Spieler 1 und 2, B verteilt 600 Gil auf Spieler 2 und 3. Erwartet werden 500, 800 und 300 Gil. Zusätzlich nicht teilbare Beträge, Teilentnahme, fehlendes Fach, Rechtewechsel nach Abschluss, Doppelbestätigung und Verbindungsabbruch testen.
@@ -136,7 +136,7 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 - **0.2.0 entschieden** – Offiziere verwalten nur eigene FCs für andere Mitglieder. Bei verlorenem Leitungsschlüssel übernimmt ausschließlich der Datenbankbetreiber nach Identitätsprüfung die Wiederherstellung.
 - **Für 0.3.0 entschieden** – Alle fünf Gegenstandsfächer müssen gemeinsam geladen sein. Teilaufnahmen liefern keinen Gesamtwert und keine Warnungen.
-- **Vor 0.4.0:** Rundung prozentualer Kosten, Rest-Gil und den Ausnahmefall einer erneuten Einlagerung vor bestätigtem Leerstand festlegen. Bis dahin bleibt die Abrechnung in diesem Fall gesperrt.
+- **Für 0.4.0 entschieden** – Prozentuale Betriebskosten immer abrunden. Rest-Gil in fester Mitgliedsreihenfolge verteilen. Manuelle Klärung durch die Leitung dokumentieren. Veröffentlichung nach bestandenen technischen Tests ohne Spieltest freigegeben.
 
 ## Freigabe jedes Updates
 

@@ -6,7 +6,7 @@ namespace SubmarineTrackerSync;
 
 internal record Report(ulong Fc,uint Boat,long At);
 
-internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName, Dictionary<string,string>? Members=null, Dictionary<string,string>? Notes=null,TeamAccess? Access=null,Dictionary<ulong,Stock>? Stock=null);
+internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName, Dictionary<string,string>? Members=null, Dictionary<string,string>? Notes=null,TeamAccess? Access=null,Dictionary<ulong,Stock>? Stock=null,Ledger? Ledger=null);
 
 internal static class TrackerReader
 {
