@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
 using System.Text;
@@ -28,6 +29,11 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly Config config;
     private readonly string path;
+    private readonly ICondition condition;
+    private readonly TrackerChanges changes = new();
+    private FileSystemWatcher? watcher;
+    private bool InDuty => condition[ConditionFlag.BoundByDuty] ||
+        condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95];
     private readonly bool susRegistered, snRegistered;
     private bool noteOpen;
     private string noteFeedback="";
@@ -46,8 +52,9 @@ public sealed class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition)
     {
+        this.condition=condition;
         this.pi=pi;
         this.commands=commands;
         this.framework=framework;
@@ -85,6 +92,8 @@ public sealed class Plugin : IDalamudPlugin
         nextReturn=long.MaxValue;
         teamDraft="";
         connecting=false;
+        watcher?.Dispose();
+        watcher=null;
         health.Reset();
         status=warning="";
     }
@@ -100,7 +109,7 @@ public sealed class Plugin : IDalamudPlugin
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false)
+    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false,bool changed=false)
     {
         if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
@@ -108,7 +117,7 @@ public sealed class Plugin : IDalamudPlugin
         manualSync=manual;
         leaving=leave;
         savingNote=note!=null;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual));
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -128,13 +137,21 @@ public sealed class Plugin : IDalamudPlugin
             check=now+1000;
             active=pi.InstalledPlugins.Any(p=>p.InternalName=="SubmarineTracker" && p.IsLoaded);
             if (!active) { Stop(); return; }
+            if (watcher==null && config.Code!="" && Directory.Exists(Path.GetDirectoryName(path)))
+            {
+                try { watcher=changes.Watch(path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // Regular polling remains available when the directory cannot be watched.
+                }
+            }
         }
         if (!active) return;
         // Consume all simultaneous arrivals once, independently of network activity.
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (utc>=nextReturn)
         {
-            if (config.AutoOpenOnReturn) overlay=true;
+            if (config.AutoOpenOnReturn && !InDuty) overlay=true;
             ScheduleNextReturn(utc);
         }
         if (job is { IsCompleted:true })
@@ -184,7 +201,12 @@ public sealed class Plugin : IDalamudPlugin
             leaving=false;
             connecting=false;
         }
-        if (job==null && HasName(config.Alias) && config.Code!="" && health.Due(now,config.PollSeconds,config.RetrySeconds)) Start();
+        if (job==null && HasName(config.Alias) && config.Code!="")
+        {
+            var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
+            var changed=(health.Failures==0 || due) && changes.Take(now);
+            if (changed || due) Start(changed:changed);
+        }
     }
     private void Draw()
     {
@@ -204,7 +226,7 @@ public sealed class Plugin : IDalamudPlugin
             if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
             ImGui.End();
         }
-        if (overlay) DrawOverlay();
+        if (overlay && !InDuty) DrawOverlay();
     }
 
     private void PinControl()
@@ -307,7 +329,7 @@ public sealed class Plugin : IDalamudPlugin
             var color=b.Return==0 ? new Vector4(.72f,.78f,.85f,1f) :
                 b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.8f,.48f,1f);
             ImGui.PushStyleColor(ImGuiCol.Text,color);
-            ImGui.TextUnformatted(Time(b.Return,now));
+            ImGui.TextUnformatted(b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At) ? "Abgeholt" : Time(b.Return,now));
             ImGui.PopStyleColor();
             var hover=ImGui.IsItemHovered();
             if (wide)
@@ -534,13 +556,14 @@ public sealed class Plugin : IDalamudPlugin
     private string Label(ulong id,Group g) =>
         g.Labels?.GetValueOrDefault(0u) ?? state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(0u) ?? $"FC {id}";
 
-    private static bool Header(string key,string label,Boat[] boats,long now)
+    private static bool Header(string key,string label,Boat[] boats,long now,int collected)
     {
-        int ready=boats.Count(b=>b.Return<=now);
+        int ready=boats.Count(b=>b.Return<=now)-collected;
         var color=ready==boats.Length ? new Vector4(.12549f,.74902f,.33333f,.6f)
             : ready>0 ? new Vector4(1f,.81569f,.27451f,.6f) : new Vector4(.85882f,.22745f,.20392f,.6f);
         string info=$"{ready}/{boats.Length} bereit";
-        if (ready<boats.Length) info+="  ·  "+Time(boats.Where(b=>b.Return>now).Min(b=>b.Return),now);
+        if (collected>0) info+=$"  ·  {collected} abgeholt";
+        if (boats.Any(b=>b.Return>now)) info+="  ·  "+Time(boats.Where(b=>b.Return>now).Min(b=>b.Return),now);
         ImGui.PushStyleColor(ImGuiCol.Header,color);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered,color with { W=.82f });
         ImGui.PushStyleColor(ImGuiCol.HeaderActive,color with { W=1f });
@@ -567,10 +590,11 @@ public sealed class Plugin : IDalamudPlugin
         var all=state.Team.Values.SelectMany(g=>g.Boats).ToArray();
         var title=string.IsNullOrWhiteSpace(state.Title)?"Alle":state.Title;
         if (all.Length==0) { ImGui.TextUnformatted($"{title} • Keine FC freigegeben"); return; }
-        if (!Header("all",title,all,now)) return;
+        int Collected(Group group) => group.Boats.Count(b=>b.Return<=now && b.Collected(group.Pickups?.GetValueOrDefault(b.Id)?.At));
+        if (!Header("all",title,all,now,state.Team.Values.Sum(Collected))) return;
         foreach (var (id,g) in state.Team.OrderBy(x=>Label(x.Key,x.Value)))
         {
-            if (!Header($"fc{id}",Label(id,g),g.Boats,now)) continue;
+            if (!Header($"fc{id}",Label(id,g),g.Boats,now,Collected(g))) continue;
             if (compact)
             {
                 OverlayRows(id,g,now);
@@ -584,7 +608,7 @@ public sealed class Plugin : IDalamudPlugin
                 ImGui.TextUnformatted($"{name}   Lv. {b.Rank}");
                 ImGui.SameLine();
                 ImGui.PushStyleColor(ImGuiCol.Text,b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.72f,.55f,1f));
-                ImGui.TextUnformatted(Time(b.Return,now));
+                ImGui.TextUnformatted(b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At) ? "Abgeholt" : Time(b.Return,now));
                 ImGui.PopStyleColor();
                 if (g.Pickups?.GetValueOrDefault(b.Id) is { } report)
                 {

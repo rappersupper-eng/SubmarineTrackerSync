@@ -1,8 +1,21 @@
 # SubmarineTrackerSync – Entwicklungsplan
 
-Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neuer Funktionen
+Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Version bis zum Weiter pausieren.
 
 **Ziel für 0.2.0** ist eine verlässliche Team- und Rechteverwaltung. Lager und Auszahlungen folgen in eigenen Versionen. Die Versionsnummern sind Zielmarken. Eine Etappe wird freigegeben, sobald ihre Abnahmetests bestanden sind.
+
+## Offene Fehler
+
+- [ ] **Keine automatische Synchronisierung nach der Bootsabholung**
+
+  1. Boot wird abgeholt.
+  2. Original-Tracker aktualisiert sich sofort.
+  3. Neuer Tracker zeigt weiterhin den alten Status.
+  4. Erst ein manueller Klick auf **Sync** aktualisiert den neuen Tracker.
+
+  **Soll:** Automatische Übernahme der Änderungen ohne manuellen Sync.
+
+  **Status:** Im Quellcode umgesetzt. Spieltest mit langem Abrufintervall und zwei kurz nacheinander abgeholten Booten steht aus.
 
 ## Reihenfolge
 
@@ -66,6 +79,7 @@ Stand 17.12.2026 · Ausgangspunkt 0.1.0.12 · Planungsstand, keine Freigabe neue
 
 ## 0.2.1 – Overlay und Benachrichtigungen
 
+- [ ] Beim Betreten eines Spielinhalts das Overlay automatisch ausblenden. Während des gesamten Inhalts bleibt es verborgen. Beim Verlassen die vorherige Sichtbarkeit wiederherstellen. Im Quellcode umgesetzt. Spieltest mit zuvor geöffnetem und geschlossenem Overlay steht aus.
 - [ ] Schriftgröße, Transparenz, Farben, Position, Größe und Fixierung einstellbar machen. Level, Zustand, Abholmeldung und Teamnotizen einzeln ein- und ausblenden.
 - [ ] Den letzten Melder direkt am Boot anzeigen. Für den Reparaturwert die Berechnung des Originaltrackers anhand eines echten Boots vergleichen. Als Vorschlag die niedrigste verbleibende Haltbarkeit der vier Bauteile in Prozent anzeigen. Fehlende Werte mit „unbekannt“ kennzeichnen.
 - [ ] Chatnachrichten für Rückkehr, neue Abholmeldungen anderer Mitglieder und neue oder geänderte Teamnotizen einzeln schaltbar machen. Ereignisse je Boot und Fahrt beziehungsweise je Notizänderung unterscheiden.

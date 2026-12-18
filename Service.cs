@@ -22,12 +22,18 @@ internal sealed class Service(string path, string project, string key, string co
     internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false);
 
     // One background operation at a time. Only merge already shared FCs unless the user explicitly shares one.
-    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool manual)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam)
     {
         if (leave)
         {
             await Rpc("leave",payload:new { Token=token });
             return new(new(),new(),"","",new(),new());
+        }
+        // Establish the baseline before network calls so pickups arriving during login survive.
+        if (cursor==null)
+        {
+            try { cursor=TrackerReader.ReportsAfter(path,null).Cursor; }
+            catch (System.Data.SQLite.SQLiteException) { /* WithReports retries and reports errors. */ }
         }
         var local=TrackerReader.Read(path);
         if (create) fleet=(await Rpc("create",name:name??"")).Fleet;
@@ -44,7 +50,7 @@ internal sealed class Service(string path, string project, string key, string co
         }
         var conflicts=await MergeShared(local);
         if (conflicts!="") warning=conflicts;
-        if (manual) fleet=(await Rpc("read")).Fleet;
+        if (refreshTeam) fleet=(await Rpc("read")).Fleet;
         await SyncNames(local);
         last=local;
         return await WithReports(local,alias,warning);
