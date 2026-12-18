@@ -32,6 +32,11 @@ begin
    if sqlerrm not in ('access denied','Update auf SubmarineTrackerSync 0.2.0 erforderlich') then raise; end if;
  end;
  end loop;
+ perform public.stracker_v2(s,a,'revoke','3',0,target);
+ begin perform public.stracker_v2(s,b,'grant','3',0,jsonb_build_object('Target',x)); raise exception 'outside scope';
+ exception when raise_exception then if sqlerrm<>'access denied' then raise; end if; end;
+ begin perform public.stracker_v2(s,b,'write','3',1,v); raise exception 'late write';
+ exception when raise_exception then if sqlerrm<>'access denied' then raise; end if; end;
  perform public.stracker_v2(s,a,'transfer','',0,target);
  begin
  perform public.stracker_v2(s,a,'transfer','',0,jsonb_build_object('Target',z,'Confirm','yes'));

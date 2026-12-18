@@ -13,8 +13,8 @@ revoke all on function stracker_private.stracker_sync(text,text,text,integer,jso
 create function public.stracker_sync(secret text, action text, fc text, rev integer, boats jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 begin
- perform 1 from stracker_private.teams where digest=sha256(convert_to(secret,'UTF8')) for update;
- if exists(select from stracker_private.teams where digest=sha256(convert_to(secret,'UTF8')) and secured)
+ perform pg_advisory_xact_lock(hashtextextended(secret,0));
+ if exists(select from stracker_private.teams where digest=sha256(convert_to(secret,'UTF8')) and secured for update)
  then raise exception 'Update auf SubmarineTrackerSync 0.2.0 erforderlich'; end if;
  return stracker_private.stracker_sync(secret,action,fc,rev,boats);
 end $$;
@@ -40,6 +40,7 @@ declare
 begin
  if coalesce(secret,'')!~'^[A-F0-9]{64}$' or coalesce(credential,'')!~'^[A-F0-9]{64}$'
     or action is null then raise exception 'invalid'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(secret,0));
  if action='create' then
    perform stracker_private.stracker_sync(secret,'create',fc,0,null);
    perform stracker_private.stracker_sync(secret,'member',nick,0,jsonb_build_object('Token',credential));
