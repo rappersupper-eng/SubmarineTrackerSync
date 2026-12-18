@@ -86,6 +86,8 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.2.1 – Overlay und Benachrichtigungen
 
+[0.2.1.24 veröffentlicht](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.2.1.24) · Technische Tests bestanden. Pause vor 0.3.0.
+
 - [x] Beim Betreten eines Spielinhalts das Overlay automatisch ausblenden. Während des gesamten Inhalts bleibt es verborgen. Beim Verlassen die vorherige Sichtbarkeit wiederherstellen.
 - [x] Schriftgröße, Transparenz, Farben, Position, Größe und Fixierung einstellbar machen. Level, Zustand, Abholmeldung und Teamnotizen einzeln ein- und ausblenden.
 - [x] Den letzten Melder direkt am Boot anzeigen. Die niedrigste aktuelle Haltbarkeit der vier Bauteile in Prozent anzeigen. Fehlende Werte mit „unbekannt“ kennzeichnen.
