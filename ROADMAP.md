@@ -48,6 +48,11 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.1.x – Bestand sichern und Grundlagen testen
 
+- [x] Windows-Build und automatisierte C#-Tests für den Sofortabgleich erfolgreich abgeschlossen (GitHub Actions, Läufe 15 und 16). [Testpaket 0.1.0.16](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50290543674) mit geprüfter DLL- und Manifestversion.
+- [ ] Spieltest mit zwei Installationen. Abruf auf 300 Sekunden setzen, zwei Boote nacheinander abholen und die lokale Anzeige ohne manuellen Sync prüfen. Auf dem zweiten Gerät die Übernahme beim nächsten Abruf prüfen.
+- [ ] Overlay mit offenem und geschlossenem Ausgangszustand beim Betreten und Verlassen eines Inhalts prüfen. Eine Rückkehr während des Inhalts darf das Overlay nicht öffnen.
+- [ ] Nach erfolgreichem Spieltest 0.1.x veröffentlichen und vor 0.2.0 pausieren.
+
 - [x] Die in der bestehenden Datenbank ergänzte Spalte `leader_member_id` und die Mitgliedschaftsprüfung ins Repository übernehmen. Keine persönlichen Zuordnungen, Einladungen oder Zugangsdaten veröffentlichen. Die vorhandene Leitung bei der Migration erhalten.
 - [x] Erste nummerierte SQL-Migration und Installationsskript lokal mit Neuinstallation und Upgrade prüfen.
 - [x] Lokales PostgreSQL-Backup mit synthetischen Testdaten in einem separaten Cluster wiederhergestellt. Leitung, Mitglied, Notiz, Boot und Abholmeldung nach der Migration geprüft. Vor der Rollenfreigabe bleibt ein Ingame-Test mit zwei Installationen offen.
