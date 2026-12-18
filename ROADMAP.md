@@ -64,7 +64,7 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.2.0 – Identität, Rollen und FC-Zugriff
 
-**Technische Abnahme** – Windows-Build, C#-Tests und PostgreSQL-17-Tests einschließlich paralleler Übergabe bestanden. Veröffentlichung ohne Spieltest freigegeben. Bestehende Teams werden nur nach Bestätigung durch die Leitung in `/sadmin` umgestellt. Die Prüfung mit zwei Spielclients steht aus.
+**[0.2.0.21 veröffentlicht](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.2.0.21)** – Windows-Build, C#-Tests und PostgreSQL-17-Tests einschließlich paralleler Übergabe bestanden. Veröffentlichung ohne Spieltest freigegeben. Bestehende Teams werden nur nach Bestätigung durch die Leitung in `/sadmin` umgestellt. Die Prüfung mit zwei Spielclients steht aus.
 
 1. **Mitglied erkennen.** Die Einladung erlaubt den Beitritt. Für jeden weiteren Zugriff muss das Plugin zusätzlich das individuelle Mitglied nachweisen. Das sichtbare Kürzel allein reicht nicht. Bestehende Mitgliedsschlüssel übernehmen und einen kontrollierten Gerätewechsel vorsehen. Wer den Schlüssel verliert, darf sich die Leitung nicht über den Teamcode zurückholen.
 2. **Rechte getrennt speichern.** Mitgliedschaft, Rolle und Zuordnung zwischen Mitglied und FC getrennt von den Bootsdaten führen. Pro Team genau eine Leitung. Bestehende Teams ohne bekannte Leitung erst nach bestätigter Zuordnung umstellen. Keine automatische Übernahme durch den ersten verbundenen Client.
@@ -86,10 +86,12 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.2.1 – Overlay und Benachrichtigungen
 
-- [ ] Beim Betreten eines Spielinhalts das Overlay automatisch ausblenden. Während des gesamten Inhalts bleibt es verborgen. Beim Verlassen die vorherige Sichtbarkeit wiederherstellen. Im Quellcode umgesetzt. Spieltest mit zuvor geöffnetem und geschlossenem Overlay steht aus.
-- [ ] Schriftgröße, Transparenz, Farben, Position, Größe und Fixierung einstellbar machen. Level, Zustand, Abholmeldung und Teamnotizen einzeln ein- und ausblenden.
-- [ ] Den letzten Melder direkt am Boot anzeigen. Für den Reparaturwert die Berechnung des Originaltrackers anhand eines echten Boots vergleichen. Als Vorschlag die niedrigste verbleibende Haltbarkeit der vier Bauteile in Prozent anzeigen. Fehlende Werte mit „unbekannt“ kennzeichnen.
-- [ ] Chatnachrichten für Rückkehr, neue Abholmeldungen anderer Mitglieder und neue oder geänderte Teamnotizen einzeln schaltbar machen. Ereignisse je Boot und Fahrt beziehungsweise je Notizänderung unterscheiden.
+- [x] Beim Betreten eines Spielinhalts das Overlay automatisch ausblenden. Während des gesamten Inhalts bleibt es verborgen. Beim Verlassen die vorherige Sichtbarkeit wiederherstellen.
+- [x] Schriftgröße, Transparenz, Farben, Position, Größe und Fixierung einstellbar machen. Level, Zustand, Abholmeldung und Teamnotizen einzeln ein- und ausblenden.
+- [x] Den letzten Melder direkt am Boot anzeigen. Die niedrigste aktuelle Haltbarkeit der vier Bauteile in Prozent anzeigen. Fehlende Werte mit „unbekannt“ kennzeichnen.
+- [x] Chatnachrichten für Rückkehr, neue Abholmeldungen anderer Mitglieder und neue oder geänderte Teamnotizen einzeln schaltbar machen. Ereignisse je Boot und Fahrt beziehungsweise je Notizänderung unterscheiden.
+
+**Spieltest ausstehend** – Vorherige Sichtbarkeit nach Verlassen eines Inhalts prüfen und Prozentwert an einem echten Boot vergleichen. Veröffentlichung nach technischen Tests ohne Spieltest freigegeben.
 
 **Abnahme:** Erstverbindung, wiederholte Abrufe und erneute Verbindung erzeugen keine alten oder doppelten Meldungen. Bei zwei gleichzeitigen Rückkehrern öffnet sich das Overlay einmal. Keine Meldung für entzogene FCs.
 

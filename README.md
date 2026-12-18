@@ -26,7 +26,13 @@ Die letzte Abholmeldung steht beim Boot und als Zusammenfassung in der Mitgliede
 
 ## Team und Anzeige
 
-Mit **Anpinnen** im Overlay oder unter `/stsync` sperrst du Position und Größe auf diesem Gerät. Die Sperre bleibt nach einem Neustart aktiv. Die FC-Zeilen zeigen die Zahl bereiter Boote und den nächsten laufenden Timer. Breite Fenster zeigen den letzten Melder als eigene Spalte. Bei wenig Platz zeigt ein Tooltip über der Rückkehrzeit die Abholmeldung. Die Teamnotizen stehen unter der Flotte.
+In `/stsync` unter **Overlay anpassen** die Schriftgröße, Hintergrunddeckkraft und Timerfarben einstellen. Level, Haltbarkeit, letzter Abholer und Teamnotizen lassen sich separat ausblenden. Bei gelöster Fixierung das Fenster an der Titelleiste verschieben und am Rand skalieren. **Position und Größe zurücksetzen** bringt das Fenster wieder ins Bild.
+
+**Zustand** zeigt die aktuelle Haltbarkeit des schwächsten Bauteils. Rumpf, Heck, Bug und Brücke liefern jeweils 0 bis 30.000 Punkte. Das Minimum geteilt durch 300 ergibt Prozent. Beispiel: 12.000 Punkte entsprechen 40 %. Der Wert berücksichtigt keinen zukünftigen Streckenverschleiß. Fehlt eine Messung, bleibt der letzte gültige Teamwert erhalten. Ohne gültigen Wert erscheint „unbekannt“. Beim Verbinden überschreibt ein vorhandener lokaler Wert keinen vorhandenen Teamwert. Änderungen werden nach dem nächsten Abgleich sichtbar.
+
+Unter **Lokale Chatmeldungen** Rückkehr, Abholungen anderer und neue oder bearbeitete Notizen anderer einzeln einschalten. Alle drei Optionen sind anfangs ausgeschaltet. Die Meldungen erscheinen nur im eigenen Chatfenster. Bei aktiviertem Rückkehrhinweis prüft ein zusätzlicher Abruf die aktuelle FC-Freigabe. Der erste erfolgreiche Abruf nach Verbindungsaufbau oder Ausfall setzt den Vergleichsstand ohne alte Meldungen.
+
+Mit **Anpinnen** im Overlay oder unter `/stsync` sperrst du Position und Größe auf diesem Gerät. Die Sperre bleibt nach einem Neustart aktiv. Die FC-Zeilen zeigen die Zahl bereiter Boote und den nächsten laufenden Timer. Breite Fenster zeigen den letzten Melder als eigene Spalte. Bei wenig Platz steht der Melder direkt unter dem Bootsnamen. Ein Tooltip über der Rückkehrzeit zeigt die Abholzeit. Die Teamnotizen stehen unter der Flotte.
 
 Während eines Spielinhalts bleibt das Overlay verborgen. Ablaufende Timer öffnen es währenddessen nicht. Nach dem Verlassen gilt wieder die bisherige Sichtbarkeit.
 
@@ -76,6 +82,6 @@ Bei gleichzeitigen Änderungen wird der aktuelle Teamstand erneut verglichen. Na
 
 ## Datenbank aktualisieren
 
-Für ein neues Projekt zuerst `Supabase/supabase.sql`, dann einmal `Supabase/migrations/002_roles.sql` ausführen. Für bestehende 0.1.0.17-Projekte nur Migration 002 anwenden. Ältere Projekte vorab auf den Stand 0.1.0.17 bringen. Vorher sichern. Nach Migration 002 keine alten Installationsskripte mehr ausführen.
+Für Version 0.2.1 auf einem bestehenden 0.2.0-Projekt einmal `Supabase/migrations/003_condition.sql` ausführen. Für ein neues Projekt zuerst `Supabase/supabase.sql`, danach `Supabase/migrations/002_roles.sql` und `Supabase/migrations/003_condition.sql` ausführen. Für bestehende 0.1.0.17-Projekte Migration 002 und anschließend 003 anwenden. Ältere Projekte vorab auf den Stand 0.1.0.17 bringen. Vorher sichern. Nach Migration 002 keine alten Installationsskripte mehr ausführen.
 
-Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migration 002, `Supabase/test_roles.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt ein Testteam.
+Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 und 003, `Supabase/test_roles.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt ein Testteam.

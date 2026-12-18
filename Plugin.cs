@@ -270,7 +270,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (resetBounds) ImGui.SetNextWindowPos(new Vector2(80,80),ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(36*unit,23*unit),resetBounds?ImGuiCond.Always:ImGuiCond.FirstUseEver);
         resetBounds=false;
-        ImGui.SetNextWindowSizeConstraints(new Vector2(21*unit,8*unit),new Vector2(float.MaxValue));
+        ImGui.SetNextWindowSizeConstraints(new Vector2((config.ShowCondition?23:18)*unit*config.TextScale,8*unit),new Vector2(float.MaxValue));
         if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay,flags))
         {
             ImGui.SetWindowFontScale(config.TextScale);
@@ -351,7 +351,11 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(name);
             if (config.ShowPickup && !wide && report!=null)
+            {
+                ImGui.PushTextWrapPos(0);
                 ImGui.TextUnformatted("Abholung: "+(state?.Members.GetValueOrDefault(report.Member)??report.By));
+                ImGui.PopTextWrapPos();
+            }
             if (config.ShowCondition)
             {
                 ImGui.TableNextColumn();
