@@ -136,6 +136,8 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.5.0 – Gemeinsames Hauptfenster und Overlay
 
+[0.5.0.33](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.5.0.33) veröffentlicht. [Technische Tests und öffentliche Downloadprüfung](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50353580395) bestanden.
+
 - [x] Beschriftete Seitenleiste mit einfarbigen Symbolen und frei wählbarer Akzentfarbe.
 - [x] Lager, Abrechnung und Verwaltung als direkte Ziele im Hauptfenster. Notizen und Overlay bleiben eigenständig.
 - [x] Übersicht und Fortschritt ab erster lokaler Sichtung. Keine Änderung der Rückkehrzeiten.
