@@ -77,6 +77,15 @@ assert promote.returncode==0,promote.stderr
 quote=json.loads(promote.stdout.strip().splitlines()[-1])
 assert quote["Net"]==16000
 payload=json.dumps(dict(Fingerprint=quote['Fingerprint'],Prices=quote['Prices'],Confirm="yes"))
+# End the connection with an uncommitted transaction, then verify rollback.
+lost=run(f"""begin;
+set local role anon;
+select public.stracker_pay('{s}','{a}','pay_close','2',1,'{payload}') ->> 'Status';""")
+assert lost.returncode==0 and 'closed' in lost.stdout
+check=run(f"""set role anon;
+select public.stracker_pay('{s}','{b}','pay_read','',0,null)#>'{{Ledger,Books,2,History}}';""")
+assert check.returncode==0 and check.stdout.strip().endswith("[]")
+print('Disconnected settlement rollback OK')
 def close_sale(token):
     barrier.wait()
     return run(f"""begin;
