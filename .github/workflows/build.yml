@@ -36,9 +36,19 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
           dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
+      - name: Verify test package
+        shell: pwsh
+        run: |
+          $name = 'SubmarineTrackerSync'
+          $zip = "output/$name/latest.zip"
+          Expand-Archive $zip "$env:RUNNER_TEMP/package"
+          $dir = "$env:RUNNER_TEMP/package"
+          $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
+          $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
+          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
+          Write-Host "Verified $version"
       - uses: actions/upload-artifact@v4
         with:
-          name: SubmarineTrackerSync
-          path: output/
+          name: SubmarineTrackerSync-Test
+          path: output/SubmarineTrackerSync/latest.zip
           if-no-files-found: error
-
