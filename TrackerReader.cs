@@ -6,7 +6,7 @@ namespace SubmarineTrackerSync;
 internal record Pickup(long At,string By,string Member);
 internal record Report(ulong Fc,uint Boat,long At);
 internal record Group(int Rev, Boat[] Boats, Dictionary<uint,string>? Labels=null, Dictionary<uint,Pickup>? Pickups=null);
-internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName, Dictionary<string,string>? Members=null, Dictionary<string,string>? Notes=null);
+internal record Reply(string Status, Dictionary<ulong, Group> Fleet, string TeamName, Dictionary<string,string>? Members=null, Dictionary<string,string>? Notes=null,TeamAccess? Access=null);
 
 internal static class TrackerReader
 {

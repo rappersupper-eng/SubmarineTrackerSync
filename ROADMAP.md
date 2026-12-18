@@ -64,6 +64,8 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.2.0 – Identität, Rollen und FC-Zugriff
 
+**Technische Abnahme** – Windows-Build, C#-Tests und PostgreSQL-17-Tests einschließlich paralleler Übergabe bestanden. Veröffentlichung ohne Spieltest freigegeben. Bestehende Teams werden nur nach Bestätigung durch die Leitung in `/sadmin` umgestellt. Die Prüfung mit zwei Spielclients steht aus.
+
 1. **Mitglied erkennen.** Die Einladung erlaubt den Beitritt. Für jeden weiteren Zugriff muss das Plugin zusätzlich das individuelle Mitglied nachweisen. Das sichtbare Kürzel allein reicht nicht. Bestehende Mitgliedsschlüssel übernehmen und einen kontrollierten Gerätewechsel vorsehen. Wer den Schlüssel verliert, darf sich die Leitung nicht über den Teamcode zurückholen.
 2. **Rechte getrennt speichern.** Mitgliedschaft, Rolle und Zuordnung zwischen Mitglied und FC getrennt von den Bootsdaten führen. Pro Team genau eine Leitung. Bestehende Teams ohne bekannte Leitung erst nach bestätigter Zuordnung umstellen. Keine automatische Übernahme durch den ersten verbundenen Client.
 3. **Server umstellen.** Neue Schnittstelle neben der alten entwickeln und mit Testteams prüfen. Für umgestellte Teams die alte Schnittstelle für Lesen und Schreiben sperren. Alte Clients erhalten einen Updatehinweis, soweit sie ihn anzeigen können. Kein Rückfall auf ungefilterte Antworten.
@@ -125,7 +127,7 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## Entscheidungen vor der jeweiligen Freigabe
 
-- **Vor 0.2.0:** Delegationsbereich der Offiziere und Wiederherstellung bei verlorenem Leitungsschlüssel bestätigen.
+- **0.2.0 entschieden** – Offiziere verwalten nur eigene FCs für andere Mitglieder. Bei verlorenem Leitungsschlüssel übernimmt ausschließlich der Datenbankbetreiber nach Identitätsprüfung die Wiederherstellung.
 - **Vor 0.3.0:** Im Spiel prüfen, welche Truhenfächer für einen vollständigen Bestand zwingend einzusehen sind.
 - **Vor 0.4.0:** Rundung prozentualer Kosten, Rest-Gil und den Ausnahmefall einer erneuten Einlagerung vor bestätigtem Leerstand festlegen. Bis dahin bleibt die Abrechnung in diesem Fall gesperrt.
 
