@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 namespace SubmarineTrackerSync;
 
 [Serializable]
-public class Config : IPluginConfiguration
+public partial class Config : IPluginConfiguration
 {
     public int Version {get;set;}=1;
     public string MemberToken="", Alias="";
@@ -52,9 +52,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IChatGui chat)
     {
         this.condition=condition;
+        this.chat=chat;
         this.pi=pi;
         this.commands=commands;
         this.framework=framework;
@@ -97,6 +98,7 @@ public sealed partial class Plugin : IDalamudPlugin
         watcher?.Dispose();
         watcher=null;
         health.Reset();
+        events.Reset();
         status=warning="";
     }
     public void Dispose()
@@ -155,6 +157,7 @@ public sealed partial class Plugin : IDalamudPlugin
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (utc>=nextReturn)
         {
+            if (config.ChatReturn) changes.Signal(now-200);
             if (config.AutoOpenOnReturn && !InDuty) overlay=true;
             ScheduleNextReturn(utc);
         }
@@ -177,6 +180,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
+                NotifyFleet(state,utc);
                 ScheduleNextReturn(utc);
                 if (previous!=state.Title) teamDraft=state.Title;
                 warning=state.Warning;
@@ -186,6 +190,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             catch (Exception ex)
             {
+                events.Reset();
                 if (savingNote) noteFeedback="Speichern fehlgeschlagen. Bitte erneut versuchen.";
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
@@ -261,10 +266,14 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var flags=config.OverlayPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
         var unit=ImGui.GetFontSize();
-        ImGui.SetNextWindowSize(new Vector2(30*unit,23*unit),ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(21*unit,8*unit),new Vector2(float.MaxValue));
+        ImGui.SetNextWindowBgAlpha(config.BackgroundAlpha);
+        if (resetBounds) ImGui.SetNextWindowPos(new Vector2(80,80),ImGuiCond.Always);
+        ImGui.SetNextWindowSize(new Vector2(36*unit,23*unit),resetBounds?ImGuiCond.Always:ImGuiCond.FirstUseEver);
+        resetBounds=false;
+        ImGui.SetNextWindowSizeConstraints(new Vector2((config.ShowCondition?23:18)*unit*config.TextScale,8*unit),new Vector2(float.MaxValue));
         if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay,flags))
         {
+            ImGui.SetWindowFontScale(config.TextScale);
             PinControl();
             if (active && state!=null)
             {
@@ -280,7 +289,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (active && state!=null)
             {
                 Fleet(true);
-                OverlayNotes();
+                if (config.ShowNotes) OverlayNotes();
             }
         }
         ImGui.End();
@@ -324,10 +333,12 @@ public sealed partial class Plugin : IDalamudPlugin
     private void OverlayRows(ulong id,Group g,long now)
     {
         var unit=ImGui.GetFontSize();
-        var wide=ImGui.GetContentRegionAvail().X>=27*unit;
-        if (!ImGui.BeginTable($"##boats{id}",wide?4:3,ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+        var wide=config.ShowPickup && ImGui.GetContentRegionAvail().X>=32*unit;
+        var columns=2+(config.ShowRank?1:0)+(config.ShowCondition?1:0)+(wide?1:0);
+        if (!ImGui.BeginTable($"##boats{id}",columns,ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
         ImGui.TableSetupColumn("U-Boot",ImGuiTableColumnFlags.WidthStretch,1.3f);
-        ImGui.TableSetupColumn("Lv.",ImGuiTableColumnFlags.WidthFixed,2.4f*unit);
+        if (config.ShowCondition) ImGui.TableSetupColumn("Zustand",ImGuiTableColumnFlags.WidthFixed,5.6f*unit);
+        if (config.ShowRank) ImGui.TableSetupColumn("Lv.",ImGuiTableColumnFlags.WidthFixed,2.4f*unit);
         ImGui.TableSetupColumn("Rückkehr",ImGuiTableColumnFlags.WidthFixed,5.9f*unit);
         if (wide) ImGui.TableSetupColumn("Melder",ImGuiTableColumnFlags.WidthStretch,1f);
         ImGui.TableHeadersRow();
@@ -339,11 +350,26 @@ public sealed partial class Plugin : IDalamudPlugin
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(name);
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(b.Rank.ToString());
+            if (config.ShowPickup && !wide && report!=null)
+            {
+                ImGui.PushTextWrapPos(0);
+                ImGui.TextUnformatted("Abholung: "+(state?.Members.GetValueOrDefault(report.Member)??report.By));
+                ImGui.PopTextWrapPos();
+            }
+            if (config.ShowCondition)
+            {
+                ImGui.TableNextColumn();
+                int? value=g.Condition!=null && g.Condition.TryGetValue(b.Id,out var raw)?raw:null;
+                ImGui.TextUnformatted(Durability.Display(value));
+            }
+            if (config.ShowRank)
+            {
+                ImGui.TableNextColumn();
+                ImGui.TextUnformatted(b.Rank.ToString());
+            }
             ImGui.TableNextColumn();
             var color=b.Return==0 ? new Vector4(.72f,.78f,.85f,1f) :
-                b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.8f,.48f,1f);
+                b.Return<=now ? config.ReadyColor : config.SailingColor;
             ImGui.PushStyleColor(ImGuiCol.Text,color);
             ImGui.TextUnformatted(b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At) ? "Abgeholt" : Time(b.Return,now));
             ImGui.PopStyleColor();
@@ -359,7 +385,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.BeginTooltip();
                 ImGui.TextUnformatted(name);
                 if (b.Return!=0) ImGui.TextUnformatted($"Rückkehr: {DateTimeOffset.FromUnixTimeSeconds(b.Return).ToLocalTime():dd.MM. HH:mm:ss}");
-                ImGui.TextUnformatted(report==null?"Keine Abholmeldung":"Abholmeldung: "+ReportText(report));
+                if (config.ShowPickup) ImGui.TextUnformatted(report==null?"Keine Abholmeldung":"Abholmeldung: "+ReportText(report));
                 ImGui.EndTooltip();
             }
         }
@@ -435,6 +461,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (!HasName(config.Alias)) return;
         PinControl();
+        OverlaySettings();
         if (ImGui.Checkbox("Overlay bei Rückkehr automatisch öffnen",ref config.AutoOpenOnReturn))
             pi.SavePluginConfig(config);
         if (ImGui.CollapsingHeader("Sync-Intervalle"))

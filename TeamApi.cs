@@ -8,8 +8,9 @@ internal sealed class TeamApi(string project,string key,string code,string token
         { Timeout=TimeSpan.FromSeconds(12) };
     internal async Task<Reply> Send(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null)
     {
+        var endpoint=action=="condition"?"stracker_condition":"stracker_v2";
         using var req = new HttpRequestMessage(HttpMethod.Post,
-            $"https://{project}.supabase.co/rest/v1/rpc/stracker_v2");
+            $"https://{project}.supabase.co/rest/v1/rpc/{endpoint}");
         req.Headers.Add("apikey",key);
         req.Content=JsonContent.Create(new { secret=code,credential=token,action,fc=name??id.ToString(),rev=group?.Rev??0,
             boats=payload??(action=="labels"?(object?)group?.Labels:group?.Boats) }, options:new System.Text.Json.JsonSerializerOptions());

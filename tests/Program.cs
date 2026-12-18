@@ -67,3 +67,24 @@ access.Me="member";
 Check(!access.Admin && !access.CanAssign("lead",2),"member privileges");
 access.Me="lead";
 Check(access.Boss && access.CanAssign("lead",2),"leader assignment");
+
+Check(Durability.Lowest(30000,12000,27000,18000)==12000 && Durability.Display(12000)=="40 %","weakest component");
+Check(Durability.Lowest(1,2,null,4)==null && Durability.Lowest(0,30000,1,1)==0 && Durability.Lowest(1,2,3,30001)==null,"missing and invalid");
+Check(Durability.Changed(100,30000,100) && Durability.Changed(30000,100,30000) && !Durability.Changed(null,100,30000),"repair and wear");
+var stream=new FleetEvents();
+Dictionary<ulong,Group> FleetAt(uint end,long stamp,string actor="other")=>new()
+{
+    [2]=new(1,[new(1,50,end),new(2,30,end)],null,new(){{1,new(stamp,"Alex",actor)}})
+};
+List<FleetEvent> Observe(long now,uint end,long stamp,string note,string actor="other")=>
+    stream.Observe(FleetAt(end,stamp,actor),new(){{"other",note}},new(),"me",now);
+Check(Observe(100,110,90,"alt").Count==0,"silent first read");
+Check(Observe(110,110,90,"alt").Count(x=>x.Type==EventType.Return)==2,"simultaneous arrivals");
+Check(Observe(111,110,90,"alt").Count==0,"duplicate refresh");
+Check(Observe(112,110,112,"neu").Count==2,"note and pickup");
+Check(Observe(113,120,113,"neu","me").Count==0,"own pickup");
+Check(Observe(120,120,113,"neu","me").Count==2,"different voyage");
+stream.Reset();
+Check(Observe(130,130,128,"offline").Count==0,"reconnect");
+Observe(140,150,128,"offline");
+Check(stream.Observe(new(),new(),new(),"me",150).Count==0,"revoked FC");

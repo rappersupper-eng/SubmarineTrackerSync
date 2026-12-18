@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated;'
-          psql -v ON_ERROR_STOP=1 -f Supabase/supabase.sql -f Supabase/migrations/002_roles.sql -f Supabase/test_roles.sql
+          psql -v ON_ERROR_STOP=1 -f Supabase/supabase.sql -f Supabase/migrations/002_roles.sql -f Supabase/migrations/003_condition.sql -f Supabase/test_roles.sql
           python3 tests/transfer_race.py
   plugin:
     needs: roles

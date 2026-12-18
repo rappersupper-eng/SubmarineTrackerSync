@@ -65,9 +65,30 @@ internal sealed class Service(string path, string project, string key, string co
         if (conflicts!="") warning=conflicts;
         if (refreshTeam) fleet=(await Rpc("read")).Fleet;
         await SyncNames(local);
+        foreach (var (fc,sourceGroup) in local)
+        {
+            if (sourceGroup.Condition==null || !fleet.TryGetValue(fc,out var cloud)) continue;
+            var updates=new Dictionary<uint,int>();
+            foreach (var (id,value) in sourceGroup.Condition)
+            {
+                if (!cloud.Boats.Any(b=>b.Id==id)) continue;
+                var prior=Reading(last?.GetValueOrDefault(fc),id);
+                var remote=Reading(cloud,id);
+                if (Durability.Changed(prior,value,remote)) updates[id]=value;
+            }
+            if (updates.Count>0)
+            {
+                var response=await Rpc("condition",fc,cloud,payload:updates);
+                fleet=response.Fleet;
+                if (response.Status=="conflict") warning="Zustand wurde zeitgleich aktualisiert. Teamwert übernommen.";
+            }
+        }
         last=local.Where(pair=>fleet.ContainsKey(pair.Key)).ToDictionary();
         return await WithReports(local,alias,warning);
     }
+
+    private static int? Reading(Group? group,uint id) =>
+        group?.Condition is { } values && values.TryGetValue(id,out var value) ? value : null;
 
     private async Task<string> MergeShared(Dictionary<ulong,Group> local)
     {

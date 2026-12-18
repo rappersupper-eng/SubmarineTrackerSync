@@ -21,6 +21,16 @@ begin
  if public.stracker_v2(s,a,'read','',0,null)->'Fleet' ? '3' or
  not (public.stracker_v2(s,b,'read','',0,null)->'Fleet' ?& array['2','3']) or
  public.stracker_v2(s,c,'read','',0,null)->'Fleet' ? '2' then raise exception 'visibility'; end if;
+ r:=public.stracker_condition(s,a,'condition','2',1,'{"2":12000}');
+ if r#>>'{Fleet,2,Condition,2}' is distinct from '12000' or r->'Fleet' ? '3' then raise exception 'wear'; end if;
+ r:=public.stracker_condition(s,a,'condition','2',2,'{"2":30000}');
+ if r#>>'{Fleet,2,Condition,2}' is distinct from '30000' then raise exception 'repair'; end if;
+ r:=public.stracker_condition(s,b,'condition','2',2,'{"2":0}');
+ if r->>'Status'<>'conflict' then raise exception 'stale'; end if;
+ begin perform public.stracker_condition(s,c,'condition','2',3,'{"2":1}'); raise exception 'access leak';
+ exception when raise_exception then if sqlerrm<>'access denied' then raise; end if; end;
+ begin perform public.stracker_condition(s,a,'condition','2',3,'{"2":30001}'); raise exception 'range';
+ exception when raise_exception then if sqlerrm<>'invalid condition' then raise; end if; end;
  foreach cmd in array array['write','labels','pickup','rename','delete','transfer','approve','grant','legacy','self','leave'] loop
  begin
    if cmd='legacy' then perform public.stracker_sync(s,'read','',0,null);
