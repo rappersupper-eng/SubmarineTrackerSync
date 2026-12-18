@@ -134,6 +134,13 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 **Abnahme:** A verteilt 1.000 Gil auf Spieler 1 und 2, B verteilt 600 Gil auf Spieler 2 und 3. Erwartet werden 500, 800 und 300 Gil. Zusätzlich nicht teilbare Beträge, Teilentnahme, fehlendes Fach, Rechtewechsel nach Abschluss, Doppelbestätigung und Verbindungsabbruch testen.
 
+## 0.5.0 – Gemeinsames Hauptfenster und Overlay
+
+- [x] Beschriftete Seitenleiste mit einfarbigen Symbolen und frei wählbarer Akzentfarbe.
+- [x] Lager, Abrechnung und Verwaltung als direkte Ziele im Hauptfenster. Notizen und Overlay bleiben eigenständig.
+- [x] Übersicht und Fortschritt ab erster lokaler Sichtung. Keine Änderung der Rückkehrzeiten.
+- [ ] Im Spiel Fenstergrößen, Lesbarkeit, Befehle, Spalten und automatisches Ausblenden in Inhalten prüfen. Veröffentlichung ohne Spieltest freigegeben.
+
 ## Entscheidungen vor der jeweiligen Freigabe
 
 - **0.2.0 entschieden** – Offiziere verwalten nur eigene FCs für andere Mitglieder. Bei verlorenem Leitungsschlüssel übernimmt ausschließlich der Datenbankbetreiber nach Identitätsprüfung die Wiederherstellung.

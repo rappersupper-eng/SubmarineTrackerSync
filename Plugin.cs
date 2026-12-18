@@ -221,7 +221,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     status="Zugriff abgelehnt. Mitgliedschaft und Rechte prüfen.";
                     config.Observed.Clear();
-                    pi.SavePluginConfig(config);
+                    if (!connecting) pi.SavePluginConfig(config);
                     state=null;
                     nextReturn=long.MaxValue;
                     service?.Dispose();
