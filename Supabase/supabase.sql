@@ -1,4 +1,5 @@
 begin;
+do $$ begin if to_regprocedure('public.stracker_v2(text,text,text,text,integer,jsonb)') is not null then raise exception 'Version 0.2 installed. Use numbered migrations only.'; end if; end $$;
 create schema if not exists stracker_private;
 revoke all on schema stracker_private from public, anon, authenticated;
 create table if not exists stracker_private.teams (

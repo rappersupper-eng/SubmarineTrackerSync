@@ -59,3 +59,11 @@ try
     }
 }
 finally { directory.Delete(true); }
+
+var access=new TeamAccess {Me="officer",Leader="lead",Officers=new(){{"officer",true}},Catalog=new(){{2,"A"}}};
+Check(access.Admin && !access.Boss && !access.CanAssign("officer",2),"officer self assignment");
+Check(access.CanAssign("member",2) && !access.CanAssign("member",3),"officer scope");
+access.Me="member";
+Check(!access.Admin && !access.CanAssign("lead",2),"member privileges");
+access.Me="lead";
+Check(access.Boss && access.CanAssign("lead",2),"leader assignment");

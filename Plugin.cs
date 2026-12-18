@@ -22,7 +22,7 @@ public class Config : IPluginConfiguration
     public string Project="", Key="", Code="";
 }
 
-public sealed class Plugin : IDalamudPlugin
+public sealed partial class Plugin : IDalamudPlugin
 {
     private readonly IDalamudPluginInterface pi;
     private readonly ICommandManager commands;
@@ -68,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
+        adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>adminOpen=!adminOpen){HelpMessage="Rollen und FC-Rechte"});
         commands.AddHandler("/stsync",new CommandInfo((_,_)=>open=!open){HelpMessage="Teamverwaltung"});
         var toggleOverlay = new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay ein- oder ausblenden"};
         commands.AddHandler("/stteam",toggleOverlay);
@@ -82,6 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     private void Show()=>open=true;
     private void Stop()
     {
+        pendingAction=null;
         service?.Dispose();
         service=null;
         job=null;
@@ -103,21 +105,23 @@ public sealed class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
+        if (adminRegistered) commands.RemoveHandler("/sadmin");
         commands.RemoveHandler("/stsync");
         if (snRegistered) commands.RemoveHandler("/sn");
         if (susRegistered) commands.RemoveHandler("/sus");
         commands.RemoveHandler("/stteam");
         Stop();
     }
-    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false,bool changed=false)
+    private void Start(bool create=false,ulong share=0,string? name=null,bool leave=false,string? note=null,bool manual=false,bool changed=false,AdminCommand? command=null)
     {
         if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
         var alias=config.Alias.Trim();
         manualSync=manual;
-        leaving=leave;
+        leaving=leave || command?.Action is "delete" or "move";
+        var join=connecting && !create;
         savingNote=note!=null;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed));
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command));
     }
     private void ScheduleNextReturn(long utc)
     {
@@ -167,15 +171,15 @@ public sealed class Plugin : IDalamudPlugin
                     pi.SavePluginConfig(config);
                     return;
                 }
-                if (savingNote) noteFeedback=state.Notes.ContainsKey(Service.MemberId(config.Code,config.MemberToken))?"Notiz gespeichert.":"Notiz gelöscht.";
+                if (savingNote) noteFeedback=state.Notes.ContainsKey(MyId)?"Notiz gespeichert.":"Notiz gelöscht.";
                 if (savingNote || !noteDirty)
                 {
-                    noteDraft=state.Notes.GetValueOrDefault(Service.MemberId(config.Code,config.MemberToken))??"";
+                    noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
                 ScheduleNextReturn(utc);
                 if (previous!=state.Title) teamDraft=state.Title;
-                if (state.Warning!="") warning=state.Warning;
+                warning=state.Warning;
                 if (connecting) { pi.SavePluginConfig(config); input=""; }
                 status=(manualSync?"Manuell abgeglichen • ":"")+$"Stand {DateTime.Now:T}   •   {state.Team.Count}/10 FCs";
                 health.Complete(now,!state.Incomplete);
@@ -186,6 +190,17 @@ public sealed class Plugin : IDalamudPlugin
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
                     : "Daten nicht lesbar. Tracker-Datenbank und Supabase prüfen.";
+                if (ex is AccessDeniedException)
+                {
+                    status="Zugriff abgelehnt. Mitgliedschaft und Rechte prüfen.";
+                    state=null;
+                    nextReturn=long.MaxValue;
+                    service?.Dispose();
+                    service=null;
+                    pendingAction=null;
+                    noteDraft=teamDraft=warning="";
+                    noteDirty=false;
+                }
                 if (connecting)
                 {
                     input=Invitation();
@@ -226,6 +241,7 @@ public sealed class Plugin : IDalamudPlugin
             if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
             ImGui.End();
         }
+        if (adminOpen) DrawAdmin();
         if (overlay && !InDuty) DrawOverlay();
     }
 
@@ -357,7 +373,7 @@ public sealed class Plugin : IDalamudPlugin
     private void NoteEditor()
     {
         if (!active || !HasName(config.Alias) || state==null ||
-            !state.Members.ContainsKey(Service.MemberId(config.Code,config.MemberToken)))
+            !state.Members.ContainsKey(MyId))
         {
             ImGui.TextUnformatted("Bitte zuerst in /stsync mit Anzeigenamen verbinden.");
             if (ImGui.Button("Teamverwaltung öffnen")) open=true;
@@ -387,7 +403,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (state==null || state.Notes.Count==0 ||
             !ImGui.CollapsingHeader("Teamnotizen###sts-notes",ImGuiTreeNodeFlags.DefaultOpen)) return;
-        var mine=Service.MemberId(config.Code,config.MemberToken);
+        var mine=MyId;
         ImGui.PushTextWrapPos(0f);
         foreach (var (id,alias) in state.Members.OrderByDescending(x=>x.Key==mine).ThenBy(x=>x.Value))
         {
@@ -488,7 +504,12 @@ public sealed class Plugin : IDalamudPlugin
             ImGui.TextUnformatted("Spätere Rückkehr pro Boot behalten");
         }
         else if (manualSync) ImGui.TextUnformatted("Teamdaten werden abgeglichen ...");
-        if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
+        if (ImGui.Button("Verwaltung /sadmin")) adminOpen=true;
+        if (state?.Rights?.Admin==true)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
+        }
         ImGui.SameLine();
         if (ImGui.Button("Overlay")) overlay=!overlay;
         ImGui.SameLine();
@@ -499,7 +520,7 @@ public sealed class Plugin : IDalamudPlugin
             pi.SavePluginConfig(config);
             return;
         }
-        if (job==null && ImGui.Button("Team verlassen"))
+        if (job==null && state?.Rights?.Boss==false && !state.Pending && ImGui.Button("Team verlassen"))
             ImGui.OpenPopup("Austritt");
         if (ImGui.BeginPopup("Austritt"))
         {
@@ -516,7 +537,7 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.Separator();
         if (ImGui.CollapsingHeader($"Mitglieder ({state.Members.Count})###members",ImGuiTreeNodeFlags.DefaultOpen))
         {
-            var mine=Service.MemberId(config.Code,config.MemberToken);
+            var mine=MyId;
             if (ImGui.Button("Meine Notiz bearbeiten")) noteOpen=true;
             foreach (var (id,alias) in state.Members.OrderBy(x=>x.Value))
             {
@@ -531,17 +552,19 @@ public sealed class Plugin : IDalamudPlugin
             var latest=state.Team.Values.SelectMany(g=>g.Pickups?.Values.AsEnumerable()??Enumerable.Empty<Pickup>()).MaxBy(p=>p.At);
             ImGui.TextUnformatted(latest==null?"Noch keine Abholmeldung":"Letzte Abholmeldung: "+ReportText(latest));
         }
+        if (state.Pending) { ImGui.TextUnformatted("Anfrage offen • Geräte-ID unter /sadmin"); return; }
+        if (state.Rights?.Boss!=true) { Fleet(); return; }
         ImGui.InputText("Teamname",ref teamDraft,41);
         if (job==null && ImGui.Button("Teamnamen speichern") && ValidName(teamDraft) && teamDraft.Trim()!="")
             Start(name:teamDraft.Trim());
         ImGui.Separator();
-        ImGui.TextUnformatted("Lokale FCs • Freigabe für alle mit Code");
+        ImGui.TextUnformatted("Neue FCs werden dir zugewiesen. Weitere Rechte unter /sadmin.");
         foreach (var (id,entry) in state.Local)
         {
             ImGui.TextUnformatted($"{Label(id,entry)}   •   {entry.Boats.Length} Boote");
             ImGui.SameLine();
             if (state.Team.ContainsKey(id)) ImGui.TextUnformatted("Geteilt");
-            else if (job==null && state.Team.Count<10 && ImGui.Button($"Freigeben##{id}")) Start(false,id);
+            else if (job==null && state.Rights.Catalog.Count<10 && ImGui.Button($"Freigeben##{id}")) Start(false,id);
         }
         ImGui.Separator();
         Fleet();

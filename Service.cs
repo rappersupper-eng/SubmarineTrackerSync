@@ -2,7 +2,8 @@ namespace SubmarineTrackerSync;
 
 internal sealed class Service(string path, string project, string key, string code,string token) : IDisposable
 {
-    private readonly TeamApi api=new(project,key,code);
+    private readonly TeamApi api=new(project,key,code,token);
+    private TeamAccess access=new();
     private Dictionary<ulong,Group>? last;
     private Dictionary<string,string> members=new();
     private Dictionary<string,string> notes=new();
@@ -13,21 +14,31 @@ internal sealed class Service(string path, string project, string key, string co
     private async Task<Reply> Rpc(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null)
     {
         var reply=await api.Send(action,id,group,name,payload).ConfigureAwait(false);
+        access=reply.Access??new();
+        if (reply.Status=="pending") access.Me=MemberId(code,token);
         notes=reply.Notes??new();
         members=reply.Members??new();
         title=reply.TeamName??"";
         return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false);
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false,TeamAccess? Rights=null,bool Pending=false);
 
     // One background operation at a time. Only merge already shared FCs unless the user explicitly shares one.
-    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam)
+    internal async Task<Snapshot> Poll(bool create, ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam,bool join,AdminCommand? command)
     {
         if (leave)
         {
             await Rpc("leave",payload:new { Token=token });
             return new(new(),new(),"","",new(),new());
+        }
+        if (command!=null)
+        {
+            var result=await Rpc(command.Action,command.Fc,payload:new {command.Target,command.Confirm});
+            fleet=result.Fleet;
+            last=null;
+            var candidates=access.Boss && command.Action is not ("move" or "delete") ? TrackerReader.Read(path).Where(p=>fleet.ContainsKey(p.Key) || !access.Catalog.ContainsKey(p.Key)).ToDictionary() : new Dictionary<ulong,Group>();
+            return new(candidates,fleet,"",title,members,notes,false,access);
         }
         // Establish the baseline before network calls so pickups arriving during login survive.
         if (cursor==null)
@@ -36,15 +47,17 @@ internal sealed class Service(string path, string project, string key, string co
             catch (System.Data.SQLite.SQLiteException) { /* WithReports retries and reports errors. */ }
         }
         var local=TrackerReader.Read(path);
-        if (create) fleet=(await Rpc("create",name:name??"")).Fleet;
+        if (create || join) fleet=(await Rpc(create?"create":"join",name:name??"",payload:new {Alias=alias})).Fleet;
         else if (note!=null) fleet=(await Rpc("note",name:note,payload:new {Token=token})).Fleet;
         else if (name!=null) fleet=(await Rpc("rename",name:name)).Fleet;
         else fleet=(await Rpc("read")).Fleet;
 
+        if (!members.ContainsKey(access.Me))
+            return new(new(),new(),"Freigabe durch Leitung oder Offizier ausstehend.","",new(),new(),false,access,true);
         var warning="";
         if (share!=0 && !fleet.ContainsKey(share) && local.TryGetValue(share,out var entry))
         {
-            var reply=await Rpc("write",share,entry);
+            var reply=await Rpc("share",share,entry);
             fleet=reply.Fleet;
             if (reply.Status=="full") warning="Team voll (10 FCs).";
         }
@@ -52,7 +65,7 @@ internal sealed class Service(string path, string project, string key, string co
         if (conflicts!="") warning=conflicts;
         if (refreshTeam) fleet=(await Rpc("read")).Fleet;
         await SyncNames(local);
-        last=local;
+        last=local.Where(pair=>fleet.ContainsKey(pair.Key)).ToDictionary();
         return await WithReports(local,alias,warning);
     }
 
@@ -83,7 +96,7 @@ internal sealed class Service(string path, string project, string key, string co
         var incomplete=false;
         try
         {
-            var id=MemberId(code,token);
+            var id=access.Me;
             if (members.GetValueOrDefault(id)!=alias)
                 fleet=(await Rpc("member",name:alias,payload:new {Token=token})).Fleet;
             var (end,reports)=TrackerReader.ReportsAfter(path,cursor);
@@ -95,12 +108,14 @@ internal sealed class Service(string path, string project, string key, string co
             }
             cursor=end;
         }
+        catch (AccessDeniedException) { throw; }
         catch (Exception)
         {
             incomplete=true;
             warning="Mitglieder oder Abholmeldungen nicht synchronisiert. Datenbankversion prüfen.";
         }
-        return new(local,fleet,warning,title,members,notes,incomplete);
+        var allowed=local.Where(p=>fleet.ContainsKey(p.Key) || (access.Boss && !access.Catalog.ContainsKey(p.Key))).ToDictionary();
+        return new(allowed,fleet,warning,title,members,notes,incomplete,access);
     }
     internal static string MemberId(string secret,string token)
     {
