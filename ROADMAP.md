@@ -122,6 +122,8 @@ Stand 18.12.2026 · Ausgangspunkt 0.1.0.12 · Roadmap freigegeben. Nach jeder Ve
 
 ## 0.4.0 – Manuelle Abrechnung und Auszahlung
 
+[0.4.0.30 veröffentlicht](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.4.0.30) · [Build 30](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50346798564) hat Windows-Build, Versionsgleichheit, öffentliche `repo.json` und SHA-256 der heruntergeladenen ZIP bestätigt. C#-Tests und PostgreSQL-17-Tests für parallelen Abschluss, Verbindungsabbruch, Auszahlungen und manuelle Klärung bestanden. Ohne Spieltest freigegeben. Der Test auf zwei Spielclients steht aus. Pause nach 0.4.0.
+
 1. Unter `/spay` pro FC einen frischen und vollständigen Truhenstand auswählen. Es zählt der tatsächliche Bestand der acht Beutearten. Die Loot-Historie dient nicht als Abrechnungsgrundlage.
 2. Vorschau mit Stückzahlen, Preisen, Bruttowert, Betriebskosten, verteilbarem Gewinn, Beteiligten und Beträgen anzeigen. Betriebskosten je FC deaktiviert, prozentual oder als fester Gil-Betrag. Keine negative Verteilung und kein Abschluss ohne Beteiligte.
 3. Beim Bestätigen Rechte, Bestandsrevision, Kosten und Empfänger erneut prüfen. Bei Änderungen neue Vorschau fordern. Pro FC nur eine Abrechnung für denselben Bestand zulassen, auch bei Doppelklick oder zeitgleichen Bestätigungen.
