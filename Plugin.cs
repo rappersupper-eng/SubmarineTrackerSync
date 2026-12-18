@@ -34,7 +34,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private FileSystemWatcher? watcher;
     private bool InDuty => condition[ConditionFlag.BoundByDuty] ||
         condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95];
-    private readonly bool susRegistered, snRegistered;
+    private readonly bool susRegistered, snRegistered, smRegistered, legacyRegistered;
     private bool noteOpen;
     private string noteFeedback="";
     private bool open, overlay, active;
@@ -57,8 +57,8 @@ public sealed partial class Plugin : IDalamudPlugin
         this.condition=condition;
         this.chat=chat;
         this.data=data;
-        payRegistered=commands.AddHandler("/spay",new CommandInfo((_,_)=>TogglePay()){HelpMessage="Abrechnungen und Auszahlungen"});
-        storageRegistered=commands.AddHandler("/slager",new CommandInfo((_,_)=>storageOpen=!storageOpen){HelpMessage="FC-Lager und Mindestbestände"});
+        payRegistered=commands.AddHandler("/spay",new CommandInfo((_,_)=>Navigate(Page.Pay)){HelpMessage="Abrechnungen und Auszahlungen"});
+        storageRegistered=commands.AddHandler("/slager",new CommandInfo((_,_)=>Navigate(Page.Storage)){HelpMessage="FC-Lager und Mindestbestände"});
         this.pi=pi;
         this.commands=commands;
         this.framework=framework;
@@ -72,21 +72,25 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
-        adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>adminOpen=!adminOpen){HelpMessage="Rollen und FC-Rechte"});
-        commands.AddHandler("/stsync",new CommandInfo((_,_)=>open=!open){HelpMessage="Teamverwaltung"});
+        adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
+        page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
+        var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
+        smRegistered=commands.AddHandler("/sm",mainCommand);
+        legacyRegistered=commands.AddHandler("/stsync",mainCommand);
         var toggleOverlay = new CommandInfo((_,_)=>overlay=!overlay){HelpMessage="Team-Overlay ein- oder ausblenden"};
         commands.AddHandler("/stteam",toggleOverlay);
         susRegistered = commands.AddHandler("/sus",toggleOverlay);
         snRegistered=commands.AddHandler("/sn",new CommandInfo((_,_)=>noteOpen=true){HelpMessage="Eigene Teamnotiz bearbeiten"});
-        if (config.Code!="" && !HasName(config.Alias)) open=true;
+        if (config.Code!="" && !HasName(config.Alias)) Navigate(Page.Settings);
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Show;
         pi.UiBuilder.OpenMainUi+=Show;
         framework.Update+=Tick;
     }
-    private void Show()=>open=true;
+    private void Show()=>Navigate(config.Code=="" || !HasName(config.Alias)?Page.Settings:page);
     private void Stop()
     {
+        lastSync=null;
         pendingAction=null;
         service?.Dispose();
         service=null;
@@ -115,7 +119,8 @@ public sealed partial class Plugin : IDalamudPlugin
         if (payRegistered) commands.RemoveHandler("/spay");
         if (storageRegistered) commands.RemoveHandler("/slager");
         if (adminRegistered) commands.RemoveHandler("/sadmin");
-        commands.RemoveHandler("/stsync");
+        if (smRegistered) commands.RemoveHandler("/sm");
+        if (legacyRegistered) commands.RemoveHandler("/stsync");
         if (snRegistered) commands.RemoveHandler("/sn");
         if (susRegistered) commands.RemoveHandler("/sus");
         commands.RemoveHandler("/stteam");
@@ -130,7 +135,7 @@ public sealed partial class Plugin : IDalamudPlugin
         leaving=leave || command?.Action is "delete" or "move";
         var join=connecting && !create;
         savingNote=note!=null;
-        var accounting=payOpen;
+        var accounting=open && page is Page.Home or Page.Pay;
         if (accounting) payRefresh=false;
         job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
     }
@@ -179,7 +184,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (leaving)
                 {
                     Stop();
-                    config.Code=input="";
+                    config.Observed.Clear();
+            config.Code=input="";
                     pi.SavePluginConfig(config);
                     return;
                 }
@@ -189,6 +195,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
+                if (Voyages.Update(config.Observed,state.Team,utc)) pi.SavePluginConfig(config);
+                if (!state.Incomplete) lastSync=DateTime.Now;
                 ReceivePay(state);
                 NotifyStock(state,utc);
                 NotifyFleet(state,utc);
@@ -212,6 +220,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 if (ex is AccessDeniedException)
                 {
                     status="Zugriff abgelehnt. Mitgliedschaft und Rechte prüfen.";
+                    config.Observed.Clear();
+                    if (!connecting) pi.SavePluginConfig(config);
                     state=null;
                     nextReturn=long.MaxValue;
                     service?.Dispose();
@@ -239,33 +249,27 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
             var changed=(health.Failures==0 || due) && changes.Take(now);
-            if (changed || due || (payOpen && payRefresh)) Start(changed:changed);
+            if (changed || due || (open && payRefresh)) Start(changed:changed);
             else if (health.Failures==0 && state is { Rights.Secured:true, Inventory: { } stocks } &&
                 reader.Scan(now,utc,state.Team,stocks) is { } scan) Start(stock:scan);
         }
     }
     private void Draw()
     {
-        if (open)
+        if (!open && !noteOpen && !overlay) return;
+        PushTheme();
+        try
         {
-            ImGui.SetNextWindowSize(new System.Numerics.Vector2(570,440),ImGuiCond.FirstUseEver);
-            if (ImGui.Begin("Submarine Tracker Sync###sts-main",ref open))
+            if (open) DrawMainWindow();
+            if (noteOpen)
             {
-                if (!active) ImGui.TextUnformatted("Bitte SubmarineTracker installieren und aktivieren.");
-                else Main();
+                ImGui.SetNextWindowSize(new Vector2(430,245),ImGuiCond.FirstUseEver);
+                if (ImGui.Begin("Meine Notiz    /sn###sts-note",ref noteOpen)) NoteEditor();
+                ImGui.End();
             }
-            ImGui.End();
+            if (overlay && !InDuty) DrawOverlay();
         }
-        if (noteOpen)
-        {
-            ImGui.SetNextWindowSize(new Vector2(430,185),ImGuiCond.FirstUseEver);
-            if (ImGui.Begin("Meine Teamnotiz###sts-note",ref noteOpen)) NoteEditor();
-            ImGui.End();
-        }
-        if (payOpen) DrawPay();
-        if (storageOpen) DrawStorage();
-        if (adminOpen) DrawAdmin();
-        if (overlay && !InDuty) DrawOverlay();
+        finally { PopTheme(); }
     }
 
     private void PinControl()
@@ -275,43 +279,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if (ImGui.IsItemHovered())
         {
             ImGui.BeginTooltip();
-            ImGui.TextUnformatted("Position und Größe des Overlays fixieren. Auch unter /stsync lösbar.");
+            ImGui.TextUnformatted("Position und Größe des Overlays fixieren. Auch unter /sm lösbar.");
             ImGui.EndTooltip();
         }
-    }
-
-    private void DrawOverlay()
-    {
-        var flags=config.OverlayPinned ? ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
-        var unit=ImGui.GetFontSize();
-        ImGui.SetNextWindowBgAlpha(config.BackgroundAlpha);
-        if (resetBounds) ImGui.SetNextWindowPos(new Vector2(80,80),ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(36*unit,23*unit),resetBounds?ImGuiCond.Always:ImGuiCond.FirstUseEver);
-        resetBounds=false;
-        ImGui.SetNextWindowSizeConstraints(new Vector2((config.ShowCondition?23:18)*unit*config.TextScale,8*unit),new Vector2(float.MaxValue));
-        if (ImGui.Begin("Team • U-Boote###sts-overlay",ref overlay,flags))
-        {
-            ImGui.SetWindowFontScale(config.TextScale);
-            PinControl();
-            if (active && state!=null)
-            {
-                ImGui.SameLine();
-                ImGui.TextUnformatted($"{state.Team.Count} FCs  ·  {state.Team.Values.Sum(g=>g.Boats.Length)} Boote");
-            }
-            ImGui.PushTextWrapPos(0f);
-            if (!active) ImGui.TextUnformatted("SubmarineTracker inaktiv");
-            else if (!HasName(config.Alias)) ImGui.TextUnformatted("Anzeigenamen unter /stsync speichern");
-            else if (config.Code=="") ImGui.TextUnformatted("Team über /stsync verbinden");
-            else DrawHealth();
-            ImGui.PopTextWrapPos();
-            if (active && state!=null)
-            {
-                StockWarnings();
-                Fleet(true);
-                if (config.ShowNotes) OverlayNotes();
-            }
-        }
-        ImGui.End();
     }
 
     private void DrawHealth()
@@ -346,69 +316,6 @@ public sealed partial class Plugin : IDalamudPlugin
                 ImGui.EndTooltip();
             }
         }
-        ImGui.Separator();
-    }
-
-    private void OverlayRows(ulong id,Group g,long now)
-    {
-        var unit=ImGui.GetFontSize();
-        var wide=config.ShowPickup && ImGui.GetContentRegionAvail().X>=32*unit;
-        var columns=2+(config.ShowRank?1:0)+(config.ShowCondition?1:0)+(wide?1:0);
-        if (!ImGui.BeginTable($"##boats{id}",columns,ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
-        ImGui.TableSetupColumn("U-Boot",ImGuiTableColumnFlags.WidthStretch,1.3f);
-        if (config.ShowCondition) ImGui.TableSetupColumn("Zustand",ImGuiTableColumnFlags.WidthFixed,5.6f*unit);
-        if (config.ShowRank) ImGui.TableSetupColumn("Lv.",ImGuiTableColumnFlags.WidthFixed,2.4f*unit);
-        ImGui.TableSetupColumn("Rückkehr",ImGuiTableColumnFlags.WidthFixed,5.9f*unit);
-        if (wide) ImGui.TableSetupColumn("Melder",ImGuiTableColumnFlags.WidthStretch,1f);
-        ImGui.TableHeadersRow();
-        for (int i=0;i<g.Boats.Length;i++)
-        {
-            var b=g.Boats[i];
-            var name=g.Labels?.GetValueOrDefault(b.Id) ?? state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(b.Id) ?? $"Boot {i+1}";
-            var report=g.Pickups?.GetValueOrDefault(b.Id);
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted(name);
-            if (config.ShowPickup && !wide && report!=null)
-            {
-                ImGui.PushTextWrapPos(0);
-                ImGui.TextUnformatted("Abholung: "+(state?.Members.GetValueOrDefault(report.Member)??report.By));
-                ImGui.PopTextWrapPos();
-            }
-            if (config.ShowCondition)
-            {
-                ImGui.TableNextColumn();
-                int? value=g.Condition!=null && g.Condition.TryGetValue(b.Id,out var raw)?raw:null;
-                ImGui.TextUnformatted(Durability.Display(value));
-            }
-            if (config.ShowRank)
-            {
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(b.Rank.ToString());
-            }
-            ImGui.TableNextColumn();
-            var color=b.Return==0 ? new Vector4(.72f,.78f,.85f,1f) :
-                b.Return<=now ? config.ReadyColor : config.SailingColor;
-            ImGui.PushStyleColor(ImGuiCol.Text,color);
-            ImGui.TextUnformatted(b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At) ? "Abgeholt" : Time(b.Return,now));
-            ImGui.PopStyleColor();
-            var hover=ImGui.IsItemHovered();
-            if (wide)
-            {
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(report==null?"–":state?.Members.GetValueOrDefault(report.Member)??report.By);
-                hover|=ImGui.IsItemHovered();
-            }
-            if (hover)
-            {
-                ImGui.BeginTooltip();
-                ImGui.TextUnformatted(name);
-                if (b.Return!=0) ImGui.TextUnformatted($"Rückkehr: {DateTimeOffset.FromUnixTimeSeconds(b.Return).ToLocalTime():dd.MM. HH:mm:ss}");
-                if (config.ShowPickup) ImGui.TextUnformatted(report==null?"Keine Abholmeldung":"Abholmeldung: "+ReportText(report));
-                ImGui.EndTooltip();
-            }
-        }
-        ImGui.EndTable();
     }
 
     private static bool HasName(string value) =>
@@ -420,16 +327,16 @@ public sealed partial class Plugin : IDalamudPlugin
         if (!active || !HasName(config.Alias) || state==null ||
             !state.Members.ContainsKey(MyId))
         {
-            ImGui.TextUnformatted("Bitte zuerst in /stsync mit Anzeigenamen verbinden.");
-            if (ImGui.Button("Teamverwaltung öffnen")) open=true;
+            ImGui.TextUnformatted("Bitte zuerst in /sm mit Anzeigenamen verbinden.");
+            if (ImGui.Button("Verbindung einrichten")) Navigate(Page.Settings);
             return;
         }
         ImGui.TextUnformatted($"{config.Alias} • Für alle im Team sichtbar");
         if (savingNote) { ImGui.TextUnformatted("Speichere ..."); return; }
         ImGui.SetNextItemWidth(-1f);
-        if (ImGui.InputText("##note",ref noteDraft,405))
+        if (ImGui.InputTextMultiline("##note",ref noteDraft,405,new Vector2(-1,ImGui.GetFontSize()*4)))
         {
-            noteDraft=string.Concat(noteDraft.EnumerateRunes().Take(100).Select(r=>r.ToString()));
+            noteDraft=string.Concat(noteDraft.ReplaceLineEndings(" ").Replace('\t',' ').EnumerateRunes().Take(100).Select(r=>r.ToString()));
             noteDirty=true;
             noteFeedback="";
         }
@@ -464,7 +371,7 @@ public sealed partial class Plugin : IDalamudPlugin
         Regex.IsMatch(project,@"\A[a-z0-9]{10,40}\z") &&
         Regex.IsMatch(key,@"\Asb_publishable_[A-Za-z0-9_-]{10,480}\z");
 
-    private void Main()
+    private void SettingsPage()
     {
         ImGui.TextUnformatted(status);
         if (leaving) { ImGui.TextUnformatted("Verlasse Team ..."); return; }
@@ -479,10 +386,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (config.Code!="") Start();
         }
         if (!HasName(config.Alias)) return;
-        PinControl();
-        OverlaySettings();
-        if (ImGui.Checkbox("Overlay bei Rückkehr automatisch öffnen",ref config.AutoOpenOnReturn))
-            pi.SavePluginConfig(config);
+        AccentControl();
         if (ImGui.CollapsingHeader("Sync-Intervalle"))
         {
             ImGui.SliderInt("Abruf (Sekunden)", ref pollDraft, 5, 600);
@@ -543,28 +447,13 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             return;
         }
-        if (job==null)
-        {
-            if (ImGui.Button("Jetzt synchronisieren")) Start(manual:true);
-            ImGui.SameLine();
-            ImGui.TextUnformatted("Spätere Rückkehr pro Boot behalten");
-        }
-        else if (manualSync) ImGui.TextUnformatted("Teamdaten werden abgeglichen ...");
-        if (ImGui.Button("Abrechnung /spay")) TogglePay();
-        if (ImGui.Button("Lager /slager")) storageOpen=true;
-        ImGui.SameLine();
-        if (ImGui.Button("Verwaltung /sadmin")) adminOpen=true;
-        if (state?.Rights?.Admin==true)
-        {
-            ImGui.SameLine();
-            if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
-        }
-        ImGui.SameLine();
-        if (ImGui.Button("Overlay")) overlay=!overlay;
-        ImGui.SameLine();
+        ImGui.Separator();
+        Heading("Verbindung");
+        Line("Lokal trennen behält deine Teammitgliedschaft.");
         if (ImGui.Button("Lokal trennen"))
         {
             Stop();
+            config.Observed.Clear();
             config.Code=input="";
             pi.SavePluginConfig(config);
             return;
@@ -581,9 +470,14 @@ public sealed partial class Plugin : IDalamudPlugin
             }
             ImGui.EndPopup();
         }
-        if (warning!="") { ImGui.TextUnformatted(warning); if(ImGui.Button("OK")) warning=""; }
-        if (state==null) return;
-        ImGui.Separator();
+    }
+
+    private void TeamPage()
+    {
+        if (state==null) { ConnectHint(); return; }
+        if (state.Pending) { AdminBody(); return; }
+        if (state.Rights?.Admin==true && ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
+        if (state.Rights?.Admin==false) DeviceControls();
         if (ImGui.CollapsingHeader($"Mitglieder ({state.Members.Count})###members",ImGuiTreeNodeFlags.DefaultOpen))
         {
             var mine=MyId;
@@ -601,8 +495,8 @@ public sealed partial class Plugin : IDalamudPlugin
             var latest=state.Team.Values.SelectMany(g=>g.Pickups?.Values.AsEnumerable()??Enumerable.Empty<Pickup>()).MaxBy(p=>p.At);
             ImGui.TextUnformatted(latest==null?"Noch keine Abholmeldung":"Letzte Abholmeldung: "+ReportText(latest));
         }
-        if (state.Pending) { ImGui.TextUnformatted("Anfrage offen • Geräte-ID unter /sadmin"); return; }
-        if (state.Rights?.Boss!=true) { Fleet(); return; }
+
+        if (state.Rights?.Boss!=true) return;
         ImGui.InputText("Teamname",ref teamDraft,41);
         if (job==null && ImGui.Button("Teamnamen speichern") && ValidName(teamDraft) && teamDraft.Trim()!="")
             Start(name:teamDraft.Trim());
@@ -616,7 +510,6 @@ public sealed partial class Plugin : IDalamudPlugin
             else if (job==null && state.Rights.Catalog.Count<10 && ImGui.Button($"Freigeben##{id}")) Start(false,id);
         }
         ImGui.Separator();
-        Fleet();
     }
     private bool ValidName(string name)
     {
@@ -628,21 +521,6 @@ public sealed partial class Plugin : IDalamudPlugin
     private string Label(ulong id,Group g) =>
         g.Labels?.GetValueOrDefault(0u) ?? state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(0u) ?? $"FC {id}";
 
-    private static bool Header(string key,string label,Boat[] boats,long now,int collected)
-    {
-        int ready=boats.Count(b=>b.Return<=now)-collected;
-        var color=ready==boats.Length ? new Vector4(.12549f,.74902f,.33333f,.6f)
-            : ready>0 ? new Vector4(1f,.81569f,.27451f,.6f) : new Vector4(.85882f,.22745f,.20392f,.6f);
-        string info=$"{ready}/{boats.Length} bereit";
-        if (collected>0) info+=$"  ·  {collected} abgeholt";
-        if (boats.Any(b=>b.Return>now)) info+="  ·  "+Time(boats.Where(b=>b.Return>now).Min(b=>b.Return),now);
-        ImGui.PushStyleColor(ImGuiCol.Header,color);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered,color with { W=.82f });
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive,color with { W=1f });
-        var expanded=ImGui.CollapsingHeader($"{label}    {info}###{key}",ImGuiTreeNodeFlags.DefaultOpen);
-        ImGui.PopStyleColor(3);
-        return expanded;
-    }
     private static string Time(uint end,long now)
     {
         if (end==0) return "Im Hafen";
@@ -654,39 +532,5 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         var who=state?.Members.GetValueOrDefault(p.Member)??p.By;
         return $"{who} · {DateTimeOffset.FromUnixTimeSeconds(p.At).ToLocalTime():dd.MM. HH:mm}";
-    }
-    private void Fleet(bool compact=false)
-    {
-        if (state==null) return;
-        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var all=state.Team.Values.SelectMany(g=>g.Boats).ToArray();
-        var title=string.IsNullOrWhiteSpace(state.Title)?"Alle":state.Title;
-        if (all.Length==0) { ImGui.TextUnformatted($"{title} • Keine FC freigegeben"); return; }
-        int Collected(Group group) => group.Boats.Count(b=>b.Return<=now && b.Collected(group.Pickups?.GetValueOrDefault(b.Id)?.At));
-        if (!Header("all",title,all,now,state.Team.Values.Sum(Collected))) return;
-        foreach (var (id,g) in state.Team.OrderBy(x=>Label(x.Key,x.Value)))
-        {
-            if (!Header($"fc{id}",Label(id,g),g.Boats,now,Collected(g))) continue;
-            if (compact)
-            {
-                OverlayRows(id,g,now);
-                continue;
-            }
-            int index=0;
-            foreach (var b in g.Boats)
-            {
-                index++;
-                var name=g.Labels?.GetValueOrDefault(b.Id) ?? state.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(b.Id) ?? $"Boot {index}";
-                ImGui.TextUnformatted($"{name}   Lv. {b.Rank}");
-                ImGui.SameLine();
-                ImGui.PushStyleColor(ImGuiCol.Text,b.Return<=now ? new Vector4(.38f,.94f,.55f,1f) : new Vector4(1f,.72f,.55f,1f));
-                ImGui.TextUnformatted(b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At) ? "Abgeholt" : Time(b.Return,now));
-                ImGui.PopStyleColor();
-                if (g.Pickups?.GetValueOrDefault(b.Id) is { } report)
-                {
-                    ImGui.TextUnformatted("Abholmeldung: "+ReportText(report));
-                }
-            }
-        }
     }
 }

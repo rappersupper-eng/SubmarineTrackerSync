@@ -6,7 +6,7 @@ namespace SubmarineTrackerSync;
 public sealed partial class Plugin
 {
     private readonly bool adminRegistered;
-    private bool adminOpen;
+
     private AdminCommand? pendingAction;
     private string confirmText="", replacement="";
     private string MyId=>state?.Rights?.Me??"";
@@ -17,26 +17,13 @@ public sealed partial class Plugin
         confirmText=text;
     }
 
-    private void DrawAdmin()
-    {
-        ImGui.SetNextWindowSize(new Vector2(620,520),ImGuiCond.FirstUseEver);
-        if (ImGui.Begin("Teamverwaltung###sts-admin",ref adminOpen))
-        {
-            ImGui.PushTextWrapPos(0);
-            AdminBody();
-            ImGui.PopTextWrapPos();
-        }
-        ImGui.End();
-        if (!adminOpen) pendingAction=null;
-    }
-
     private void AdminBody()
     {
         ImGui.TextUnformatted(status);
         if (job!=null) { ImGui.TextUnformatted("Serverantwort ausstehend …"); return; }
         if (state?.Rights is not { } rights)
         {
-            if (ImGui.Button("Verbindung unter /stsync prüfen")) open=true;
+            if (ImGui.Button("Verbindung unter /sm prüfen")) Navigate(Page.Settings);
             return;
         }
         if (state.Pending)
@@ -102,14 +89,30 @@ public sealed partial class Plugin
                     Start(command:new(assigned?"grant":"revoke",id,fc));
             }
         }
-        if (rights.Secured && ImGui.CollapsingHeader("Eigenes Gerät wechseln"))
+        DeviceControls();
+        ImGui.Separator();
+        ImGui.PushStyleColor(ImGuiCol.Text,new Vector4(1,.48f,.44f,1));
+        if (rights.Boss && ImGui.Button("Team löschen"))
+            Confirm(new("delete"),$"Team {state.Title} mit allen Bootsdaten, Rechten und Notizen dauerhaft löschen?");
+        ImGui.PopStyleColor();
+    }
+
+    private void DeviceControls()
+    {
+        if (pendingAction is { Action:"move" } transfer)
+        {
+            Line(confirmText);
+            if (job==null && ImGui.Button("Gerät wechseln")) { pendingAction=null; Start(command:transfer); }
+            ImGui.SameLine();
+            if (ImGui.Button("Abbrechen")) pendingAction=null;
+            return;
+        }
+        if (state?.Rights?.Secured==true && ImGui.CollapsingHeader("Eigenes Gerät wechseln"))
         {
             ImGui.TextUnformatted("Am neuen Gerät beitreten und die dort angezeigte Geräte-ID hier einfügen. Diese Installation verliert ihren Zugriff.");
             ImGui.InputText("Geräte-ID",ref replacement,65);
             if (replacement.Length==64 && replacement.All(Uri.IsHexDigit) && ImGui.Button("Wechsel prüfen"))
                 Confirm(new("move",replacement),$"Eigene Rolle und Rechte an Gerät {replacement} übertragen? Nur die ID des eigenen neuen Geräts verwenden.");
         }
-        if (rights.Boss && ImGui.Button("Team löschen"))
-            Confirm(new("delete"),$"Team {state.Title} mit allen Bootsdaten, Rechten und Notizen dauerhaft löschen?");
     }
 }

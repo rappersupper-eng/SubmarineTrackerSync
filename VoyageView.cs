@@ -1,0 +1,46 @@
+namespace SubmarineTrackerSync;
+
+internal enum Page { Home,Boats,Storage,Pay,Team,Admin,Overlay,Alerts,Settings }
+
+internal static class Voyages
+{
+    internal static string Key(ulong fc,Boat b)=>$"{fc}/{b.Id}/{b.Return}";
+    internal static bool Update(Dictionary<string,long> seen,Dictionary<ulong,Group> fleet,long now)
+    {
+        var current=new HashSet<string>();
+        var changed=false;
+        foreach (var (fc,g) in fleet)
+        foreach (var boat in g.Boats)
+        {
+            if (boat.Return<=now) continue;
+            var key=Key(fc,boat);
+            current.Add(key);
+            changed|=seen.TryAdd(key,now);
+        }
+        foreach (var key in seen.Keys.Where(x=>!current.Contains(x)).ToArray()) changed|=seen.Remove(key);
+        return changed;
+    }
+
+    internal static float? Progress(Dictionary<string,long> seen,ulong fc,Boat boat,long now)
+    {
+        if (boat.Return==0) return null;
+        if (boat.Return<=now) return 1f;
+        if (!seen.TryGetValue(Key(fc,boat),out var start) || start>=boat.Return) return null;
+        return Math.Clamp((float)(now-start)/(boat.Return-start),0f,1f);
+    }
+
+    internal static bool Collected(Group g,Boat b)=>b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At);
+    internal static int Ready(Group g,long now)=>g.Boats.Count(b=>b.Return>0 && b.Return<=now && !Collected(g,b));
+    internal static Boat? Next(Group g,long now)=>g.Boats.Where(b=>b.Return>now).MinBy(b=>b.Return);
+    internal static long? Total(Dictionary<ulong,Group> team,Dictionary<ulong,Stock>? stocks,long now,Func<uint,int?> price)
+    {
+        if (team.Count==0 || stocks==null) return null;
+        long total=0;
+        foreach (var id in team.Keys)
+        {
+            if (stocks.GetValueOrDefault(id)?.Value(now,price) is not long value) return null;
+            total+=value;
+        }
+        return total;
+    }
+}

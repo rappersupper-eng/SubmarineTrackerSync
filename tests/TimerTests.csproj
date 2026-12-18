@@ -5,5 +5,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Ledger.cs" Link="Ledger.cs"/><Compile Include="../Stock.cs" Link="Stock.cs"/><Compile Include="../FleetEvents.cs" Link="FleetEvents.cs"/><Compile Include="../Access.cs" Link="Access.cs"/><Compile Include="../TrackerChanges.cs" Link="TrackerChanges.cs"/><Compile Include="../TimerMerge.cs" Link="TimerMerge.cs"/><Compile Include="../SyncHealth.cs" Link="SyncHealth.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../VoyageView.cs" Link="VoyageView.cs"/><Compile Include="../Ledger.cs" Link="Ledger.cs"/><Compile Include="../Stock.cs" Link="Stock.cs"/><Compile Include="../FleetEvents.cs" Link="FleetEvents.cs"/><Compile Include="../Access.cs" Link="Access.cs"/><Compile Include="../TrackerChanges.cs" Link="TrackerChanges.cs"/><Compile Include="../TimerMerge.cs" Link="TimerMerge.cs"/><Compile Include="../SyncHealth.cs" Link="SyncHealth.cs"/></ItemGroup>
 </Project>
