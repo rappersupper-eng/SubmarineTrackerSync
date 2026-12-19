@@ -13,6 +13,21 @@ Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste O
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
+## Einmal alles simulieren
+
+1. Melde dich außerhalb eines Inhalts an und aktiviere unter **/sauto → Einrichtung** die Schnittstellenprüfung. Warte auf einen gültigen Teamabgleich.
+2. Unter **Gilden** die gewünschte FC auswählen und **Simulation** einschalten. **Einmal alles simulieren** funktioniert auch mit **0 bereiten Booten**. Alternativ im Overlay **Einmal simulieren** unter der FC wählen. Der Filter **Nur bereit** pausiert im Testmodus.
+3. Das Ergebnis unter **Gilden** gilt für diesen Klick. Bei geänderten Einstellungen erneut prüfen. Der kopierbare Bericht kann Gilden- und Charakternamen enthalten. Er wird nicht automatisch übertragen.
+4. Zum Beenden **Simulation** ausschalten. Das startet keinen Auftrag. Für einen echten Start sind weiterhin ein eigener Klick im Overlay, ein bereites Boot und die normalen Freigaben nötig.
+
+**Ausgelesen** werden verfügbare Pluginstatus, FC-Zuordnung, AutoRetainer-Pläne und Timer. Platz und Hausstatus sind nur für den aktiven Zielcharakter auslesbar. Fehlende Daten werden gekennzeichnet. Die Simulation führt den Modelltest auch ohne bestätigte Charakterzuordnung durch.
+
+**Simuliert** werden Freigabefristen, Charakterwechsel, Hausreise, Weg zur Werkstatt, Stillstand, Abholung, Reparatur eines Beispieldefekts, erneute Entsendung, Einlagerung mit Bestätigung und Notstopp. Die virtuelle Uhr springt zur letzten Rückkehr. Die echte Uhr und die Teamdaten bleiben unverändert. Selbst bei reinen Reiseaufträgen oder deaktivierter Einlagerung prüft der Test alle Schritte. Er verwendet fünf NQ-Stücke je Verkaufsartikel und fünf leere Testfächer. Die Regeln gelten nur für die Kopie. Ein nicht sicher teilbarer Stapel bleibt im Testinventar.
+
+Der Test reserviert keine Gilde, steuert keine Spielfigur, öffnet kein Pult und bewegt keine echten Gegenstände. Er prüft weder die tatsächliche Beute noch die Ausführung durch AutoRetainer, den Hausweg oder freie Truhenplätze und Zugriffsrechte im Spiel. Für den Teamabgleich und unabhängig laufende Plugins gelten die bisherigen Einstellungen.
+
+## Diagnose ab 0.7.9
+
 Öffne **/sm → Diagnose**. Update und Darstellung zeigen Durchschnitt und Spitze je Aufruf im letzten Messfenster von etwa zwei Sekunden. Hintergrundaufträge und die Zeiten externer Plugins werden nicht einzeln erfasst. CPU bezieht sich auf den Spielprozess und alle verfügbaren Kerne. Der Speicherwert beruht auf der letzten .NET-Speicherbereinigung. Fehlende Messwerte heißen „unbekannt“.
 
 Die Lastwarnung erscheint nach drei auffälligen Messfenstern. Als Startwerte gelten 85 % Prozess-CPU, 90 % Speicherlast oder 4 ms für die Summe der beiden mittleren Plugin-Laufzeiten. Im Chat erscheint höchstens eine Warnung in zwei Minuten. Die Warnung ändert den laufenden Auftrag nicht.

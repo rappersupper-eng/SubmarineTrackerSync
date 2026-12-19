@@ -28,6 +28,7 @@ public sealed partial class Plugin
         preview.Add($"Live-Auftrag • {ModeText(mode,rules?.Enabled==true)}. Der Test umfasst alle Schritte.");
         preview.Add("Ausgelesene Daten");
         int warnings=0;
+        int unverified=0;
         void Note(bool ok,string text)
         {
             if(!ok) warnings++;
@@ -77,13 +78,13 @@ public sealed partial class Plugin
             }
             catch(Exception) { Note(false,"Hausstatus nicht lesbar."); }
         }
-        else preview.Add("Offen • Freie Plätze und Hauszugang des Zielcharakters");
+        else { unverified++; preview.Add("Offen • Freie Plätze und Hauszugang des Zielcharakters"); }
         if(state.Inventory?.GetValueOrDefault(fc) is {} stock && stock.Confirmed(utc))
         {
             foreach(uint id in Catalog.Materials)
                 Note(stock.Material(id)>0 && !stock.Low(id,utc),$"{ItemName(id)} • {stock.Material(id)} in der letzten bestätigten Truhe");
         }
-        else preview.Add("Offen • Kein aktueller vollständiger Truhenbestand");
+        else { unverified++; preview.Add("Offen • Kein aktueller vollständiger Truhenbestand"); }
         if(rules?.Enabled!=true) preview.Add("Hinweis • Einlagerung nur im Test aktiviert.");
         var result=new Simulation();
         result.Run(group,observed,rules,utc,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs);
@@ -93,7 +94,7 @@ public sealed partial class Plugin
         foreach(var issue in result.Issues) Note(false,issue);
         foreach(var move in result.Moves)
             preview.Add($"{move.Quantity} × {ItemName(move.Source.Id)} → Testfach {move.Page}, Zeile {move.Slot/5+1}, Platz {move.Slot%5+1}");
-        preview.Add($"Ergebnis • {result.Actions} Modellaktionen • {warnings} Prüfpunkte offen oder auffällig");
+        preview.Add($"Ergebnis • {result.Actions} Modellaktionen • {warnings} Hinweise zur Prüfung • {unverified} fehlende Datenquellen");
         preview.Add("Keine Spielaktionen oder Gildenreservierung. Echte Wege, Reparatur, Truhenrechte und Platz vor Ort bleiben ungeprüft.");
     }
 

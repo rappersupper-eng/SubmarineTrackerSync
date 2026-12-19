@@ -55,7 +55,7 @@ internal sealed class Simulation
             Act(AutomationAction.Zielwahl);
             Act(AutomationAction.Werkstattpult);
         });
-        Step("Rückkehr und Abholung",()=>{
+        Step("Flottendaten und Rückkehrzeiten",()=>{
             Require(group.Boats.Length is >=1 and <=4,"Flottengröße prüfen");
             if(observed!=null)
             {
@@ -65,26 +65,36 @@ internal sealed class Simulation
                 Require(check.Pending(observed,future).Length==Boats,"Timer nicht eindeutig");
             }
         });
+        int count=Boats>0?Boats:Math.Clamp(group.Boats.Length,1,4);
+        var names=Enumerable.Range(1,count).Select(i=>"Test "+i).ToArray();
+        var data=new VesselSnapshot { EnabledAirships=new(),EnabledSubs=new(names),
+            OfflineSubmarineData=names.Select(n=>new VesselTimer{Name=n,ReturnTime=500}).ToList(),
+            AdditionalSubmarineData=names.ToDictionary(n=>n,n=>new VesselPlan{VesselBehavior=1}) };
+        var model=new Group(0,names.Select((n,i)=>new Boat((uint)i+1,1,500)).ToArray(),
+            names.Select((n,i)=>(n,i)).ToDictionary(x=>(uint)x.i+1,x=>x.n));
+        VesselBatch? batch=null;
+        Step($"Rückkehr und Abholung von {count} Modellbooten",()=>{
+            Require(Voyages.Ready(model,499)==0 && Voyages.Ready(model,500)==count,"Rückkehrzeit ungültig");
+            batch=VesselBatch.Prepare(data,model,500);
+            Require(batch.Pending(data,500).Length==count,"Alte Timer wurden akzeptiert");
+            model=model with {Pickups=model.Boats.ToDictionary(b=>b.Id,b=>new Pickup(501,"Test","Test"))};
+            Require(Voyages.Ready(model,501)==0 && model.Boats.All(b=>Voyages.Collected(model,b)),
+                "Doppelte Abholung möglich");
+        });
         Step("Reparatur eines defekten Bauteils",()=>{
-            int[] parts=[30000,0,18000,21000];
+            long?[] parts=[30000,0,18000,21000];
             int kits=1;
+            Require(Durability.Lowest(parts)==0,"Defekt nicht erkannt");
             for(int i=0;i<parts.Length;i++)
                 if(parts[i]==0 && kits>0) { parts[i]=30000; kits--; }
-            Require(kits==0 && parts[1]==30000 && parts[2]==18000,"Reparaturmodell prüfen");
+            Require(kits==0 && parts[1]==30000 && Durability.Lowest(parts)==18000,"Reparaturmodell prüfen");
         });
         Step("Erneute Entsendung und neue Timer",()=>{
-            int count=Boats>0?Boats:Math.Clamp(group.Boats.Length,1,4);
-            var names=Enumerable.Range(1,count).Select(i=>"Test "+i).ToArray();
-            var data=new VesselSnapshot { EnabledAirships=new(),EnabledSubs=new(names),
-                OfflineSubmarineData=names.Select(n=>new VesselTimer{Name=n,ReturnTime=500}).ToList(),
-                AdditionalSubmarineData=names.ToDictionary(n=>n,n=>new VesselPlan{VesselBehavior=1}) };
-            var model=new Group(0,names.Select((n,i)=>new Boat((uint)i+1,1,500)).ToArray(),
-                names.Select((n,i)=>(n,i)).ToDictionary(x=>(uint)x.i+1,x=>x.n));
-            var batch=VesselBatch.Prepare(data,model,500);
-            Require(batch.Pending(data,500).Length==count,"Alte Timer wurden akzeptiert");
             foreach(var timer in data.OfflineSubmarineData) timer.ReturnTime=90000;
-            Require(batch.Pending(data,500).Length==0,"Neue Timer nicht bestätigt");
-            Steps.Add($"{count} Modellboote mit neuen Rückkehrzeiten");
+            var sent=model.Boats.Select(b=>b with {Return=90000}).ToArray();
+            model=model with {Boats=TimerMerge.Highest(model.Boats,sent)};
+            Require(batch!=null && batch.Pending(data,501).Length==0 && Voyages.Ready(model,501)==0 &&
+                Voyages.Ready(model,90000)==count,"Neue Timer nicht bestätigt");
         });
         Step("Gildentruhe und Einlagerungsregeln",()=>Storage(configured??new DepositRules()));
         Step("Notstopp und Schutz vor Doppelstart",()=>{
@@ -130,6 +140,7 @@ internal sealed class Simulation
         foreach(uint id in Catalog.Prices.Keys.Order()) bags[i++]=new(id,5);
         var loot=new LootGuard([]);
         Require(loot.Capture(bags,rules),"Inventar nicht auswertbar");
+        Require(DepositPlan.Next(bags,new(),rules,limits,loot)==null,"Unzugängliche Truhe");
         var guard=new BagGuard();
         int expected=bags.Where(c=>DepositPlan.Wanted(c,rules) && loot.Available(c)>=c.Count).Sum(c=>c.Count);
         int page=1;
@@ -152,7 +163,6 @@ internal sealed class Simulation
         }
         int total=pages.Values.Sum(slots=>slots.Sum(c=>c.Count));
         Require(total==expected && total+bags.Sum(c=>c.Count)==i*5 && guard.Matches(bags),"Bestandsabgleich fehlgeschlagen");
-        Require(DepositPlan.Next(bags,new(),rules,limits,loot)==null,"Unzugängliche Truhe");
         Act(AutomationAction.TruheSchließen);
         Steps.Add($"{total} von {i*5} Teststücken verschoben • {i*5-total} bleiben im Testinventar");
     }
