@@ -170,6 +170,17 @@ internal static class WorkshopTests
         failedPath.Record(AutomationAction.Bewegung);
         Check(!failedPath.CanRelease(false),"ongoing movement protected");
         Console.WriteLine("Approach OK: area 340 ward 1 plot 16, mesh projection, alternatives, fallback, lease release");
+        var yardStart=new System.Numerics.Vector3(4.9f,1,1);
+        var straight=GardenRoute.Plan(yardStart,yard.Position,p=>p.Y,(_,_)=>true,out _);
+        Check(straight?.Count==1 && PanelReach.Close(System.Numerics.Vector3.Distance(straight[0],yard.Position)),"15.1m yard");
+        var detour=GardenRoute.Plan(yardStart,yard.Position,p=>p.Y,(_,b)=>Math.Abs(b.X-11)>1 || Math.Abs(b.Z-1)>1,out _);
+        Check(detour?.Count==2,"bend around obstruction");
+        Check(GardenRoute.Plan(yardStart,yard.Position,p=>null,(_,_)=>true,out _)==null &&
+            GardenRoute.Plan(yardStart,yard.Position,p=>p.Y+1,(_,_)=>true,out _)==null &&
+            GardenRoute.Plan(yardStart,yard.Position,p=>p.Y,(_,_)=>false,out _)==null &&
+            GardenRoute.Plan(yardStart,yard.Position,p=>float.NaN,(_,_)=>true,out _)==null &&
+            GardenRoute.Plan(new(-10,1,1),yard.Position,p=>p.Y,(_,_)=>true,out _)==null,"no blind yard movement");
+        Console.WriteLine("Garden OK: 15.1m, detour, missing floor, step, wall, invalid height and distance");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);

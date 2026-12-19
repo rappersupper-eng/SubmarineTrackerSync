@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.18.91
+# Automatisierungszentrale · Entwicklung 0.7.19
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,10 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Gartenweg
+
+Liefert vnavmesh nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke und bei Bedarf zwei seitliche Varianten auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. Lifestream erhält höchstens einen Bewegungsauftrag für diesen Gartenweg. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
 
 ## Weg zur Haustür
 

@@ -24,7 +24,7 @@ public sealed partial class Plugin
         internal bool StreamMoving,IndoorTried,ApproachOnly;
         internal Vector3? Approach;
         internal int SearchCount;
-        internal bool SavedTried;
+        internal bool SavedTried,GardenPending,GardenUsed;
         internal EstatePath? SavedPath;
         internal readonly long DoorLoadUntil=now+2500;
         internal nint Panel;
@@ -148,11 +148,15 @@ public sealed partial class Plugin
                 {
                     if(IsTravelBusy())
                     {
+                        if(run.GardenUsed && (YesNoVisible() || automationRead.Flag("AutoRetainer.PluginState.IsBusy") ||
+                            automationRead.Flag("vnavmesh.Path.IsRunning") || CharacterOccupied()))
+                        { EndPanel("Gartenweg durch andere Aktion unterbrochen."); return; }
                         if(objects.LocalPlayer is {} actor && run.Progress.Stalled(now,actor.Position))
                             EndPanel("Lifestream • acht Sekunden ohne Fortschritt.");
                         return;
                     }
                     run.StreamMoving=false;
+                    if(run.GardenUsed && !travelOwnsRequest) reservation?.Window.Settled(true);
                     run.Approach=null;
                     run.Progress=new();
                     DoorState(run,run.Exterior!=null?"FC-Hausweg beendet • Haustür prüfen":"Innenweg beendet • Werkstatteingang erneut prüfen");
@@ -308,6 +312,11 @@ public sealed partial class Plugin
             if ((moving && !run.Walking) || (nav && automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
             { EndPanel("Andere Navigation aktiv."); return; }
             float distance=Vector3.Distance(player.Position,destination);
+            if(run.GardenPending)
+            {
+                if(!PanelReach.Close(distance)) { StartGardenRoute(now,run,player.Position,destination); return; }
+                run.GardenPending=false;
+            }
             if(run.SavedPath is {} saved)
             {
                 if(!PanelReach.Close(distance)) { StartSavedPath(run,saved,player.Position); return; }
@@ -362,7 +371,7 @@ public sealed partial class Plugin
                 if (!run.Entrance && !automationRead.Flag("vnavmesh.Nav.IsReady")) return;
                 if (run.Path==null)
                 {
-                    if(run.Exterior!=null && run.SearchCount>=HouseApproach.MaxQueries)
+                    if(run.Exterior!=null && (run.GardenUsed || run.SearchCount>=HouseApproach.MaxQueries))
                     { EndPanel("Haustür nach begrenzter Wegsuche nicht in Reichweite."); return; }
                     if(!Permit(AutomationAction.Wegsuche)) return;
                     var goal=run.Exterior==null?destination:OutdoorGoal(run,player.Position,destination);

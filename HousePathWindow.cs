@@ -1,3 +1,4 @@
+using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using System.Numerics;
 
 namespace SubmarineTrackerSync;
@@ -40,7 +41,13 @@ public sealed partial class Plugin
             run.SavedTried=true;
             run.SavedPath=ReadSavedPath(door);
             if(run.SavedPath!=null) return;
-            reason+=". Kein passender gespeicherter FC-Hausweg in Lifestream.";
+            safety.Note("Kein gespeicherter FC-Hausweg • lokale Strecke prüfen");
+        }
+        if(run.Exterior!=null && canRetry && !run.GardenUsed && run.SearchCount==HouseApproach.MaxQueries)
+        {
+            run.GardenPending=true;
+            run.Status="Gartenweg prüfen";
+            return;
         }
         EndPanel(reason);
     }
@@ -73,5 +80,33 @@ public sealed partial class Plugin
         pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").InvokeAction(new(path.PathToEntrance!));
         run.StreamMoving=IsTravelBusy();
         if(!run.StreamMoving) EndPanel("Lifestream hat den FC-Hausweg nicht bestätigt.");
+    }
+
+    private static float? GroundHeight(Vector3 sample)=>
+        BGCollisionModule.RaycastMaterialFilter(sample+Vector3.UnitY*0.8f,-Vector3.UnitY,out var hit,1.6f)
+            ? hit.Point.Y : null;
+
+    private static bool ClearLine(Vector3 from,Vector3 to)=>
+        !BGCollisionModule.RaycastMaterialFilter(from,Vector3.Normalize(to-from),out _,Vector3.Distance(from,to));
+
+    private void StartGardenRoute(long now,PanelRun run,Vector3 player,Vector3 destination)
+    {
+        if(safety.Delay(now)>0 || InventoryBusy() || AnimationBlocked()) return;
+        if(run.Exterior is not {} plot || !plot.IsDoor(destination) || run.GardenUsed ||
+           !pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").HasAction ||
+           !pi.GetIpcSubscriber<object>("Lifestream.Abort").HasAction ||
+           !pi.GetIpcSubscriber<bool>("Lifestream.IsBusy").HasFunction)
+        { EndPanel("Gartenweg • Ziel oder Lifestream-Steuerung nicht bestätigt."); return; }
+        var path=GardenRoute.Plan(player,destination,GroundHeight,ClearLine,out string reason);
+        if(path==null) { EndPanel($"Gartenweg • {reason}. Bitte FC-Hausweg in Lifestream speichern."); return; }
+        if(!Permit(AutomationAction.Bewegung)) return;
+        run.GardenPending=false;
+        run.GardenUsed=true;
+        run.Approach=null;
+        run.Progress=new();
+        DoorState(run,path.Count==1?"Lifestream • geprüfter direkter Gartenweg":"Lifestream • Gartenweg mit Zwischenpunkt");
+        run.StreamMoving=true;
+        pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").InvokeAction(path);
+        if(!IsTravelBusy()) EndPanel("Lifestream hat den Gartenweg nicht bestätigt.");
     }
 }
