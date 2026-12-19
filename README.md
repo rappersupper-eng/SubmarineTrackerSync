@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.14** · [Direkt vom Gildenhaus zur Werkstatt](AUTOMATISIERUNG.md#start-im-gildenhaus)
+**Version 0.7.14.82** · [Direkt vom Gildenhaus zur Werkstatt](AUTOMATISIERUNG.md#start-im-gildenhaus)
 
 **Version 0.7.13.80** · [Wegtest mit echter Bewegung](AUTOMATISIERUNG.md#wegtest)
 
