@@ -64,6 +64,17 @@ internal static class WorkshopTests
         Check(lease.CanRelease(false),"manual target only");
         lease.Record(AutomationAction.Werkstattpult);
         Check(!lease.CanRelease(false) && lease.CanRelease(true),"retain after dispatch");
+        var arrived=new LeaseWindow();
+        foreach(var action in new[]{AutomationAction.Zielwahl,AutomationAction.Eingang,
+            AutomationAction.WerkstattBetreten,AutomationAction.Wegsuche,AutomationAction.Bewegung,
+            AutomationAction.Zielwahl}) arrived.Record(action);
+        arrived.AtPanel(false);
+        Check(!arrived.CanRelease(false),"active movement protected");
+        arrived.AtPanel(true);
+        Check(arrived.CanRelease(false),"release after six actions before panel");
+        arrived.Record(AutomationAction.Werkstattpult);
+        arrived.AtPanel(true);
+        Check(!arrived.CanRelease(false),"never undo the handoff guard");
         var guard=new AutomationSafety();
         for(int i=0;i<5;i++)
         {
@@ -103,6 +114,14 @@ internal static class WorkshopTests
         Check(EstateDoor.Locate(340,22,4,340,22,3,2,-1,1)==PlotProximity.Far,"different ward");
         Check(EstateDoor.Locate(340,22,3,340,22,3,2,2,float.NaN)==PlotProximity.Unknown,"missing entrance marker");
         Check(EstateDoor.Locate(340,22,3,340,23,3,2,2,1)==PlotProximity.Unknown,"wrong world");
+        Check(EstateDoor.FromGate(PlotProximity.Unknown,true,false,65)==PlotProximity.Unknown &&
+            EstateDoor.FromGate(PlotProximity.Unknown,true,true,100)==PlotProximity.Unknown &&
+            EstateDoor.FromGate(PlotProximity.Near,true,false,100)==PlotProximity.Near &&
+            EstateDoor.FromGate(PlotProximity.Unknown,true,false,float.NaN)==PlotProximity.Unknown,"no blind teleport");
+        var away=at with {Zone=340,Plot=EstateDoor.FromGate(PlotProximity.Unknown,true,false,120)};
+        var retry=New();
+        Check(retry.Tick(0,away)==TravelStep.Travel && retry.Tick(50,away)==TravelStep.Wait,"one distant teleport");
+        Console.WriteLine("Restart OK: six actions, idle release, active protection, distant ward 340, no repeat teleport");
         var door=new EstateDoor(1,2,3,new(5,1,1));
         Check(door.IsDoor(new(5,1,2)) && !door.IsDoor(new(18,1,1)),"no neighbour door");
         Check(EstateDoor.Confirm("Enter?", "Enter?") && !EstateDoor.Confirm("Enter?", "Buy?") &&

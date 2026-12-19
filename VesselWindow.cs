@@ -31,6 +31,7 @@ public sealed partial class Plugin
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
         internal VesselBatch? Batch;
+        internal bool FleetRefresh;
         internal Transfer? Chest;
         internal bool WaitingForPanel;
         internal string[]? LastPending;
@@ -416,12 +417,29 @@ public sealed partial class Plugin
                 return;
             }
             if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
+            if(run.FleetRefresh && !travelRead.Ready) return;
+            reservation?.Window.AtPanel(!run.Walking && !run.IndoorMoving && run.Cancel==null &&
+                !travelOwnsRequest && !ChestShown() && !YesNoVisible() && !busy && !moving);
             run.Status="AutoRetainer • Charakterdaten abrufen";
             var snapshot=Snapshot(route);
             run.Status="AutoRetainer • Pultoptionen, Inventarplan und freie Plätze prüfen";
             CheckPanelOptions(snapshot);
             run.Status="AutoRetainer • U-Boot-Pläne und Rückkehrzeiten abgleichen";
-            var prepared=VesselBatch.Prepare(snapshot,group,utc);
+            VesselBatch prepared;
+            try
+            {
+                prepared=VesselBatch.Prepare(snapshot,group,utc,state.Local.GetValueOrDefault(route.Fc),ReadWorkshopFleet());
+            }
+            catch(VesselConflict ex) when(!run.FleetRefresh)
+            {
+                run.FleetRefresh=true;
+                run.Status="Pult • einmaliger Abgleich mit dem Team";
+                safety.Note(ex.Message);
+                safety.Note(run.Status);
+                RequestTravelRead();
+                run.Deadline=Math.Max(run.Deadline,now+30000);
+                return;
+            }
             if(withDeposit && config.ChestRules.GetValueOrDefault(route.Fc)?.OnlyNew==true)
             {
                 var bags=new Cell[140];

@@ -63,10 +63,18 @@ internal sealed class LootGuard
 internal sealed class LeaseWindow
 {
     // A target selection is local. Never release an interrupted external operation early.
-    private bool dispatched;
+    private bool dispatched,handoff;
+    // Confirmed quiet checkpoint after travel and walking, before dispatch to AutoRetainer.
+    internal void AtPanel(bool idle)
+    {
+        if(idle && !handoff) dispatched=false;
+    }
     internal void Record(AutomationAction action)
     {
         if(action!=AutomationAction.Zielwahl) dispatched=true;
+        if(action is AutomationAction.Werkstattpult or AutomationAction.Testpult or AutomationAction.Testtruhe
+            or AutomationAction.Gildentruhe or AutomationAction.Einlagerung or AutomationAction.Fachwechsel
+            or AutomationAction.TruheSchließen) handoff=true;
     }
     internal bool CanRelease(bool completed)=>completed || !dispatched;
     internal static bool OccupiedBeforeStart(string status,long deadline,int actions)=>

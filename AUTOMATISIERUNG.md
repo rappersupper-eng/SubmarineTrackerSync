@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.16.87
+# Automatisierungszentrale · Entwicklung 0.7.17
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,12 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Pultfreigabe und Anreise
+
+Der Tracker gleicht aktivierte U-Boote mit Teamdaten, dem lokalen SubmarineTracker und bereits geladenen Werkstattdaten ab. Er kann abweichende Anzeigenamen über die Registrierungs-ID zuordnen. Eine ältere Rückkehrzeit in AutoRetainer wird nur akzeptiert, wenn die Werkstatt und das Team die gleiche bereits fällige Fahrt bestätigen. Bei Konflikten aktualisiert er den Teamstand einmal. Widersprüchliche Zuordnungen oder eine bereits gemeldete Abholung sperren die Übergabe. Im Verlauf steht der Grund.
+
+Bricht die Vorprüfung nach abgeschlossener Bewegung vor der Übergabe ab, fordert der Tracker die Freigabe der eigenen Reservierung an. Bei unbestätigten Aktionen gilt weiterhin die Schutzfrist. Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
 
 ## Türsuche
 
@@ -89,7 +95,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 ## Schutzfunktionen
 
 1. **Simulation** bietet einen Prüfbericht und im Overlay einen separaten Wegtest. Der normale Teamabgleich bleibt aktiv.
-2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg oder Abbruch vor externen Aktionen (höchstens Zielwahl) fordert der Client die Freigabe an. Eine belegte FC beim Start zählt nicht als Fehlversuch. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
+2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg, nach reiner Zielwahl oder nach bestätigter Ankunft am Pult vor der Übergabe fordert der Client die Freigabe an. Eine belegte FC beim Start zählt nicht als Fehlversuch. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
 5. **Inventarreserve** verlangt vor Pultöffnung mindestens fünf freie Plätze, einstellbar von 1 bis 140. Der tatsächliche Platzbedarf der Fahrt kann höher sein.
@@ -140,7 +146,7 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 1. Aktiviere in AutoRetainer die gewünschten U-Boote und das erneute Entsenden beim Öffnen des Werkstattpults (`SubsAutoResend2`). Für dieselbe Route wähle **Redeploy**. Auch Level-, Freischalt- und Routenpläne werden übernommen. Halte beim Öffnen keine Taste zum Unterdrücken oder reinen Abholen gedrückt.
 2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
 3. Sorge für FC-Berechtigungen, genügend freien Inventarplatz, Treibstoff und Reparaturmaterial. Die Zahl der benötigten Plätze und Materialien hängt von der Reise ab. AutoRetainer repariert Teile mit Haltbarkeit null vor dem erneuten Entsenden. Eine separate Bestätigung der Reparatur liefert die Schnittstelle nicht.
-4. Bei mehr als 4,25 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
+4. Bei mehr als 3,5 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
 5. Die Zentrale vergleicht Namen und Rückkehrzeiten aller aktivierten U-Boote mit dem Teamstand. Mindestens eines muss fällig sein. Ein Boot ohne laufenden oder abgeschlossenen Timer, ein unklarer Name oder ein reiner Abholplan blockiert die Übergabe. Bei veralteten Daten zuerst die Angaben in AutoRetainer und SubmarineTracker aktualisieren.
 
 **Das Pult wird einmal geöffnet.** AutoRetainer entscheidet über die Reihenfolge und kann auch während des Ablaufs zurückkehrende, aktivierte Boote bearbeiten. Die Zentrale überwacht die zu Beginn fälligen aktivierten Boote maximal fünf Minuten. Erst neue zukünftige Rückkehrzeiten für alle diese Boote bestätigen die Entsendung. Ein fehlender Timer oder eine Abholung allein genügt nicht. Bei einer Störung prüfe die offenen Boote und AutoRetainer, bevor du erneut startest. Der bisherige Knopf endet nach der Überwachung. Für die Einlagerung steht ein eigener Knopf bereit.

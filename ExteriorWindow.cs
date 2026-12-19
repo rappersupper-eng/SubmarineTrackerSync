@@ -31,6 +31,31 @@ public sealed partial class Plugin
             owned.WorldId,owned.WardIndex,index,housing->GetCurrentPlot(),distance);
     }
 
+    private ulong gateId;
+    private Vector3? gatePoint;
+    private long nextGateRead;
+
+    private unsafe PlotProximity TravelDistance()
+    {
+        var result=LocatePlot(out var door);
+        if(result!=PlotProximity.Unknown || door.Id==0 || door.Position!=default ||
+            objects.LocalPlayer is not {} player) return result;
+        HouseId id=door.Id;
+        if(id.TerritoryTypeId!=client.TerritoryType || id.WorldId!=automationPlayer.CurrentWorld.RowId ||
+           door.Ward is <0 or >=30 || id.WardIndex!=door.Ward || OnOwnPlot(door)) return result;
+        long now=Environment.TickCount64;
+        if(gateId!=door.Id || now>=nextGateRead)
+        {
+            gateId=door.Id;
+            nextGateRead=now+5000;
+            gatePoint=null;
+            var gate=pi.GetIpcSubscriber<uint,int,Vector3?>("Lifestream.GetPlotEntrance");
+            if(gate.HasFunction) gatePoint=gate.InvokeFunc(client.TerritoryType,door.Index);
+        }
+        if(gatePoint is not {} point || point==Vector3.Zero) return result;
+        return EstateDoor.FromGate(result,true,false,Vector3.Distance(player.Position,point));
+    }
+
     private bool SamePlot(EstateDoor door)=>LocatePlot(out var current)==PlotProximity.Near &&
         current.Id==door.Id && current.Ward==door.Ward && Vector3.DistanceSquared(current.Position,door.Position)<1;
 

@@ -32,6 +32,34 @@ internal static class VesselTests
         Reject(s=>s.AdditionalSubmarineData!.Remove("A"));
         Reject(_=>{},fleet with {Pickups=new(){[1]=new(90,"a","b")}});
         Reject(_=>{},fleet with {Labels=null});
+        var local=fleet with {Labels=new(){[1]="TestVessel",[2]="B",[3]="C"}};
+        VesselSnapshot TestVessel(uint timer=80)
+        {
+            var v=Sample();
+            v.EnabledSubs=["TestVessel","B","C"];
+            v.OfflineSubmarineData![0].Name="TestVessel";
+            v.OfflineSubmarineData[0].ReturnTime=timer;
+            v.AdditionalSubmarineData!["TestVessel"]=new(){VesselBehavior=1};
+            return v;
+        }
+        if(VesselBatch.Prepare(TestVessel(),fleet,100,local).Count!=2 ||
+           VesselBatch.Prepare(TestVessel(70),fleet,100,null,local).Count!=2 ||
+           VesselBatch.Prepare(TestVessel(),local with {Labels=new(){[1]=" TESTVESSEL ",[2]="B",[3]="C"}},100).Count!=2)
+            throw new Exception("Registration reconciliation");
+        void Conflict(Group team,Group? stored,Group? active,uint time,string reason)
+        {
+            try { VesselBatch.Prepare(TestVessel(time),team,100,stored,active); }
+            catch(VesselConflict ex) when(ex.Message.Contains(reason)) { return; }
+            throw new Exception("Expected conflict: "+reason);
+        }
+        Conflict(fleet,null,null,80,"Kein passender Bootsname");
+        Conflict(fleet,local,null,82,"Rückkehrzeiten");
+        Conflict(local,local,local,81,"Rückkehrzeiten");
+        Conflict(local,local,local with {Boats=[new(1,1,250)]},80,"Rückkehrzeiten");
+        Conflict(local,local with {Labels=new(){[2]="TestVessel"}},null,80,"Registrierungs-ID");
+        Conflict(local with {Pickups=new(){[1]=new(80,"a","b")}},local,local,80,"Abholung");
+        Conflict(local with {Labels=new(){[1]="TestVessel",[2]="TestVessel"}},local,null,80,"mehrfach");
+        Console.WriteLine("Reconcile OK: aliases, registrations, expired cache, mismatched times, duplicate labels, prior pickup");
         var input=Sample();
         var batch=VesselBatch.Prepare(input,fleet,100);
         if(batch.Count!=2 || batch.Pending(input,101).Length!=2) throw new Exception("Selection");

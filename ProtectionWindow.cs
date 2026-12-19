@@ -85,9 +85,9 @@ public sealed partial class Plugin
         if(r!=null && service!=null && r.Window.Valid(Environment.TickCount64) && r.Window.CanRelease(completed))
         {
             _=service.Lease("lease_finish",r.Fc,r.Ticket);
-            if(!completed) safety.Note("Keine externe Aktion • eigene Reservierung zur Freigabe gemeldet");
+            if(!completed) safety.Note("Keine ausstehende Aktion • Freigabe der eigenen Reservierung angefordert");
         }
-        // After dispatch another plugin may still be active. Only release unused or completed leases.
+        // After dispatch another plugin may still be active. Only release unused, settled or completed leases.
     }
     private void CloseRound()
     {

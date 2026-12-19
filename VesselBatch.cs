@@ -21,17 +21,34 @@ internal sealed class VesselPlan
     public int VesselBehavior {get;set;}=-1;
 }
 
+internal sealed class VesselConflict(string message) : InvalidOperationException(message);
+
 internal sealed class VesselBatch
 {
     private readonly Dictionary<string,uint> due=new(StringComparer.Ordinal);
     internal int Count=>due.Count;
-    internal static VesselBatch Prepare(VesselSnapshot s,Group group,long utc)
+    private static bool Same(string? left,string right)=>string.Equals(left?.Trim().Normalize(),right.Trim().Normalize(),StringComparison.OrdinalIgnoreCase);
+    private static Boat? Named(Group? g,string name,string source)
+    {
+        if(g==null) return null;
+        Boat? match=null;
+        foreach(var b in g.Boats)
+        {
+            if(!Same(g.Labels?.GetValueOrDefault(b.Id),name)) continue;
+            if(match!=null) throw new VesselConflict($"{name} • Name in {source} mehrfach vorhanden.");
+            match=b;
+        }
+        return match;
+    }
+    private static string Time(uint? t)=>t is null or 0?"–":DateTimeOffset.FromUnixTimeSeconds(t.Value).ToLocalTime().ToString("dd.MM. HH:mm:ss");
+    internal static VesselBatch Prepare(VesselSnapshot s,Group group,long utc,Group? local=null,Group? workshop=null)
     {
         if (s.EnabledAirships is not { Count:0 })
             throw new InvalidOperationException("Luftschiffe in AutoRetainer deaktivieren und Auswahl prüfen.");
         if (s.EnabledSubs is not {Count: >0 and <=4} || s.OfflineSubmarineData==null || s.AdditionalSubmarineData==null)
             throw new InvalidOperationException("U-Boot-Auswahl und Daten in AutoRetainer prüfen.");
         var batch=new VesselBatch();
+        var ids=new HashSet<uint>();
         foreach (var name in s.EnabledSubs)
         {
             var rows=s.OfflineSubmarineData.Where(x=>x.Name==name).ToArray();
@@ -40,9 +57,28 @@ internal sealed class VesselBatch
             if (s.AdditionalSubmarineData.GetValueOrDefault(name)?.VesselBehavior is not (>=1 and <=4))
                 throw new InvalidOperationException($"{name} • in AutoRetainer eine Entsendung statt nur Abholung wählen.");
             var timer=rows[0].ReturnTime;
-            var boats=group.Boats.Where(b=>group.Labels?.GetValueOrDefault(b.Id)==name).ToArray();
-            if (boats.Length!=1 || boats[0].Return!=timer || Voyages.Collected(group,boats[0]))
-                throw new InvalidOperationException($"{name} • Name, Timer oder Abholung widersprechen dem Teamstand.");
+            var team=Named(group,name,"Team");
+            var tracker=Named(local,name,"lokalem Tracker");
+            var live=Named(workshop,name,"Werkstatt");
+            var id=live?.Id??tracker?.Id??team?.Id;
+            if(id is null or 0) throw new VesselConflict($"{name} • Kein passender Bootsname im Team, im Tracker oder in der Werkstatt.");
+            if((team!=null && team.Id!=id) || (tracker!=null && tracker.Id!=id) || !ids.Add(id.Value))
+                throw new VesselConflict($"{name} • Widersprüchliche oder doppelte Registrierungs-ID.");
+            var boat=group.Boats.SingleOrDefault(b=>b.Id==id);
+            if(boat==null) throw new VesselConflict($"{name} • Registrierung {id} fehlt im Team.");
+            if(Voyages.Collected(group,boat))
+                throw new VesselConflict($"{name} • Für die Rückkehr {Time(boat.Return)} ist bereits eine Abholung erfasst.");
+            var current=workshop?.Boats.SingleOrDefault(b=>b.Id==id);
+            var stored=local?.Boats.SingleOrDefault(b=>b.Id==id);
+            if(current!=null && live==null)
+                throw new VesselConflict($"{name} • Die Werkstatt meldet einen anderen Namen für Registrierung {id}.");
+            // Never use an offline timer as evidence against a newer voyage or a confirmed pickup.
+            bool confirmed=current!=null && current.Return==boat.Return && boat.Return!=0;
+            if(boat.Return==0 || current!=null && !confirmed || stored!=null && stored.Return>boat.Return ||
+               team==null && !confirmed && tracker?.Return!=boat.Return ||
+               timer!=boat.Return && !(confirmed && timer<boat.Return && boat.Return<=utc))
+                throw new VesselConflict($"{name} • Rückkehrzeiten • AutoRetainer {Time(timer)} • Team {Time(boat.Return)} • lokal {Time(stored?.Return)} • Werkstatt {Time(current?.Return)}");
+            timer=boat.Return;
             if (timer<=utc) batch.due.Add(name,timer);
         }
         if (batch.Count==0) throw new InvalidOperationException("Kein aktiviertes U-Boot ist fällig.");

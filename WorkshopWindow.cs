@@ -144,7 +144,7 @@ public sealed partial class Plugin
                 live && InsideHousing());
             if(route.CheckPlot && live && !busy && !frame.Loading && frame.Company==route.Fc &&
                 cid==route.Target.CID && WorkshopTrip.District(frame.Zone) && !frame.Inside)
-                frame=frame with { Plot=LocatePlot(out _) };
+                frame=frame with { Plot=TravelDistance() };
             var step=route.Tick(now,frame);
             if(step==TravelStep.Wait && route.Running)
                 route.ExplainWait(frame,travelRead.Ready,arrivals.Pending || preLoginJob,safety.Delay(now)>0);
@@ -198,7 +198,7 @@ public sealed partial class Plugin
                 return;
             }
             if(step==TravelStep.Travel && WorkshopTrip.District(client.TerritoryType) &&
-                LocatePlot(out _)!=PlotProximity.Far)
+                TravelDistance()!=PlotProximity.Far)
             { CancelTrip("Standort am Gildenhaus prüfen. Kein Teleport."); return; }
             if(step==TravelStep.Travel && (InsideHousing() || WorkshopTrip.IsHouse(client.TerritoryType)))
             { CancelTrip("Standort im Haus geändert. Kein Teleport."); return; }
@@ -220,6 +220,7 @@ public sealed partial class Plugin
             }
             else
             {
+                safety.Note($"Außerhalb des Hauswegs • Gebiet {frame.Zone} • Lifestream zum Gildenhaus");
                 // One owner for teleport, movement, entrance interaction and workshop selection.
                 pi.GetIpcSubscriber<string,object>("Lifestream.ExecuteCommand").InvokeAction("workshop");
             }

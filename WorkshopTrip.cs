@@ -236,6 +236,11 @@ internal readonly record struct EstateDoor(ulong Id,int Ward,int Index,System.Nu
         if(!float.IsFinite(distance) || distance<0) return PlotProximity.Unknown;
         return currentPlot==index || distance<=65 ? PlotProximity.Near : PlotProximity.Far;
     }
+    // A plot entrance from Lifestream is at the garden gate, not necessarily at the house door.
+    // Only use it to prove distance when the game's own door marker is unloaded.
+    internal static PlotProximity FromGate(PlotProximity initial,bool sameWard,bool onPlot,float distance)=>
+        initial==PlotProximity.Unknown && sameWard && !onPlot && float.IsFinite(distance) && distance>65
+            ? PlotProximity.Far : initial;
     internal bool IsDoor(System.Numerics.Vector3 point)=>
         System.Numerics.Vector3.DistanceSquared(Position,point)<=16;
     internal static bool Confirm(string expected,string prompt)=>
