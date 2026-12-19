@@ -1,0 +1,55 @@
+using Dalamud.Memory;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+
+namespace SubmarineTrackerSync;
+
+public sealed partial class Plugin
+{
+    private static unsafe bool InsideHousing()
+    {
+        var housing=HousingManager.Instance();
+        return housing!=null && housing->IsInside();
+    }
+
+    private static unsafe bool OwnCompanyHouse()
+    {
+        var housing=HousingManager.Instance();
+        if(housing==null || !housing->IsInside() || housing->IsInWorkshop()) return false;
+        var current=housing->GetCurrentIndoorHouseId();
+        var owned=HousingManager.GetOwnedHouseId(EstateType.FreeCompanyEstate);
+        return WorkshopEntrance.Matches(current.Id,owned.Id) && !current.IsApartment && current.RoomNumber==0;
+    }
+
+    private unsafe void EnterWorkshop(long now,PanelRun run)
+    {
+        if(safety.Delay(now)>0 || InventoryBusy()) return;
+        if(automationRead.Flag("AutoRetainer.PluginState.IsBusy") || targets.Target?.Address!=run.Panel)
+        { EndPanel("Eingang oder aktiver Auftrag geändert."); return; }
+        var ui=RaptureAtkUnitManager.Instance();
+        if(ui==null) return;
+        var menu=ui->GetAddonByName("SelectString");
+        if(menu==null || !menu->IsVisible || !menu->IsReady) return;
+        var entries=((AddonSelectString*)menu)->PopupMenu.PopupMenu;
+        if(entries.EntryNames==null || entries.EntryCount is <1 or >16) return;
+        string label=data.GetExcelSheet<Lumina.Excel.RawRow>(name:"custom/001/CmnDefHousingPersonalRoomEntrance_00178")
+            .GetRow(11).ReadString(4).ExtractText().Trim();
+        var choices=new string[entries.EntryCount];
+        for(int i=0;i<choices.Length;i++)
+        {
+            if(entries.EntryNames[i].Value==null) return;
+            choices[i]=MemoryHelper.ReadSeStringNullTerminated((nint)entries.EntryNames[i].Value).TextValue.Trim();
+        }
+        int index=WorkshopEntrance.Find(choices,label);
+        if(index<0) { EndPanel("Werkstatteintrag nicht eindeutig erkannt. Menü prüfen."); return; }
+        if(!Permit(AutomationAction.WerkstattBetreten)) return;
+        AtkValue value=default;
+        value.SetInt(index);
+        menu->FireCallback(1,&value,true);
+        run.Cancel?.Cancel();
+        run.Cancel?.Dispose();
+        panelRun=null;
+        safety.Note("Werkstatt gewählt • warte auf Gebietswechsel");
+    }
+}

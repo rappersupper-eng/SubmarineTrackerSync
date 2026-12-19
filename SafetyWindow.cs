@@ -56,6 +56,7 @@ public sealed partial class Plugin
         if(trip?.Visit!=null && !WorkshopVisit.Allows(action))
         { CancelTrip("Wegtest blockiert eine unzulässige Aktion."); return false; }
         var verdict=safety.Reserve(now,action,fresh);
+        if(verdict==SafetyDecision.Allow) reservation.Window.Record(action);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;
     }

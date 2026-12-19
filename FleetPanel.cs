@@ -37,8 +37,9 @@ public sealed partial class Plugin
                 if (ImGui.GetContentRegionAvail().X>33*Unit) ImGui.SameLine();
                 DrawHealth();
                 if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
+                if(safety.Locked) Hint($"Gesperrt • {safety.Reason} • unter /sauto prüfen");
                 if(AutomationRunning && trip is {} live && live.Visit==null)
-                    Line(panelRun?.Status??live.Status);
+                    Line(TravelProgress(live));
                 var groups=state.Team.Values;
                 int readyCount=groups.Sum(g=>Voyages.Ready(g,utc));
                 Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");
@@ -52,7 +53,7 @@ public sealed partial class Plugin
                     Hint("Wegtest • echte Reise mit möglichen Teleportkosten. Öffnet Bootsliste und Truhe. Keine Abholung oder Einlagerung.");
                     if(AutomationRunning && trip?.Visit!=null)
                     {
-                        Line(panelRun?.Status??trip.Status);
+                        Line(TravelProgress(trip));
                         if(ImGui.Button("Wegtest stoppen##overlay")) CancelTrip("Wegtest gestoppt.",manual:true);
                     }
                 }
@@ -141,6 +142,7 @@ public sealed partial class Plugin
         var order=OverlayOrder.FromClick(clicked,fc,cid,mode,storage,rules?.ValidLayout()??false,
             ready>0 && RouteAllowed(fc,cid),AutomationRunning || safety.Running,safety.Locked,simulate);
         if(order is {} selected) BeginTrip(selected);
+        else travelNotice="Start nicht übernommen. Rückkehr und Gildenfreigabe erneut prüfen.";
     }
 
     private void BoatTable(ulong fc,Group g,long now,bool compact)

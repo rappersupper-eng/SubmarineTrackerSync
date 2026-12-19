@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.13.80
+# Automatisierungszentrale · Entwicklung 0.7.14
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,12 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Start im Gildenhaus
+
+Beim normalen Start und beim Wegtest prüft der Tracker den Standort des Zielcharakters. Im eigenen Gildenhaus geht er mit vnavmesh direkt zum Eingang und wählt die Werkstatt. Kein Teleport und kein erneuter Hauseintritt. Wer schon in der Werkstatt ist, überspringt auch den Eingang. Bei unbekannter Hauszuordnung oder fehlendem Menüeintrag hält der Auftrag an. Außerhalb des Hauses bleibt Lifestream für die Werkstattreise zuständig.
+
+Unter **/sauto → Verlauf** stehen die Gründe für Abbrüche am Pult und während der Reise. Eine belegte Gilde wird nicht automatisch neu gestartet.
 
 ## Pultdiagnose
 
@@ -71,7 +77,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 ## Schutzfunktionen
 
 1. **Simulation** bietet einen Prüfbericht und im Overlay einen separaten Wegtest. Der normale Teamabgleich bleibt aktiv.
-2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg gibt der Client die FC frei. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
+2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg oder Abbruch vor externen Aktionen (höchstens Zielwahl) fordert der Client die Freigabe an. Eine belegte FC beim Start zählt nicht als Fehlversuch. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
 5. **Inventarreserve** verlangt vor Pultöffnung mindestens fünf freie Plätze, einstellbar von 1 bis 140. Der tatsächliche Platzbedarf der Fahrt kann höher sein.

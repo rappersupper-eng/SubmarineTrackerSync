@@ -62,6 +62,15 @@ internal sealed class LootGuard
 
 internal sealed class LeaseWindow
 {
+    // A target selection is local. Never release an interrupted external operation early.
+    private bool dispatched;
+    internal void Record(AutomationAction action)
+    {
+        if(action!=AutomationAction.Zielwahl) dispatched=true;
+    }
+    internal bool CanRelease(bool completed)=>completed || !dispatched;
+    internal static bool OccupiedBeforeStart(string status,long deadline,int actions)=>
+        status=="busy" && deadline==0 && actions==0;
     internal long RenewAt {get;private set;}
     internal long Deadline {get;private set;}
     internal bool Valid(long now)=>now>=0 && now<Deadline;

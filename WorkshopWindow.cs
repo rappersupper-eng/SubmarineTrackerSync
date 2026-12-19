@@ -52,7 +52,8 @@ public sealed partial class Plugin
         SaveSafety();
         if(safetySaveFailed)
         {
-            safety.Lock("Start abgebrochen. Absturzschutz konnte nicht gespeichert werden.");
+            travelNotice="Start abgebrochen. Absturzschutz konnte nicht gespeichert werden.";
+            safety.Lock(travelNotice);
             return;
         }
         measuredFc=fc;
@@ -84,6 +85,7 @@ public sealed partial class Plugin
     private void CancelTrip(string reason,bool manual=false,SafetyFault fault=SafetyFault.Reise)
     {
         travelNotice=reason;
+        if(panelRun==null && (safety.Running || AutomationRunning)) safety.Note(reason);
         if(panelRun!=null) EndPanel(reason,manual);
         else if(manual) safety.Finish(false);
         else safety.Fail(fault);
@@ -125,27 +127,33 @@ public sealed partial class Plugin
             var cid=client.IsLoggedIn && automationPlayer.IsLoaded?automationPlayer.ContentId:0UL;
             bool live=cid!=0 && !loading;
             bool busy=IsTravelBusy();
-            if (!busy) travelOwnsRequest=false;
-            else if (!travelOwnsRequest && route.Phase==TravelPhase.Workshop)
+            if (!busy) { travelOwnsRequest=false; route.EndObservation(); }
+            else if (!travelOwnsRequest && route.Phase==TravelPhase.Workshop && !route.ObservingTravel(now))
             {
                 CancelTrip("Anderer Auftrag in Lifestream erkannt.");
                 return;
             }
             bool ready=safety.Delay(now)==0 && travelRead.Ready && !arrivals.Pending && !preLoginJob &&
                 health.State(now,config.PollSeconds)==SyncState.Connected;
-            var frame=new TravelState(cid,live?CurrentCompany():0,client.TerritoryType,loading,
+            var frame=new TravelState(cid,live?CurrentCompany():0,client.TerritoryType,loading || live && (automationPlayer.HomeWorld.RowId==0 || automationPlayer.CurrentWorld.RowId==0),
                 InDuty || condition[ConditionFlag.InCombat],busy,ready,true,
                 live && automationPlayer.HomeWorld.RowId!=0 && automationPlayer.HomeWorld.RowId==automationPlayer.CurrentWorld.RowId,
                 condition[ConditionFlag.Occupied] || condition[ConditionFlag.OccupiedInEvent] ||
                 condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
-                condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.LoggingOut]);
+                condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.LoggingOut],
+                live && route.Phase is (TravelPhase.Check or TravelPhase.Recheck) && InsideHousing());
             var step=route.Tick(now,frame);
+            if(step==TravelStep.Wait && route.Running)
+                route.ExplainWait(frame,travelRead.Ready,arrivals.Pending || preLoginJob,safety.Delay(now)>0);
+            if(route.Phase==TravelPhase.Workshop && route.TrackZone(frame))
+                safety.Note($"Reise • Gebiet {frame.Zone} • {route.Status} • Lifestream {(busy?"aktiv":"frei")}");
             if (!route.Running)
             {
-                if (route.Phase==TravelPhase.Stopped) CancelTrip(route.Status,fault:now>=route.Deadline?SafetyFault.Zeitlimit:SafetyFault.Reise);
+                if (route.Phase==TravelPhase.Stopped) CancelTrip($"{route.Status} (Gebiet {frame.Zone})",fault:now>=route.Deadline?SafetyFault.Zeitlimit:SafetyFault.Reise);
                 else
                 {
                     travelOwnsRequest=false;
+                    safety.Note("Werkstatt erreicht • FC bestätigt");
                     if ((route.Visit!=null || withVessels) && route.Phase==TravelPhase.Done) panelRun=new(now);
                 }
                 return;
@@ -153,22 +161,32 @@ public sealed partial class Plugin
             if (step==TravelStep.Wait) return;
             if (step==TravelStep.Refresh) { RequestTravelRead(); return; }
             automationRead.Refresh();
-            if (automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus") ||
-                automationRead.Flag("AutoRetainer.PluginState.IsBusy") || IsTravelBusy() ||
-                (automationRead.Loaded("vnavmesh")==true && (automationRead.Flag("vnavmesh.Path.IsRunning") ||
-                    automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress"))))
-            {
-                CancelTrip("Andere Bewegung oder AutoRetainer-Auftrag aktiv. MultiMode prüfen.");
-                return;
-            }
+            if (automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
+            { CancelTrip("AutoRetainer MultiMode ist aktiv. Vor dem Einzelstart ausschalten."); return; }
+            if(IsTravelBusy()) { CancelTrip("Lifestream führt bereits einen Auftrag aus."); return; }
+            if(automationRead.Flag("AutoRetainer.PluginState.IsBusy"))
+            { CancelTrip("AutoRetainer führt bereits einen Auftrag aus."); return; }
+            if(automationRead.Loaded("vnavmesh")==true && (automationRead.Flag("vnavmesh.Path.IsRunning") ||
+                automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
+            { CancelTrip("vnavmesh bewegt den Charakter oder sucht bereits einen Weg."); return; }
             if(route.Visit!=null) VerifyVisit();
             var target=ReadDestination(route.Fc,route.Target.CID);
+            if(step==TravelStep.Entrance)
+            {
+                if(!OwnCompanyHouse() || target.FCID!=route.Fc || target.Name!=route.Target.Name || target.World!=route.Target.World)
+                { CancelTrip("Gildenhaus nicht eindeutig bestätigt. Kein Teleport."); return; }
+                panelRun=new(now){Entrance=true,Status="Gildenhaus bestätigt • Eingang zur Werkstatt suchen",Deadline=now+90000};
+                safety.Note(panelRun.Status);
+                return;
+            }
             if (target.Name!=route.Target.Name || target.World!=route.Target.World ||
                 !pi.GetIpcSubscriber<object>("Lifestream.Abort").HasAction)
             {
                 CancelTrip("Ziel geändert oder Stoppfunktion fehlt.");
                 return;
             }
+            if(step==TravelStep.Travel && (InsideHousing() || WorkshopTrip.IsHouse(client.TerritoryType)))
+            { CancelTrip("Standort im Haus geändert. Kein Teleport."); return; }
             if(step==TravelStep.Travel && pi.GetIpcSubscriber<bool?>("Lifestream.HasFreeCompanyHouse").InvokeFunc()!=true)
             {
                 CancelTrip("Kein erreichbarer FC-Hausätheryt auf der Heimatwelt.");
@@ -191,9 +209,18 @@ public sealed partial class Plugin
                 pi.GetIpcSubscriber<string,object>("Lifestream.ExecuteCommand").InvokeAction("workshop");
             }
             travelOwnsRequest=IsTravelBusy();
+            if(step==TravelStep.Travel)
+            {
+                route.Dispatched(now,travelOwnsRequest);
+                safety.Note(route.Status);
+            }
         }
-        catch (Exception) { CancelTrip("Reiseschnittstelle nicht verfügbar. Einstellungen und Charakter prüfen.",fault:SafetyFault.Schnittstelle); }
+        catch (Exception ex) { CancelTrip($"Reiseschnittstelle • {route.Status} ({ex.GetType().Name})",fault:SafetyFault.Schnittstelle); }
     }
+
+    private string TravelProgress(WorkshopTrip route)=>
+        reservation is {} r && r.Window.Deadline==0 ? "Start angenommen • warte auf Gildenreservierung" :
+        panelRun?.Status??route.Status;
 
     private void DrawTrip(bool showStop=true)
     {

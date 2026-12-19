@@ -160,6 +160,7 @@ public sealed partial class Plugin
 
     private void AutomationBody()
     {
+        if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
         if(AutomationRunning || safety.Locked && section is not (AutomationSection.History or AutomationSection.Safety))
         {
             DrawTrip(false);

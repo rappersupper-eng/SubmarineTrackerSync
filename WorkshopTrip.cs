@@ -23,9 +23,9 @@ internal sealed class TravelReadGate
 }
 
 internal enum TravelPhase { Check, Login, Recheck, Workshop, Done, Stopped }
-internal enum TravelStep { Wait, Switch, Refresh, Travel }
+internal enum TravelStep { Wait, Switch, Refresh, Travel, Entrance }
 internal readonly record struct TravelState(ulong Character,ulong Company,uint Zone,bool Loading,
-    bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied);
+    bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied,bool Inside=false);
 
 internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,long start,bool test=false)
 {
@@ -38,9 +38,40 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal string Status {get;private set;}=test?"Wegtest • Teamfreigabe prüfen":"Teamfreigabe und Rückkehr prüfen";
     private bool loggedOut;
     private uint departure;
-    private long idleSince=-1;
+    private long idleSince=-1,ackUntil=-1;
+    private uint lastZone;
+    private bool observing;
+    internal void Dispatched(long now,bool busy)
+    {
+        ackUntil=busy?-1:now+2000;
+        Status=busy?"Lifestream aktiv • zur Werkstatt":"Reise gesendet • warte auf Lifestream";
+    }
+    // A delayed busy signal is not proof of ownership. Observe only, never abort that task.
+    internal void EndObservation() { if(observing) { observing=false; ackUntil=-1; } }
+    internal bool ObservingTravel(long now)
+    {
+        if(now<=ackUntil) observing=true;
+        return observing;
+    }
+    internal bool TrackZone(TravelState s)
+    {
+        if(s.Loading || s.Zone==0 || lastZone==s.Zone) return false;
+        lastZone=s.Zone;
+        return true;
+    }
+    internal void ExplainWait(TravelState s,bool synced,bool login,bool delay)
+    {
+        if(Phase is not (TravelPhase.Check or TravelPhase.Recheck)) return;
+        Status=s.Loading || s.Zone==0 ? "Gebiet oder Weltdaten laden" :
+            login ? "Anmeldung und Teamdaten abgleichen" :
+            !synced ? "Aktuellen Teamstand abrufen" :
+            delay ? "Sicherheitspause vor Reise" :
+            !s.Verified ? "Verbindung zum Team prüfen" :
+            s.Company==0 ? "Gildenzugehörigkeit wird geladen" :
+            s.Occupied ? "Charakter beschäftigt • offene Menüs schließen" : "Warte auf Reisefreigabe";
+    }
     internal static bool IsWorkshop(uint zone)=>zone is 423 or 424 or 425 or 653 or 984;
-    private static bool IsHouse(uint zone)=>zone is >=282 and <=284 or >=342 and <=347 or >=649 and <=651 or >=980 and <=982;
+    internal static bool IsHouse(uint zone)=>zone is >=282 and <=284 or >=342 and <=347 or >=649 and <=651 or >=980 and <=982;
     private static bool District(uint zone)=>zone is 339 or 340 or 341 or 641 or 979;
     internal TravelStep Stop(string reason)
     {
@@ -51,7 +82,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal TravelStep Tick(long now,TravelState s)
     {
         if (!Running) return TravelStep.Wait;
-        if (now>=Deadline) return Stop("Zeitlimit erreicht. Reise und Hauspfade prüfen.");
+        if (now>=Deadline) return Stop("Zeitlimit • "+Status);
         if (!s.Authorized) return Stop("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
         if (s.Restricted) return Stop("Kampf oder Inhalt aktiv.");
         if (Phase==TravelPhase.Login)
@@ -96,6 +127,13 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
             if (!s.Verified || s.Occupied) return TravelStep.Wait;
             if (s.Busy) return Stop("Lifestream ist bereits belegt.");
             Phase=TravelPhase.Workshop;
+            if(IsHouse(s.Zone) || s.Inside)
+            {
+                departure=s.Zone;
+                Deadline=now+120000;
+                Status="Im Haus • direkt zum Werkstatteingang";
+                return TravelStep.Entrance;
+            }
             Status="Teleport zum FC-Haus und Weg zur Werkstatt";
             departure=s.Zone;
             Deadline=now+180000;
@@ -105,9 +143,12 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
             return Stop("Unerwartetes Gebiet betreten.");
         if (IsHouse(s.Zone)) Status="Im Haus • Werkstatteingang suchen";
         else if (District(s.Zone)) Status="Im Wohngebiet • zum Hauseingang";
-        if (s.Busy) idleSince=-1;
+        if (s.Busy || lastZone!=0 && s.Zone!=lastZone) idleSince=-1;
         else if (idleSince<0) idleSince=now;
-        else if (now-idleSince>=12000) return Stop("Werkstatt nicht erreicht. Hauszugang und Lifestream-Pfade prüfen.");
+        else if (now-idleSince>=12000) return Stop(IsHouse(s.Zone) ?
+            "Lifestream beendet • Weg vom Hauseingang zur Werkstatt prüfen." : District(s.Zone) ?
+            "Lifestream beendet • FC-Hausweg zum Eingang und Zutritt prüfen." :
+            "Lifestream beendet • kein Übergang zur Werkstatt erkannt.");
         return TravelStep.Wait;
     }
 }
@@ -123,7 +164,7 @@ internal sealed class WorkshopVisit
     internal static bool Safe(bool resend,bool busy,bool multi)=>!resend && !busy && !multi;
     internal static bool Allows(AutomationAction action)=>action is AutomationAction.Wechsel or
         AutomationAction.Werkstattreise or AutomationAction.Wegsuche or AutomationAction.Bewegung or
-        AutomationAction.Zielwahl or AutomationAction.Testpult or AutomationAction.Bootsliste or
+        AutomationAction.Zielwahl or AutomationAction.Eingang or AutomationAction.WerkstattBetreten or AutomationAction.Testpult or AutomationAction.Bootsliste or
         AutomationAction.Zurück or AutomationAction.Testtruhe;
     internal static int Management(string[] entries,string label,string cancel)
     {
@@ -147,4 +188,16 @@ internal sealed class WorkshopVisit
 internal static class PanelReach
 {
     internal static bool Close(float distance)=>distance is >=0 and <=3.5f;
+}
+
+internal static class WorkshopEntrance
+{
+    internal static bool Matches(ulong current,ulong owned)=>
+        current!=0 && current!=ulong.MaxValue && current==owned;
+    internal static int Find(string[] choices,string label)
+    {
+        if(string.IsNullOrWhiteSpace(label)) return -1;
+        int i=Array.IndexOf(choices,label);
+        return i>=0 && Array.LastIndexOf(choices,label)==i ? i : -1;
+    }
 }

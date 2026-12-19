@@ -62,7 +62,10 @@ public sealed partial class Plugin
             string status=result.GetAwaiter().GetResult();
             if(status!="ok" || !w.Accept(r.Sent,now))
             {
-                CancelTrip(status=="busy"?"Gilde bereits reserviert oder Freigabe verloren.":"Reservierung fehlgeschlagen. Verbindung, Rechte und Migration 007 prüfen.",fault:SafetyFault.Reservierung);
+                bool taken=LeaseWindow.OccupiedBeforeStart(status,w.Deadline,safety.Count);
+                CancelTrip(taken?"Gilde belegt. Nach Abbruch kann die letzte Reservierung bis zu 150 s gelten. Danach erneut starten.":
+                    status=="busy"?"Gildenfreigabe verloren.":"Reservierung fehlgeschlagen. Verbindung, Rechte und Migration 007 prüfen.",
+                    manual:taken,fault:SafetyFault.Reservierung);
                 return false;
             }
             safety.Note("Gildenreservierung bestätigt");
@@ -79,9 +82,12 @@ public sealed partial class Plugin
     {
         var r=reservation;
         reservation=null;
-        if(completed && r!=null && service!=null && r.Window.Valid(Environment.TickCount64))
+        if(r!=null && service!=null && r.Window.Valid(Environment.TickCount64) && r.Window.CanRelease(completed))
+        {
             _=service.Lease("lease_finish",r.Fc,r.Ticket);
-        // After cancellation another plugin can still be active. Let the server expire the lock.
+            if(!completed) safety.Note("Keine externe Aktion • eigene Reservierung zur Freigabe gemeldet");
+        }
+        // After dispatch another plugin may still be active. Only release unused or completed leases.
     }
     private void CloseRound()
     {

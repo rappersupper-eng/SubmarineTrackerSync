@@ -42,6 +42,44 @@ internal static class WorkshopTests
         var target=new TravelCharacter{CID=12,FCID=7,Name="Test Player",World="Shiva"};
         WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
         var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
+        foreach(uint house in new uint[]{282,283,284,342,343,344,345,346,347,649,650,651,980,981,982})
+        foreach(bool test in new[]{false,true})
+        {
+            var inside=new WorkshopTrip(7,target,12,0,test);
+            var room=at with { Zone=house };
+            Check(inside.Tick(1,room)==TravelStep.Entrance,"direct interior path");
+            Check(inside.Tick(2,room)==TravelStep.Wait,"no second command");
+            Check(inside.Tick(3000,room with {Loading=true,Character=0})==TravelStep.Wait,"door loading");
+            inside.Tick(5000,room with {Zone=423});
+            Check(inside.Phase==TravelPhase.Done,"door arrival");
+        }
+        Check(New().Tick(1,at with { Inside=true })==TravelStep.Entrance,"renovated interior never teleports");
+        Check(WorkshopEntrance.Matches(123,123) && !WorkshopEntrance.Matches(0,0) &&
+            !WorkshopEntrance.Matches(123,321) && !WorkshopEntrance.Matches(ulong.MaxValue,ulong.MaxValue),"house ownership");
+        Check(WorkshopEntrance.Find(["Kammer","Werkstatt","Zurück"],"Werkstatt")==1 &&
+            WorkshopEntrance.Find(["Kammer"],"Werkstatt")==-1 &&
+            WorkshopEntrance.Find(["Werkstatt","Werkstatt"],"Werkstatt")==-1,"unique workshop option");
+        var lease=new LeaseWindow();
+        lease.Record(AutomationAction.Zielwahl);
+        Check(lease.CanRelease(false),"manual target only");
+        lease.Record(AutomationAction.Werkstattpult);
+        Check(!lease.CanRelease(false) && lease.CanRelease(true),"retain after dispatch");
+        var guard=new AutomationSafety();
+        for(int i=0;i<5;i++)
+        {
+            guard.Begin(i*10000,2,300);
+            if(i==0) guard.Fail(SafetyFault.Werkstatt);
+            else if(LeaseWindow.OccupiedBeforeStart("busy",0,guard.Count)) guard.Finish(false);
+        }
+        Check(!guard.Locked && guard.Failures==1 && !LeaseWindow.OccupiedBeforeStart("failed",0,0) &&
+            !LeaseWindow.OccupiedBeforeStart("busy",1000,1),"contention is not a failed trip");
+        var late=New();
+        late.Tick(1,at);
+        late.Dispatched(1,false);
+        Check(late.ObservingTravel(250),"delayed busy response");
+        late.EndObservation();
+        Check(!late.ObservingTravel(3000),"later foreign request");
+        Console.WriteLine("Interior OK: 15 houses x 2 modes, ownership, no teleport, menu, lease contention, delayed busy");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);
