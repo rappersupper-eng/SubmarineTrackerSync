@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [test/capacity-0.7.26]
+    branches: [main]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -12,7 +12,7 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
-  group: plugin-capacity-check
+  group: plugin-release
   cancel-in-progress: false
 permissions:
   contents: read
@@ -47,6 +47,13 @@ jobs:
           go test -bench=. -benchtime=200ms -count=3
   plugin:
     needs: roles
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      actions: read
+    env:
+      # Only the fast-forward from the verified release candidate promotes the verified build 108.
+      PROMOTE_108: ${{ github.event_name == 'push' && github.event.before == 'aa4ae4465d66215837b09b0e25333f2a1ddb1b55' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +65,7 @@ jobs:
         run: |
           $prefix = ([xml](Get-Content SubmarineTrackerSync.csproj -Raw)).Project.PropertyGroup.VersionPrefix
           if ($prefix -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VersionPrefix' }
-          $revision = $env:GITHUB_RUN_NUMBER
+          $revision = if ($env:PROMOTE_108 -eq 'true') { '108' } else { $env:GITHUB_RUN_NUMBER }
           "PLUGIN_VERSION=$prefix.$revision" >> $env:GITHUB_ENV
       - name: Test timer merge and connection status
         run: dotnet run --project tests/TimerTests.csproj -c Release
@@ -85,13 +92,31 @@ jobs:
           Expand-Archive $desktop "$env:RUNNER_TEMP/desktop"
           if ((Get-FileHash "$env:RUNNER_TEMP/desktop/Flottenlog.exe").Hash -ne (Get-FileHash Flottenlog/Flottenlog.exe).Hash) { throw 'Windows archive invalid' }
           Write-Host "Desktop ZIP SHA256 $((Get-FileHash $desktop).Hash)"
+      - name: Verify original build 108 against pinned artifact digest
+        if: env.PROMOTE_108 == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = "$env:RUNNER_TEMP/build108.zip"
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17323247996/zip" > $archive
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne '76c1d69b0aeaa7523a64806b9c4602b7c674e78de1373dad06774b9fc6f0ea70') { throw 'Unexpected build 108 archive' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/original"
+          $originalZip = "$env:RUNNER_TEMP/original/SubmarineTrackerSync/latest.zip"
+          if ((Get-FileHash $originalZip).Hash -ne '3F0FAFB202F83351A9A9B0A1D52EB7DC79D571EEC34BA54A78BBA97018E8A3D3') { throw 'Incorrect release package' }
+          $originalWindows = "$env:RUNNER_TEMP/original/Flottenlog-1.0.6-Windows-x64.zip"
+          if ((Get-FileHash $originalWindows).Hash -ne 'C3F88A35D4A4053CDF35F647E32FF4333B41DBE71DB5F3151BEB741DAB48A283') { throw 'Incorrect Windows package' }
+          Copy-Item $originalWindows 'output/Flottenlog-1.0.6-Windows-x64.zip' -Force
+          Copy-Item $originalZip 'output/SubmarineTrackerSync/latest.zip' -Force
+          Write-Host "Verified build 108 SHA256 $((Get-FileHash $originalZip).Hash)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SubmarineTrackerSync
           path: output/
           if-no-files-found: error
 
-      - name: Verify package without publishing
+      - name: Publish Dalamud repository and packaged plugin
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,5 +129,43 @@ jobs:
           $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
           if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
-          Write-Host "Verified package $version"
-          Write-Host "Test ZIP SHA256 $((Get-FileHash $zip).Hash)"
+          $tag = "v$version"
+          $base = "https://github.com/$env:GITHUB_REPOSITORY"
+          $url = "$base/releases/download/$tag/latest.zip"
+          $m.RepoUrl = $base
+          $m.LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+          $m.DownloadCount = 0
+          $m.DownloadLinkInstall = $url
+          $m.DownloadLinkUpdate = $url
+          $m.DownloadLinkTesting = $url
+          ConvertTo-Json -InputObject @($m) -Depth 12 | Set-Content repo.json -Encoding utf8NoBOM
+          $notes = "Dalamud repository: $base/releases/latest/download/repo.json"
+          if ($env:PROMOTE_108 -eq 'true') {
+            $notes = "Fachverwaltung je FC unter Lager in Plugin und Flottenlog 1.0.6 (Windows x64, unsigniert). Materialprüfung über alle freigeschalteten Fächer. Migration 009 nach 008 erforderlich. Versionen automatisiert getestet, kein Praxistest im Spiel. [Anleitung]($base/blob/$tag/ANLEITUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
+          }
+          $desktop = 'output/Flottenlog-1.0.6-Windows-x64.zip'
+          $desktopHash = (Get-FileHash $desktop).Hash
+          $notes += [Environment]::NewLine + [Environment]::NewLine + "Flottenlog 1.0.6 ZIP SHA256 $desktopHash"
+          gh release create $tag $zip $desktop repo.json --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
+          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
+          $verified = $false
+          foreach ($attempt in 1..6) {
+            try {
+              $public = Invoke-RestMethod "$base/releases/latest/download/repo.json" -TimeoutSec 20
+              if ($public[0].AssemblyVersion -ne $version -or $public[0].DownloadLinkUpdate -ne $url -or $public[0].DownloadLinkInstall -ne $url) { throw 'Public manifest not current' }
+              $download = "$env:RUNNER_TEMP/public.zip"
+              Invoke-WebRequest $url -OutFile $download -TimeoutSec 30
+              if ((Get-FileHash $download).Hash -ne (Get-FileHash $zip).Hash) { throw 'Package hash mismatch' }
+              Write-Host "Verified public manifest and ZIP SHA256 for $version $((Get-FileHash $download).Hash)"
+              $desktopDownload = "$env:RUNNER_TEMP/flottenlog.zip"
+              Invoke-WebRequest "$base/releases/download/$tag/Flottenlog-1.0.6-Windows-x64.zip" -OutFile $desktopDownload -TimeoutSec 45
+              if ((Get-FileHash $desktopDownload).Hash -ne $desktopHash) { throw 'Windows hash mismatch' }
+              Write-Host "Verified Windows ZIP SHA256 $desktopHash"
+              $verified = $true
+              break
+            } catch {
+              Write-Warning $_
+              Start-Sleep -Seconds 5
+            }
+          }
+          if (!$verified) { throw 'Public download verification failed after release' }
