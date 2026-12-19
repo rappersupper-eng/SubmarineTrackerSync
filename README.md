@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.15** · [Vom Grundstück zur Haustür](AUTOMATISIERUNG.md#start-vor-dem-gildenhaus)
+**Version 0.7.15.85** · [Vom Grundstück zur Haustür](AUTOMATISIERUNG.md#start-vor-dem-gildenhaus)
 
 **Version 0.7.14.82** · [Direkt vom Gildenhaus zur Werkstatt](AUTOMATISIERUNG.md#start-im-gildenhaus)
 
