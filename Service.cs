@@ -91,7 +91,8 @@ internal sealed class Service(string path, string project, string key, string co
         }
         var conflicts=await MergeShared(local);
         if (conflicts!="") warning=conflicts;
-        if (refreshTeam) fleet=(await Rpc("read")).Fleet;
+        // Secured polls finish with inventory/pay_read, both include a fresh team snapshot.
+        if (refreshTeam && (!access.Secured || fleet.Count==0)) fleet=(await Rpc("read")).Fleet;
         await SyncNames(local);
         foreach (var (fc,sourceGroup) in local)
         {
@@ -126,7 +127,8 @@ internal sealed class Service(string path, string project, string key, string co
             if (!fleet.ContainsKey(id)) continue;
             for (var attempt=0;attempt<3;attempt++)
             {
-                var current=fleet[id];
+                // A conflict can also mean the caller lost this FC while writing.
+                if (!fleet.TryGetValue(id,out var current)) break;
                 var merged=TimerMerge.Highest(current.Boats,entry.Boats);
                 if (attempt==0 && entry.Boats.Any(b=>!merged.Any(m=>m.Id==b.Id)))
                     warnings.Add($"FC {id}: abweichende Boot-IDs, vier Teamplätze belegt.");

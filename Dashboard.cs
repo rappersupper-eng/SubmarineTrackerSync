@@ -30,16 +30,24 @@ public sealed partial class Plugin
         if (state.Pending) { TeamPage(); return; }
         var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var groups=state.Team;
-        var next=groups.Values.Select(g=>Voyages.Next(g,now)).Where(b=>b!=null).MinBy(b=>b!.Return);
+        Boat? next=null;
+        int boats=0,ready=0;
+        foreach (var group in groups.Values)
+        {
+            boats+=group.Boats.Length;
+            ready+=Voyages.Ready(group,now);
+            if (Voyages.Next(group,now) is Boat candidate && (next==null || candidate.Return<next.Return))
+                next=candidate;
+        }
         ImGui.SetWindowFontScale(1.42f);
         Line(string.IsNullOrEmpty(state.Title)?"Übersicht":state.Title);
         ImGui.SetWindowFontScale(1);
         Hint($"{config.Alias}    •    {groups.Count}/10 FCs");
         var gap=ImGui.GetStyle().ItemSpacing.X;
         var width=(ImGui.GetContentRegionAvail().X-gap*2)/3;
-        Tile(Page.Boats,"U-Boote",groups.Values.Sum(g=>g.Boats.Length).ToString(),width);
+        Tile(Page.Boats,"U-Boote",boats.ToString(),width);
         ImGui.SameLine();
-        Tile(Page.Boats,"Abholbereit",groups.Values.Sum(g=>Voyages.Ready(g,now)).ToString(),width);
+        Tile(Page.Boats,"Abholbereit",ready.ToString(),width);
         ImGui.SameLine();
         Tile(Page.Boats,"Nächste Rückkehr",next==null?"–":Time(next.Return,now),width);
         ImGui.Spacing();

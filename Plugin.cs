@@ -154,7 +154,7 @@ public sealed partial class Plugin : IDalamudPlugin
         if (state==null) return;
         foreach (var group in state.Team.Values)
             foreach (var boat in group.Boats)
-                if (boat.Return>utc && boat.Return<nextReturn)
+                if (boat.Return>utc && boat.Return<nextReturn && !Voyages.Collected(group,boat))
                     nextReturn=boat.Return;
     }
 

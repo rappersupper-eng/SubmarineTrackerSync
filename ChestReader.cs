@@ -23,7 +23,7 @@ internal sealed class ChestReader
     {
         previous=sent="";
         checks.Clear();
-        candidates=new();
+        candidates.Clear();
     }
     internal string Status {get;private set;}="";
     internal void Reset()
@@ -115,7 +115,14 @@ internal sealed class ChestReader
         var verified=pages.Where(x=>evidence.ContainsKey(x.Key)).ToDictionary();
         var captureKey=JsonSerializer.Serialize(verified);
         if (captureKey==sent) return null;
+        // The server rejects a second capture in the same UTC second.
+        var existing=stock.GetValueOrDefault(current);
+        if (existing!=null && utc<=existing.At)
+        {
+            Status="Warte auf neueren Zeitstempel • bei längerer Wartezeit Systemzeit prüfen.";
+            return null;
+        }
         sent=captureKey;
-        return new("capture_checked",current,stock.GetValueOrDefault(current)?.Revision??0,new Capture(utc,verified,evidence));
+        return new("capture_checked",current,existing?.Revision??0,new Capture(utc,verified,evidence));
     }
 }

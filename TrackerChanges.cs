@@ -24,6 +24,7 @@ internal sealed class TrackerChanges
         watcher.Filters.Add(Path.GetFileName(path) + "-wal");
         watcher.Changed += Changed;
         watcher.Created += Changed;
+        watcher.Renamed += Changed;
         watcher.Error += (_, _) => Signal(Environment.TickCount64);
         try { watcher.EnableRaisingEvents = true; }
         catch { watcher.Dispose(); throw; }

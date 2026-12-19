@@ -213,3 +213,39 @@ tabCheck.Observe(2,"fuel");
 tabCheck.Confirm(2);
 tabCheck.Clear();
 Check(tabCheck.Evidence(2,true,true)==null,"reset between sessions");
+
+Check(!new Boat(7,70,0).Collected(123),"harbor ignores old pickup");
+var skewed=new Group(1,[new(1,1,120),new(2,1,125)],Pickups:new(){{1,new(120,"A","a")}});
+Check(Voyages.Next(skewed,119)?.Id==2 && Voyages.Ready(skewed,120)==0,"skip reported arrivals even with clock skew");
+var mixed=Sample(100);
+mixed.Pages[3]=mixed.Pages[3] with { Member="other" };
+Check(!mixed.Confirmed(101),"different members");
+mixed.Pages[3]=mixed.Pages[3] with { Member="member",Revision=1 };
+Check(!mixed.Confirmed(101),"different revisions");
+mixed=Sample(100);
+mixed.Revision++;
+Check(mixed.Confirmed(86500) && !mixed.Confirmed(86501),"limit edit preserves snapshot and 24h cutoff");
+Check(Catalog.Key(22500,true)=="22500:HQ" && Catalog.Key(99)=="99","cached and unknown item keys");
+
+// Exercise the dashboard calculations at the supported fleet limit, without rendering.
+var fullFleet=Enumerable.Range(1,10).ToDictionary(i=>(ulong)i,i=>new Group(1,
+    [new(1,90,90),new(2,90,100),new(3,90,200),new(4,90,300)]));
+var fullStock=fullFleet.Keys.ToDictionary(id=>id,id=>Sample(100));
+Func<uint,int?> lookup=id=>Catalog.Prices[id];
+void CheckDashboard()
+{
+    Check(Voyages.Total(fullFleet,fullStock,110,lookup)==505000,"ten FC inventory total");
+    foreach (var group in fullFleet.Values)
+        Check(Voyages.Ready(group,110)==2 && Voyages.Next(group,110)?.Id==3,"four boats per FC");
+}
+for (int warm=0;warm<500;warm++) CheckDashboard();
+for (int pass=1;pass<=3;pass++)
+{
+    const int iterations=2000;
+    var watch=System.Diagnostics.Stopwatch.StartNew();
+    long allocated=GC.GetAllocatedBytesForCurrentThread();
+    for (int step=0;step<iterations;step++) CheckDashboard();
+    long bytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+    watch.Stop();
+    Console.WriteLine($"Dashboard sample {pass}: {watch.Elapsed.TotalMicroseconds/iterations:F2} us, {bytes/(double)iterations:F1} B per 10 FC / 40 boats");
+}

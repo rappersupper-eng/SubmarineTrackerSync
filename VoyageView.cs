@@ -30,8 +30,20 @@ internal static class Voyages
     }
 
     internal static bool Collected(Group g,Boat b)=>b.Collected(g.Pickups?.GetValueOrDefault(b.Id)?.At);
-    internal static int Ready(Group g,long now)=>g.Boats.Count(b=>b.Return>0 && b.Return<=now && !Collected(g,b));
-    internal static Boat? Next(Group g,long now)=>g.Boats.Where(b=>b.Return>now).MinBy(b=>b.Return);
+    internal static int Ready(Group g,long now)
+    {
+        int count=0;
+        foreach (var boat in g.Boats)
+            if (boat.Return>0 && boat.Return<=now && !Collected(g,boat)) count++;
+        return count;
+    }
+    internal static Boat? Next(Group g,long now)
+    {
+        Boat? next=null;
+        foreach (var boat in g.Boats)
+            if (boat.Return>now && (next==null || boat.Return<next.Return) && !Collected(g,boat)) next=boat;
+        return next;
+    }
     internal static long? Total(Dictionary<ulong,Group> team,Dictionary<ulong,Stock>? stocks,long now,Func<uint,int?> price)
     {
         if (team.Count==0 || stocks==null) return null;

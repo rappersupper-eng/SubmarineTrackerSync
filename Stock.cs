@@ -11,7 +11,11 @@ internal static class Catalog
     };
     internal static readonly uint[] Materials=[10155,10373];
     internal static bool Tracked(uint id)=>Prices.ContainsKey(id)||Materials.Contains(id);
-    internal static string Key(uint id,bool hq=false)=>id.ToString(CultureInfo.InvariantCulture)+(hq?":HQ":"");
+    private static readonly Dictionary<uint,(string Normal,string High)> Keys=Prices.Keys.Concat(Materials)
+        .ToDictionary(id=>id,id=>(Format(id,false),Format(id,true)));
+    private static string Format(uint id,bool hq)=>id.ToString(CultureInfo.InvariantCulture)+(hq?":HQ":"");
+    internal static string Key(uint id,bool hq=false)=>Keys.TryGetValue(id,out var keys)
+        ? (hq?keys.High:keys.Normal) : Format(id,hq);
     internal static string Label(uint id,string? name)=>string.IsNullOrWhiteSpace(name)?$"Item #{id}":name;
 }
 
@@ -52,12 +56,23 @@ internal sealed class Stock
     public Dictionary<int,StockPage> Pages {get;set;}=new();
     public Dictionary<uint,int> Limits {get;set;}=new();
 
-    internal bool Confirmed(long now)=>Complete && At>0 && now-At is >=-5 and <=86400 &&
-        Pages.Count==5 && Enumerable.Range(1,5).All(i=>Pages.TryGetValue(i,out var p) && p.At==At &&
-        p.Revision==Pages[1].Revision && p.Member==Pages[1].Member);
-    internal int Count(uint id,bool hq=false)=>Pages.Values.Sum(p=>p.Items.GetValueOrDefault(Catalog.Key(id,hq)));
+    internal bool Confirmed(long now)
+    {
+        if (!Complete || At<=0 || now-At is <-5 or >86400 || Pages.Count!=5 ||
+            !Pages.TryGetValue(1,out var first) || first.At!=At || string.IsNullOrEmpty(first.Member) || first.Revision<=0) return false;
+        for (int i=2;i<=5;i++)
+            if (!Pages.TryGetValue(i,out var p) || p.At!=At || p.Revision!=first.Revision || p.Member!=first.Member) return false;
+        return true;
+    }
+    internal int Count(uint id,bool hq=false)
+    {
+        var key=Catalog.Key(id,hq);
+        int total=0;
+        foreach (var page in Pages.Values) total=checked(total+page.Items.GetValueOrDefault(key));
+        return total;
+    }
     internal int Material(uint id)=>Count(id)+Count(id,true);
-    internal bool Low(uint id,long now)=>Confirmed(now) && Material(id)<Limits.GetValueOrDefault(id);
+    internal bool Low(uint id,long now)=>Limits.TryGetValue(id,out var minimum) && minimum>0 && Confirmed(now) && Material(id)<minimum;
     internal long? Value(long now,Func<uint,int?> price)
     {
         if (!Confirmed(now)) return null;
@@ -65,9 +80,10 @@ internal sealed class Stock
         foreach (var id in Catalog.Prices.Keys)
         {
             if (Count(id,true)>0) return null;
-            if (Count(id)==0) continue;
+            var count=Count(id);
+            if (count==0) continue;
             if (price(id) is not int unit || unit!=Catalog.Prices[id]) return null;
-            total+=(long)Count(id)*unit;
+            total+=(long)count*unit;
         }
         return total;
     }
@@ -87,7 +103,7 @@ internal sealed class MaterialAlerts
             var key=(fc,id);
             if (stock.Limits.GetValueOrDefault(id)==0) { low[key]=false; continue; }
             if (!stock.Confirmed(now)) continue;
-            var below=stock.Low(id,now);
+            var below=stock.Material(id)<stock.Limits[id];
             if (below && low.TryGetValue(key,out var before) && !before) alerts.Add(key);
             low[key]=below;
         }
