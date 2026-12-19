@@ -19,6 +19,10 @@ public sealed class DepositRules
     public uint[] RowOrder=DefaultOrder();
     internal static uint[] DefaultOrder()=>[22503,22500,22501,22502];
 
+    // Immutable lookup for the 32 possible page sets. Recompute the mask on every settings change.
+    private static readonly int[][] PageSets=Enumerable.Range(0,32)
+        .Select(bits=>Enumerable.Range(1,5).Where(i=>(bits&(1<<(i-1)))!=0).ToArray()).ToArray();
+
     // Billing follows possible destinations, independently of the movement opt-in.
     internal int[] BillingPages()
     {
@@ -36,7 +40,7 @@ public sealed class DepositRules
             }
             mask|=tab==0?62:1<<tab;
         }
-        return Enumerable.Range(1,5).Where(i=>(mask&(1<<i))!=0).ToArray();
+        return PageSets[mask>>1];
     }
 
     internal bool ValidLayout()

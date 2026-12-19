@@ -64,15 +64,55 @@ internal sealed class Stock
             if (!Pages.TryGetValue(i,out var p) || p.At!=At || p.Revision!=first.Revision || p.Member!=first.Member) return false;
         return true;
     }
-    internal int Count(uint id,bool hq=false)
+    internal int Count(uint id,bool hq=false,int[]? scope=null)
     {
         var key=Catalog.Key(id,hq);
         int total=0;
+        if (scope!=null)
+        {
+            foreach (int i in scope) total=checked(total+Pages[i].Items.GetValueOrDefault(key));
+            return total;
+        }
         foreach (var page in Pages.Values) total=checked(total+page.Items.GetValueOrDefault(key));
         return total;
     }
     internal int Material(uint id)=>Count(id)+Count(id,true);
     internal bool Low(uint id,long now)=>Limits.TryGetValue(id,out var minimum) && minimum>0 && Confirmed(now) && Material(id)<minimum;
+    // A missing rule uses the original joint capture. An empty selection has no known value.
+    internal (long Oldest,long? Value) Sale(int[]? scope,long now,Func<uint,int?> price)
+    {
+        if (scope==null) return Confirmed(now)?(At,Value(now,price)):default;
+        if (scope.Length is <1 or >5) return default;
+        long oldest=long.MaxValue;
+        int previous=0;
+        bool verified=true;
+        Span<int> counts=stackalloc int[8];
+        counts.Clear();
+        foreach (int tab in scope)
+        {
+            if (tab<=previous || tab>5 || !Pages.TryGetValue(tab,out var page) || page?.Items==null ||
+                page.At<=0 || page.At<now-86400 || page.At>now+5 || page.Revision<=0 ||
+                page.Revision>Revision || string.IsNullOrEmpty(page.Member)) return default;
+            previous=tab;
+            oldest=Math.Min(oldest,page.At);
+            foreach (uint id in Catalog.Prices.Keys)
+            {
+                int n=page.Items.GetValueOrDefault(Catalog.Key(id));
+                int hq=page.Items.GetValueOrDefault(Catalog.Key(id,true));
+                if (n is <0 or >49950 || hq is <0 or >49950) return default;
+                if (hq!=0) verified=false;
+                counts[(int)id-22500]+=n;
+            }
+        }
+        long total=0;
+        foreach (var (id,unit) in Catalog.Prices)
+        {
+            int n=counts[(int)id-22500];
+            if (n>0 && price(id)!=unit) verified=false;
+            total+=(long)n*unit;
+        }
+        return (oldest,verified?total:null);
+    }
     internal long? Value(long now,Func<uint,int?> price)
     {
         if (!Confirmed(now)) return null;

@@ -189,8 +189,9 @@ Check(Voyages.Update(observations,ships,100) && observations.Count==1,"only acti
 Check(!Voyages.Update(observations,ships,150) && Voyages.Progress(observations,2,trip,150)==.5f,"stable progress");
 Check(Voyages.Progress(observations,3,trip,150)==null && Voyages.Ready(ships[2],100)==1,"FC isolation and harbor");
 Check(Voyages.Next(ships[2],150)==trip && Voyages.Next(ships[2],200)==null,"next arrival");
-Check(Voyages.Total(ships,new(){{2,Sample(110)}},110,id=>Catalog.Prices[id])==50500,"home valuation");
-Check(Voyages.Total(ships,new(),110,id=>Catalog.Prices[id])==null,"no missing stock as zero");
+var rowValues=new Dictionary<ulong,long>();
+Check(Voyages.Summary(ships,new(){{2,Sample(110)}},new(),110,id=>Catalog.Prices[id],rowValues)==(50500L,1),"home valuation");
+Check(Voyages.Summary(ships,new(),new(),110,id=>Catalog.Prices[id],rowValues)==(0L,0) && rowValues.Count==0,"missing stock");
 Check(Voyages.Update(observations,new(),150) && observations.Count==0,"clear revoked voyage");
 
 var loginGate=new LoginArrivals();
@@ -274,9 +275,30 @@ var fullFleet=Enumerable.Range(1,10).ToDictionary(i=>(ulong)i,i=>new Group(1,
     [new(1,90,90),new(2,90,100),new(3,90,200),new(4,90,300)]));
 var fullStock=fullFleet.Keys.ToDictionary(id=>id,id=>Sample(100));
 Func<uint,int?> lookup=id=>Catalog.Prices[id];
+var destinationRules=fullFleet.Keys.ToDictionary(id=>id,id=>new DepositRules{UseRows=true,FirstBox=4,SecondBox=5});
+{
+    var part=Sample(90,false);
+    part.Pages.Remove(3);
+    part.Pages[1].Items["22500:HQ"]=5;
+    part.Pages[5]=part.Pages[5] with {At=101,Member="other"};
+    Check(part.Sale([4,5],86500,lookup)==(100L,34500L) && !part.Low(10155,110),"unrelated tabs and independent materials");
+    Check(part.Sale([4,5],86501,lookup).Value==null && part.Sale([4,5],95,lookup).Value==null,"expiry and future");
+    Check(part.Sale([4,4],110,lookup).Value==null && part.Sale([],110,lookup).Value==null && part.Sale([3],110,lookup).Value==null,"invalid selections");
+    Check(part.Sale([4],110,id=>null).Value==null && part.Sale([1],110,lookup).Value==null,"HQ and price");
+    Check(part.Count(22500,false,[4,5])==0 && part.Count(22500,false,[2])==2,"quantity scope");
+    var two=new Dictionary<ulong,Stock>{{1,part},{2,Sample(110)}};
+    var changed=destinationRules[2];
+    changed.FirstBox=2;
+    Check(Voyages.Summary(fullFleet,two,destinationRules,110,lookup,rowValues)==(50500L,2) && rowValues[2]==16000,"partial by FC");
+    changed.FirstBox=3;
+    Check(Voyages.Summary(fullFleet,two,destinationRules,110,lookup,rowValues)==(34500L,2) && rowValues[2]==0,"known zero after edit");
+    changed.FirstBox=4;
+    Check(Voyages.Summary(fullFleet,null,destinationRules,110,lookup,rowValues)==(0L,0) && rowValues.Count==0,"offline clears rows");
+    Console.WriteLine("Scoped overview OK");
+}
 void CheckDashboard()
 {
-    Check(Voyages.Total(fullFleet,fullStock,110,lookup)==505000,"ten FC inventory total");
+    Check(Voyages.Summary(fullFleet,fullStock,destinationRules,110,lookup,rowValues)==(345000L,10),"ten FC inventory total");
     foreach (var group in fullFleet.Values)
         Check(Voyages.Ready(group,110)==2 && Voyages.Next(group,110)?.Id==3,"four boats per FC");
 }

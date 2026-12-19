@@ -118,14 +118,7 @@ public sealed partial class Plugin
             ImGui.TextUnformatted($"{loaded.Length}/5 Fächer • {DateTimeOffset.FromUnixTimeSeconds(stock.At).ToLocalTime():dd.MM.yyyy HH:mm:ss}");
             if (!confirmed)
             {
-                ImGui.TextUnformatted("Nicht aktuell. Keine Warnung oder Abrechnung aus diesem Stand.");
-                if (display!=null)
-                {
-                    var age=now-display.At>86400?"Veraltet":"Gespeichert";
-                    var value=display.Value(display.At,Price);
-                    ImGui.TextUnformatted($"{age} • letzter vollständiger Stand vom {DateTimeOffset.FromUnixTimeSeconds(display.At).ToLocalTime():dd.MM.yyyy HH:mm} • Beute {(value.HasValue?$"{value.Value:N0} Gil":"unbekannt")}");
-                }
-                else ImGui.TextUnformatted("Noch kein vollständiger Vergleichsstand.");
+                ImGui.TextUnformatted("Kein aktueller Vollbestand für Materialwarnungen.");
             }
             if (ImGui.TreeNode($"Fachdetails##{fc}"))
             {
@@ -138,7 +131,13 @@ public sealed partial class Plugin
                 ImGui.TreePop();
             }
         }
-        if (confirmed && ImGui.BeginTable($"goods{fc}",4,ImGuiTableFlags.RowBg|ImGuiTableFlags.SizingStretchProp))
+        var scope=config.ChestRules.GetValueOrDefault(fc)?.BillingPages();
+        var sale=stockOnline?stock.Sale(scope,now,Price):default;
+        var tabs=scope==null?"1–5 gemeinsam":scope.Length==0?"keine":string.Join(", ",scope);
+        ImGui.TextUnformatted($"Abrechnungsfächer • {tabs}");
+        if (sale.Oldest==0) ImGui.TextUnformatted("Beutewert offen • Loot-Ziele und aktuelle Fachstände prüfen.");
+        else ImGui.TextUnformatted($"Ältester Fachstand • {DateTimeOffset.FromUnixTimeSeconds(sale.Oldest).ToLocalTime():dd.MM.yyyy HH:mm}");
+        if (sale.Oldest>0 && ImGui.BeginTable($"goods{fc}",4,ImGuiTableFlags.RowBg|ImGuiTableFlags.SizingStretchProp))
         {
             ImGui.TableSetupColumn("Beute",ImGuiTableColumnFlags.WidthStretch,2.4f);
             ImGui.TableSetupColumn("Menge");
@@ -148,8 +147,8 @@ public sealed partial class Plugin
             foreach (var id in Catalog.Prices.Keys)
             {
                 var price=Price(id);
-                var count=stock.Count(id);
-                var hq=stock.Count(id,true);
+                var count=stock.Count(id,false,scope);
+                var hq=stock.Count(id,true,scope);
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn(); ImGui.TextUnformatted(ItemName(id));
                 ImGui.TableNextColumn(); ImGui.TextUnformatted(hq==0?$"{count}":$"{count} + {hq} HQ");
@@ -157,7 +156,7 @@ public sealed partial class Plugin
                 ImGui.TableNextColumn(); ImGui.TextUnformatted(price.HasValue && hq==0?((long)count*price.Value).ToString("N0"):"–");
             }
             ImGui.EndTable();
-            var value=stock.Value(now,Price);
+            var value=sale.Value;
             ImGui.TextUnformatted(value.HasValue?$"Beutewert • {value.Value:N0} Gil":"Beutewert offen • Preis oder Qualität prüfen");
         }
         ImGui.Separator();

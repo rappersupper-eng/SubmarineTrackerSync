@@ -4,6 +4,7 @@ namespace SubmarineTrackerSync;
 
 public sealed partial class Plugin
 {
+    private readonly Dictionary<ulong,long> companyValues=new();
     private int sortBy=3;
     private bool reverse;
     private void Tile(Page target,string title,string value,float width)
@@ -64,12 +65,13 @@ public sealed partial class Plugin
         Tile(Page.Boats,"Nächste Rückkehr",next==null?"–":Time(next.Return,now),width);
         ImGui.Spacing();
         Heading("Flottenstatus");
+        var total=Voyages.Summary(groups,stockOnline?state.Inventory:null,config.ChestRules,now,Price,companyValues);
         if (groups.Count==0) Hint("Keine FC zugewiesen.");
         else SummaryTable(groups,now);
         ImGui.Spacing();
         var half=(ImGui.GetContentRegionAvail().X-gap)/2;
-        var total=stockOnline?Voyages.Total(groups,state.Inventory,now,Price):null;
-        Tile(Page.Storage,"Lagerwert",total.HasValue?$"{total:N0} Gil":"Unvollständig",half);
+        var caption=total.Known>0 && total.Known<groups.Count?$"Lagerwert • Teilsumme ({total.Known}/{groups.Count} FCs)":"Lagerwert";
+        Tile(Page.Storage,caption,total.Known>0?$"{total.Amount:N0} Gil":"Unvollständig",half);
         ImGui.SameLine();
         Tile(Page.Pay,"Offene Auszahlungen",stockOnline && state.Ledger!=null?$"{state.Ledger.Due:N0} Gil":"–",half);
         StockWarnings();
@@ -86,18 +88,21 @@ public sealed partial class Plugin
     }
     private void SummaryTable(Dictionary<ulong,Group> groups,long now)
     {
-        var wide=ImGui.GetContentRegionAvail().X>=35*Unit;
-        if (!ImGui.BeginTable("summary",wide?5:4,ImGuiTableFlags.RowBg|ImGuiTableFlags.BordersInnerH)) return;
+        var wide=ImGui.GetContentRegionAvail().X>=46*Unit;
+        var progress=ImGui.GetContentRegionAvail().X>=37*Unit;
+        if (!ImGui.BeginTable("summary",wide?6:progress?5:4,ImGuiTableFlags.RowBg|ImGuiTableFlags.BordersInnerH)) return;
         ImGui.TableSetupColumn("FC",ImGuiTableColumnFlags.WidthStretch,1.2f);
         ImGui.TableSetupColumn("Bereit",ImGuiTableColumnFlags.WidthFixed,4.4f*Unit);
         if (wide) ImGui.TableSetupColumn("Status",ImGuiTableColumnFlags.WidthFixed,6.6f*Unit);
-        ImGui.TableSetupColumn("Fortschritt",ImGuiTableColumnFlags.WidthStretch,1);
+        if (progress) ImGui.TableSetupColumn("Fortschritt",ImGuiTableColumnFlags.WidthStretch,1);
         ImGui.TableSetupColumn("Rückkehr",ImGuiTableColumnFlags.WidthFixed,6.4f*Unit);
+        ImGui.TableSetupColumn("Lagerwert",ImGuiTableColumnFlags.WidthFixed,10*Unit);
         ImGui.TableNextRow();
         SortLabel(0,"FC"); SortLabel(1,"Bereit");
         if (wide) SortLabel(2,"Status");
-        ImGui.TableNextColumn(); Hint("Fortschritt");
+        if (progress) { ImGui.TableNextColumn(); Hint("Fortschritt"); }
         SortLabel(3,"Rückkehr");
+        ImGui.TableNextColumn(); Hint("Lagerwert");
         var rows=groups.Select(kv=>(Id:kv.Key,G:kv.Value,Name:Label(kv.Key,kv.Value),Ready:Voyages.Ready(kv.Value,now),Next:Voyages.Next(kv.Value,now)));
         var sorted=sortBy switch
         {
@@ -121,9 +126,13 @@ public sealed partial class Plugin
                 ImGui.TableNextColumn();
                 Tint(r.Ready>0?config.ReadyColor:r.Next!=null?Accent:Muted,r.Ready>0?"Bereit":r.Next!=null?"Unterwegs":"Im Hafen");
             }
-            ImGui.TableNextColumn();
-            if (r.Next!=null) ProgressBar(r.Id,r.Next,now); else Hint("–");
+            if (progress)
+            {
+                ImGui.TableNextColumn();
+                if (r.Next!=null) ProgressBar(r.Id,r.Next,now); else Hint("–");
+            }
             ImGui.TableNextColumn(); Line(r.Next==null?"–":Time(r.Next.Return,now));
+            ImGui.TableNextColumn(); Line(companyValues.TryGetValue(r.Id,out var value)?$"{value:N0} Gil":"–");
         }
         ImGui.EndTable();
     }

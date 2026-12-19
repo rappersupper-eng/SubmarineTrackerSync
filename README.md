@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.25** · Übersicht und Lager verwenden die Loot-Fächer jeder FC. Bei fehlenden Werten zeigt die Übersicht eine gekennzeichnete Teilsumme.
+
 **0.7.24** · Abrechnung nach den Loot-Zielen jeder FC. Benötigt [Migration 008](Supabase/migrations/008_loot_pages.sql).
 
 **Version 0.7.23.102** · [Vorhandene Beute einlagern](AUTOMATISIERUNG.md#vorhandene-beute-einlagern)

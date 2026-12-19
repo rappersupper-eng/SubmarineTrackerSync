@@ -44,16 +44,21 @@ internal static class Voyages
             if (boat.Return>now && (next==null || boat.Return<next.Return) && !Collected(g,boat)) next=boat;
         return next;
     }
-    internal static long? Total(Dictionary<ulong,Group> team,Dictionary<ulong,Stock>? stocks,long now,Func<uint,int?> price)
+    internal static (long Amount,int Known) Summary(Dictionary<ulong,Group> team,Dictionary<ulong,Stock>? stocks,
+        Dictionary<ulong,DepositRules> rules,long now,Func<uint,int?> price,Dictionary<ulong,long> values)
     {
-        if (team.Count==0 || stocks==null) return null;
+        values.Clear();
         long total=0;
+        if (stocks!=null)
         foreach (var id in team.Keys)
         {
-            if (stocks.GetValueOrDefault(id)?.Value(now,price) is not long value) return null;
+            if (!stocks.TryGetValue(id,out var stock) || stock==null) continue;
+            var scope=rules.GetValueOrDefault(id)?.BillingPages();
+            if (stock.Sale(scope,now,price).Value is not long value) continue;
+            values[id]=value;
             total+=value;
         }
-        return total;
+        return (total,values.Count);
     }
 }
 
