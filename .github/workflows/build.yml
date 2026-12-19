@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [test/chest-0.7.3]
+    branches: [test/recheck-0.7.3.55]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
 jobs:
   roles:
     runs-on: ubuntu-latest
@@ -49,7 +50,7 @@ jobs:
         run: |
           $prefix = ([xml](Get-Content SubmarineTrackerSync.csproj -Raw)).Project.PropertyGroup.VersionPrefix
           if ($prefix -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VersionPrefix' }
-          "PLUGIN_VERSION=$prefix.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+          "PLUGIN_VERSION=$prefix.55" >> $env:GITHUB_ENV
       - name: Test timer merge and connection status
         run: dotnet run --project tests/TimerTests.csproj -c Release
       - name: Repeat checks with optimized JIT from first invocation
@@ -62,22 +63,24 @@ jobs:
           Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/stg/latest.zip -OutFile "$env:RUNNER_TEMP/dalamud.zip"
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
-          dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: SubmarineTrackerSync
-          path: output/
-          if-no-files-found: error
-
-      - name: Verify package without publishing
+          dotnet build SubmarineTrackerSync.csproj -warnaserror -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
+      - name: Verify original build 55 against pinned artifact digest
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $archive = "$env:RUNNER_TEMP/build55.zip"
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17306479236/zip" > $archive
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne '1da73ac67b6cc3d99a556ae708fe6ff66a161e29c4051176043541c6695fdad5') { throw 'Unexpected build 55 archive' }
+          Expand-Archive $archive "$env:RUNNER_TEMP/original"
           $name = 'SubmarineTrackerSync'
-          $zip = "output/$name/latest.zip"
+          $zip = "$env:RUNNER_TEMP/original/$name/latest.zip"
           Expand-Archive $zip "$env:RUNNER_TEMP/package"
           $dir = "$env:RUNNER_TEMP/package"
           $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
-          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
-          Write-Host "Verified package $version"
+          if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne '0.7.3.55' -or $m.DalamudApiLevel -ne 15) { throw "Package identity mismatch: $version" }
+          if ((Get-FileHash "$dir/$name.dll").Hash -ne (Get-FileHash "$env:RUNNER_TEMP/original/$name.dll").Hash) { throw 'Packaged DLL mismatch' }
+          Get-ChildItem $dir -File -Recurse | ForEach-Object { Write-Host "Package entry $($_.Name) $($_.Length)" }
+          Write-Host "Verified package $version SHA256 $((Get-FileHash $zip).Hash)"
