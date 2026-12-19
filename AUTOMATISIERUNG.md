@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.20.95
+# Automatisierungszentrale · Entwicklung 0.7.21
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -27,9 +27,15 @@ Fehlt die Tür nach Ankunft, wartet der Tracker zunächst bis zu 2,5 Sekunden au
 
 Wenn vnavmesh keine Route findet oder noch lädt, kann der Tracker einen in Lifestream gespeicherten Weg zum Gildenhaus nutzen. Charakter, Wohngebiet, Bezirk, Grundstück sowie Start und Ziel müssen passen. Private Wege werden abgelehnt. Nach beendeter Wegsuche ohne Bewegung fordert der Tracker bei Abbruch die Freigabe der Gilde an. Im Verlauf unter /sauto steht der konkrete Ablehnungsgrund.
 
+## Unterwegs trotz altem Timer
+
+Zeigt AutoRetainer eine abgelaufene Reise, während das Team eine zukünftige Rückkehr meldet, zählt der Tracker das Boot unter folgenden Bedingungen als unterwegs. Entweder bestätigt die Werkstatt die Teamzeit oder es fehlen Werkstattdaten und ein neuer Teamabruf bestätigt die zukünftige Fahrt. Im zweiten Fall müssen Name und Registrierungs-ID eindeutig übereinstimmen und der lokale Tracker muss dieselbe abgelaufene Zeit wie AutoRetainer ohne vermerkte Abholung melden.
+
+Nur wenn mindestens ein anderes aktiviertes Boot die Fälligkeitsprüfung besteht, darf der Tracker das Pult öffnen. Ein Sprung des alten Timers auf die bereits bekannte zukünftige Zeit zählt nicht als erneute Entsendung. Die Bootsauswahl in AutoRetainer bleibt unverändert. AutoRetainer steuert die Bearbeitung am Pult eigenständig.
+
 ## Pultfreigabe und Anreise
 
-Der Tracker gleicht aktivierte U-Boote mit Teamdaten, dem lokalen SubmarineTracker und bereits geladenen Werkstattdaten ab. Er kann abweichende Anzeigenamen über die Registrierungs-ID zuordnen. Eine ältere Rückkehrzeit in AutoRetainer wird nur akzeptiert, wenn die Werkstatt und das Team die gleiche bereits fällige Fahrt bestätigen. Bei Konflikten aktualisiert er den Teamstand einmal. Widersprüchliche Zuordnungen oder eine bereits gemeldete Abholung sperren die Übergabe. Im Verlauf steht der Grund.
+Der Tracker gleicht aktivierte U-Boote mit Teamdaten, dem lokalen SubmarineTracker und bereits geladenen Werkstattdaten ab. Er kann abweichende Anzeigenamen über die Registrierungs-ID zuordnen. Für ein fälliges Boot wird eine ältere Rückkehrzeit in AutoRetainer nur akzeptiert, wenn die Werkstatt und das Team die gleiche bereits fällige Fahrt bestätigen. Bei Konflikten aktualisiert er den Teamstand einmal. Widersprüchliche Zuordnungen oder eine bereits gemeldete Abholung sperren die Übergabe. Im Verlauf steht der Grund.
 
 Bricht die Vorprüfung nach abgeschlossener Bewegung vor der Übergabe ab, fordert der Tracker die Freigabe der eigenen Reservierung an. Bei unbestätigten Aktionen gilt weiterhin die Schutzfrist. Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
 

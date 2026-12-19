@@ -472,7 +472,7 @@ public sealed partial class Plugin
             VesselBatch prepared;
             try
             {
-                prepared=VesselBatch.Prepare(snapshot,group,utc,state.Local.GetValueOrDefault(route.Fc),ReadWorkshopFleet());
+                prepared=VesselBatch.Prepare(snapshot,group,utc,state.Local.GetValueOrDefault(route.Fc),ReadWorkshopFleet(),run.FleetRefresh);
             }
             catch(VesselConflict ex) when(!run.FleetRefresh)
             {
@@ -493,6 +493,7 @@ public sealed partial class Plugin
                 run.Loot=new(bags);
             }
             if(!Permit(AutomationAction.Werkstattpult)) return;
+            foreach(var notice in prepared.Sailing) safety.Note(notice);
             run.Batch=prepared;
             run.OpenBy=now+15000;
             run.Status="Öffnen angefordert • warte auf Pultmenü oder AutoRetainer";

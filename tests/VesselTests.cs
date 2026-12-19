@@ -60,6 +60,7 @@ internal static class VesselTests
         Conflict(local with {Pickups=new(){[1]=new(80,"a","b")}},local,local,80,"Abholung");
         Conflict(local with {Labels=new(){[1]="TestVessel",[2]="TestVessel"}},local,null,80,"mehrfach");
         Console.WriteLine("Reconcile OK: aliases, registrations, expired cache, mismatched times, duplicate labels, prior pickup");
+        CheckSailing();
         var input=Sample();
         var batch=VesselBatch.Prepare(input,fleet,100);
         if(batch.Count!=2 || batch.Pending(input,101).Length!=2) throw new Exception("Selection");
@@ -79,6 +80,47 @@ internal static class VesselTests
             throw new Exception("Discard plan");
         Measure();
         Console.WriteLine("Voyage checks passed");
+    }
+
+    private static void CheckSailing()
+    {
+        static uint Stamp(int day,int hour,int min,int sec)=>
+            (uint)new DateTimeOffset(2026,12,day,hour,min,sec,TimeSpan.FromHours(1)).ToUnixTimeSeconds();
+        var old=Stamp(12,21,50,0);
+        var now=Stamp(19,15,55,0);
+        var future=Stamp(20,1,55,0);
+        var team=new Group(3,[new(1,1,future),new(2,1,now-30)],new(){[1]="TestSub",[2]="B"});
+        var local=team with {Boats=[new(1,1,old),team.Boats[1]]};
+        var s=new VesselSnapshot
+        {
+            EnabledAirships=[], EnabledSubs=["TestSub","B"],
+            OfflineSubmarineData=[new(){Name="TestSub",ReturnTime=old},new(){Name="B",ReturnTime=now-30}],
+            AdditionalSubmarineData=new(){["TestSub"]=new(){VesselBehavior=1},["B"]=new(){VesselBehavior=1}}
+        };
+        void Block(Group g,Group? stored,Group? live=null,bool refresh=true)
+        {
+            try { VesselBatch.Prepare(s,g,now,stored,live,refresh); }
+            catch(InvalidOperationException) { return; }
+            throw new Exception("Unverified future voyage permitted");
+        }
+        Block(team,local,null,false);
+        Block(team,null);
+        Block(team,local,local);
+        Block(team,local with {Labels=new(){[2]="TestSub"}});
+        Block(team,local with {Boats=[new(1,1,old+1),local.Boats[1]]});
+        Block(team with {Pickups=new(){[2]=new(now,"a","b")}},local);
+        Block(team with {Boats=[new(1,1,now-1),team.Boats[1]]},local);
+        var result=VesselBatch.Prepare(s,team,now,local,null,true);
+        if(result.Count!=1 || result.Sailing.Count!=1 || !result.Pending(s,now).SequenceEqual(new[]{"B"}) ||
+           VesselBatch.Prepare(s,team,now,local,team).Count!=1) throw new Exception("Wrong due selection");
+        s.OfflineSubmarineData[0].ReturnTime=future;
+        if(result.Pending(s,now).Length!=1) throw new Exception("Cache refresh counted as resend");
+        s.OfflineSubmarineData[1].ReturnTime=now+500;
+        if(result.Pending(s,now).Length!=0) throw new Exception("Actual resend missing");
+        s.EnabledSubs=["TestSub"];
+        s.OfflineSubmarineData[0].ReturnTime=old;
+        Block(team,local);
+        Console.WriteLine("Sailing OK: TestSub, refreshed team, one due, future excluded, zero due, identity and pickup guards");
     }
 
     private static void Measure()

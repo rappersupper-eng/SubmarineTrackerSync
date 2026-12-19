@@ -27,6 +27,8 @@ internal sealed class VesselBatch
 {
     private readonly Dictionary<string,uint> due=new(StringComparer.Ordinal);
     internal int Count=>due.Count;
+    private readonly List<string> sailing=[];
+    internal IReadOnlyList<string> Sailing=>sailing;
     private static bool Same(string? left,string right)=>string.Equals(left?.Trim().Normalize(),right.Trim().Normalize(),StringComparison.OrdinalIgnoreCase);
     private static Boat? Named(Group? g,string name,string source)
     {
@@ -41,7 +43,7 @@ internal sealed class VesselBatch
         return match;
     }
     private static string Time(uint? t)=>t is null or 0?"–":DateTimeOffset.FromUnixTimeSeconds(t.Value).ToLocalTime().ToString("dd.MM. HH:mm:ss");
-    internal static VesselBatch Prepare(VesselSnapshot s,Group group,long utc,Group? local=null,Group? workshop=null)
+    internal static VesselBatch Prepare(VesselSnapshot s,Group group,long utc,Group? local=null,Group? workshop=null,bool refreshed=false)
     {
         if (s.EnabledAirships is not { Count:0 })
             throw new InvalidOperationException("Luftschiffe in AutoRetainer deaktivieren und Auswahl prüfen.");
@@ -74,6 +76,16 @@ internal sealed class VesselBatch
                 throw new VesselConflict($"{name} • Die Werkstatt meldet einen anderen Namen für Registrierung {id}.");
             // Never use an offline timer as evidence against a newer voyage or a confirmed pickup.
             bool confirmed=current!=null && current.Return==boat.Return && boat.Return!=0;
+            // Only a new team read can supersede an expired offline cache without live data.
+            // A future voyage never enters due or counts as a successful resend.
+            bool expiredCache=refreshed && workshop==null && team!=null && tracker!=null &&
+                stored?.Return==timer && timer<=utc && !Voyages.Collected(local!,tracker);
+            if(boat.Return>utc && timer<=utc && (confirmed || expiredCache) &&
+               (stored==null || stored.Return<=boat.Return))
+            {
+                batch.sailing.Add($"{name} • laut Team unterwegs bis {Time(boat.Return)} • nicht als fällig gezählt");
+                continue;
+            }
             if(boat.Return==0 || current!=null && !confirmed || stored!=null && stored.Return>boat.Return ||
                team==null && !confirmed && tracker?.Return!=boat.Return ||
                timer!=boat.Return && !(confirmed && timer<boat.Return && boat.Return<=utc))
@@ -81,7 +93,8 @@ internal sealed class VesselBatch
             timer=boat.Return;
             if (timer<=utc) batch.due.Add(name,timer);
         }
-        if (batch.Count==0) throw new InvalidOperationException("Kein aktiviertes U-Boot ist fällig.");
+        if (batch.Count==0) throw new InvalidOperationException(batch.sailing.Count==0 ?
+            "Kein aktiviertes U-Boot ist fällig." : "Kein aktiviertes U-Boot ist fällig. "+string.Join(" | ",batch.sailing));
         return batch;
     }
 
