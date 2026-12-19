@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Testversion 0.7.5** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Der Testzweig veröffentlicht keine Updates.
+**Version 0.7.5.64** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Die automatisierten Tests wurden bestanden. Ein Praxistest in FFXIV steht noch aus.
 
 **Version 0.7.4.60** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Aktiviere die Option für jede gewünschte FC unter **/sauto → Einlagerung einrichten**.
 

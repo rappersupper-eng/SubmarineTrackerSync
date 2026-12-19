@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Testversion 0.7.5
+# Automatisierungszentrale · Version 0.7.5.64
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
