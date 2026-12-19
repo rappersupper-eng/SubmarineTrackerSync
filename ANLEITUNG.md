@@ -79,6 +79,7 @@ Die Leitung kann unter dem jeweiligen Mitglied **Zum Offizier ernennen**, **Zum 
 | **Verwaltung** · `/sadmin` | Bearbeite Anfragen, Rollen und FC-Zuweisungen. Ohne Verwaltungsrechte führt der Befehl zur Teamseite. |
 | **Overlay** | Wähle Spalten, Größe, Position, Deckkraft und Timerfarben. |
 | **Benachrichtigungen** | Schalte einzelne Meldungen für deinen Spielchat ein oder aus. |
+| [**Automatisierung**](AUTOMATISIERUNG.md) · `/sauto` | Prüfe die drei Zusatzplugins, öffne die Schnellinstallation und ordne deinen registrierten Charakter der aktiven FC zu. |
 | **Einstellungen** | Ändere Anzeigenamen, Akzentfarbe, Abrufintervalle und Verbindung. |
 
 **Flottenstatus sortieren.** Klicke in der Übersicht auf **FC**, **Bereit** oder **Rückkehr**. Ein weiterer Klick kehrt die Reihenfolge um. In breiten Fenstern steht zusätzlich **Status** zur Verfügung. Ein Klick auf eine FC-Zeile öffnet die entsprechende Gruppe unter **U-Boote**.

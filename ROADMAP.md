@@ -32,7 +32,10 @@ Für das Plugin und das separate Windows-Programm durchführen. Die Projekte und
 2. **Fehler beheben und Leistung optimieren.** Befunde nach Auswirkung priorisieren. Datenverlust und falsche Abrechnungen zuerst behandeln. Datenbankzugriffe, wiederholte Berechnungen, UI-Aktualisierungen und Hintergrundarbeit anhand der Messwerte verbessern.
 3. **Vollständig nachtesten und vergleichen.** Alle Prüfungen wiederholen, einschließlich Langzeitbetrieb, Verbindungsabbrüchen, Neustarts und mehreren Geräten. Vorher-Nachher-Werte, offene Fehler und ausstehende Spiel- oder Windows-Tests dokumentieren. Weitere Durchläufe bei Rückfällen oder ungeklärten Befunden einplanen.
 
-## Darauffolgender Schritt · Automatisierung im Plugin
+## Automatisierung im Plugin
+
+- [x] [Automatisierungszentrale](AUTOMATISIERUNG.md) mit Installationsprüfung, Schnellinstallation über Dalamud, optionaler Schnittstellenprüfung und lokaler FC-Zuordnung umsetzen.
+- [ ] Im Spiel fehlende, deaktivierte und neu geladene Zusatzplugins sowie die Installationssuche, Charakterwechsel und FC-Zuordnung prüfen.
 
 - [ ] Gewünschte Spielabläufe, manuelle Bestätigungen und Abbruchbedingungen festlegen.
 - [ ] Einbindung von **Lifestream** und **vnavmesh** prüfen. Verfügbare Schnittstellen, Versionsverträglichkeit und Verhalten bei fehlenden oder deaktivierten Plugins erfassen.

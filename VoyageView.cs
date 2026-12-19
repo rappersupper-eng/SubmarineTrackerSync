@@ -1,6 +1,6 @@
 namespace SubmarineTrackerSync;
 
-internal enum Page { Home,Boats,Storage,Pay,Team,Admin,Overlay,Alerts,Settings }
+internal enum Page { Home,Boats,Storage,Pay,Team,Admin,Overlay,Alerts,Settings,Automation }
 
 internal static class Voyages
 {
