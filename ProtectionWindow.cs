@@ -26,35 +26,23 @@ public sealed partial class Plugin
     {
         preview.Clear();
         if(state==null) return;
-        var queue=new DepositQueue();
-        queue.Start(fc,deposit && allReady,state.Team,config.AutomationCharacters,config.ChestRules,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         ulong current=automationPlayer.ContentId;
-        do
+        if(!state.Team.TryGetValue(fc,out var g) || !RouteAllowed(fc,cid))
+        { preview.Add($"FC {fc} • Freigabe fehlt"); return; }
+        preview.Add($"{Label(fc,g)} • {Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())} bereit • "+
+            (current==cid?"aktueller Charakter":"Charakterwechsel")+" → Gildenhaus → Werkstatt");
+        if(vessels) preview.Add($"Mindestens {config.MinimumFreeSlots} freie Plätze prüfen → Pult → AutoRetainer prüfen lassen, reparieren und entsenden");
+        if(deposit && config.ChestRules.TryGetValue(fc,out var rules))
         {
-            if(!state.Team.TryGetValue(fc,out var g) || !RouteAllowed(fc,cid))
-            { preview.Add($"FC {fc} • Freigabe fehlt"); continue; }
-            preview.Add($"{Label(fc,g)} • {Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())} bereit • "+
-                (current==cid?"aktueller Charakter":"Charakterwechsel")+" → Gildenhaus → Werkstatt");
-            if(vessels) preview.Add($"Mindestens {config.MinimumFreeSlots} freie Plätze prüfen → Pult → AutoRetainer prüfen lassen, reparieren und entsenden");
-            if(deposit && config.ChestRules.TryGetValue(fc,out var rules))
+            preview.Add(rules.OnlyNew?"Truhe • nur Zuwachs seit Pultöffnung":"Truhe • auch vorhandene Beute");
+            foreach(var id in Catalog.Prices.Keys.Order())
             {
-                preview.Add(rules.OnlyNew?"Truhe • nur Zuwachs seit Pultöffnung":"Truhe • auch vorhandene Beute");
-                foreach(var id in Catalog.Prices.Keys.Order())
-                {
-                    int tab=rules.Tab(id);
-                    if(tab<0) continue;
-                    var (start,end)=rules.UseRows?rules.Range(id):(0,0);
-                    preview.Add(ItemName(id)+" → "+(tab==0?"Auto":$"Fach {tab}")+
-                        (rules.UseRows?$" • Zeilen {start/5+1}–{end/5}":""));
-                }
+                int tab=rules.Tab(id);
+                if(tab<0) continue;
+                var (start,end)=rules.UseRows?rules.Range(id):(0,0);
+                preview.Add(ItemName(id)+" → "+(tab==0?"Auto":$"Fach {tab}")+
+                    (rules.UseRows?$" • Zeilen {start/5+1}–{end/5}":""));
             }
-            current=cid;
-        } while(Next());
-        bool Next()
-        {
-            if(!queue.Take(out var item)) return false;
-            (fc,cid)=item;
-            return true;
         }
     }
 
@@ -63,11 +51,10 @@ public sealed partial class Plugin
         if(ImGui.Checkbox("Simulation • nur Ablauf anzeigen",ref simulate))
         {
             preview.Clear();
-            allReady=false;
         }
         if(simulate)
         {
-            Hint("Startknöpfe erstellen nur eine Vorschau. Beute, freie Plätze, Gildensperre und Erreichbarkeit bleiben ungeprüft.");
+            Hint("Live-Start im Overlay gesperrt. Wähle unten eine Vorschau. Beute, freie Plätze, Gildensperre und Erreichbarkeit bleiben ungeprüft.");
             foreach(var line in preview) Hint(line);
         }
         if(ImGui.SliderInt("Freie Plätze vor Pultöffnung",ref config.MinimumFreeSlots,1,140))

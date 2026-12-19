@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**Entwicklung 0.7.10** · Manueller Start ausschließlich im Overlay ( `/sus` ) pro FC. Keine automatischen Folgeaufträge.
+
 **Version 0.7.9.69** · [Diagnose](AUTOMATISIERUNG.md#diagnose-ab-079) · [Flottenanalyse](AUTOMATISIERUNG.md#flottenanalyse-ab-078) · [Einlagerung](AUTOMATISIERUNG.md#einlagerung-ab-077) · [Schutzfunktionen und Simulation](AUTOMATISIERUNG.md#schutzfunktionen). Echte Automatisierungsaufträge setzen [Migration 007](Supabase/migrations/007_automation.sql) voraus.
 
 **Version 0.7.5.64** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Die automatisierten Tests wurden bestanden. Ein Praxistest in FFXIV steht noch aus.
@@ -52,7 +54,7 @@ Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. 
 | Befehl | Funktion |
 | --- | --- |
 | `/sm` oder `/stsync` | Hauptfenster öffnen |
-| `/sauto` | Zusatzplugins prüfen, Charakter zuordnen und Werkstattreise starten |
+| `/sauto` | Zusatzplugins prüfen, Charakter zuordnen und Overlay-Auftrag konfigurieren |
 | `/sauto stop` | Notstopp mit Startsperre, sofern der Kurzbefehl registriert wurde |
 | `/sadmin` | Verwaltung im Hauptfenster öffnen, abhängig von deinen Rechten |
 | `/slager` | Lager und Mindestbestände anzeigen |
@@ -66,6 +68,6 @@ Unter **/sm → Overlay → Beim Spielstart nach dem ersten Sync öffnen** legst
 
 Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder sehen den aktualisierten Stand nach ihrem nächsten erfolgreichen Abruf. Die Datenbank des Originaltrackers wird nur gelesen.
 
-Mit den eingerichteten Zusatzplugins kannst du Abholung, Reparatur defekter Teile, Entsendung und Einlagerung pro FC starten. Entnahme, Verkauf und Gil-Übergabe erledigt ihr selbst. Bestätigt die Auszahlung erst nach der Übergabe.
+Mit den eingerichteten Zusatzplugins kannst du Abholung, Reparatur defekter Teile, Entsendung und Einlagerung im Overlay pro FC starten. Entnahme, Verkauf und Gil-Übergabe erledigt ihr selbst. Bestätigt die Auszahlung erst nach der Übergabe.
 
 Für Version 0.7.4.60 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50483834179) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.

@@ -66,7 +66,6 @@ public sealed partial class Plugin
         travelNotice=message;
         if(message!="")
         {
-            chestQueue.Clear();
             if(run.Chest?.Pending!=null)
             {
                 if(safety.Running) safety.Fail(SafetyFault.Bestätigung,true);

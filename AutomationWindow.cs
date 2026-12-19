@@ -10,6 +10,8 @@ namespace SubmarineTrackerSync;
 public partial class Config
 {
     public bool AutomationChecksEnabled;
+    // 0 = full FC action, 1 = boats only, 2 = travel only.
+    public Dictionary<ulong,int> OverlayModes=new();
     // Local hints only. Never used as an authorization or sent to the team.
     public Dictionary<ulong,ulong> AutomationCharacters=new();
 }
@@ -159,7 +161,7 @@ public sealed partial class Plugin
     private void AutomationBody()
     {
         Heading("Werkstatt, U-Boote und Gildentruhe");
-        Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
+        Hint("Start nur im Overlay (/sus) bei der gewünschten FC. Charakterwechsel und Teleportkosten möglich.");
         DrawTrip();
         if(!AutomationRunning && config.LastRound!="") Hint(config.LastRound);
         if(config.TransferHistory.Count!=0 && ImGui.CollapsingHeader("Bestätigte Einlagerungen • lokal"))
@@ -236,8 +238,8 @@ public sealed partial class Plugin
             Hint("Reise mit AutoRetainer und Lifestream. Bei einem Wechsel wird der aktuelle Charakter abgemeldet. vnavmesh bleibt optional.");
             Hint("U-Boot-Auftrag öffnet das Pult. AutoRetainer bearbeitet alle aktivierten fälligen Boote nach Plan und repariert defekte Teile.");
             Hint("Zum Pult bei Bedarf mit vnavmesh. Laufende Pultaktionen in AutoRetainer stoppen.");
-            ImGui.Checkbox("Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten",ref allReady);
-            Hint("Nur mit dem Einlagerungsknopf. Die Runde nutzt je FC die gewählte Beuteregel.");
+            if(ImGui.Button("Overlay anzeigen (/sus)")) overlay=true;
+            Hint("Jeder Klick auf Start gilt nur für die gewählte FC. Rückkehrmeldungen starten keinen Auftrag.");
             if(chestLog.Count>0 && ImGui.CollapsingHeader("Einlagerungsprotokoll"))
                 foreach(var entry in chestLog.Reverse()) Hint(entry);
             foreach (var (id,g) in state.Team)
@@ -248,14 +250,23 @@ public sealed partial class Plugin
                 Line($"{Label(id,g)}   •   {count}/{g.Boats.Length} bereit   •   "+
                     (id==fc?"aktive FC":target!=0?"zugeordnet":"offen"));
                 DrawChestRules(id);
-                if (target==0 || count==0 || InDuty) continue;
-                string prefix=simulate?"Vorschau • ":"";
-                string action=target==checkedCharacter?"Zur Werkstatt":"Charakter wechseln und zur Werkstatt";
-                if (ImGui.Button($"{prefix}{action}##travel{id}")) { BeginTrip(id,target); return; }
-                if (ImGui.Button($"{prefix}Abholen, reparieren und entsenden##vessels{id}")) { BeginTrip(id,target,true); return; }
-                if(config.ChestRules.GetValueOrDefault(id)?.Enabled==true &&
-                    ImGui.Button($"{prefix}Abholen, reparieren, entsenden und einlagern##storage{id}"))
-                { StartStorageRoute(id,target); return; }
+                int mode=config.OverlayModes.GetValueOrDefault(id);
+                bool storage=config.ChestRules.GetValueOrDefault(id)?.Enabled==true;
+                if(ImGui.BeginCombo($"Overlay-Auftrag##mode{id}",ModeText(mode,storage)))
+                {
+                    for(int option=0;option<3;option++)
+                    {
+                        if(ImGui.Selectable(ModeText(option,storage),mode==option))
+                        {
+                            config.OverlayModes[id]=mode=option;
+                            preview.Clear();
+                            SaveSafety();
+                        }
+                    }
+                    ImGui.EndCombo();
+                }
+                if(simulate && target!=0 && count>0 && !InDuty && ImGui.Button($"Vorschau##preview{id}"))
+                    Preview(id,target,mode!=2,mode==0 && storage);
             }
         }
         LogAutomation(blocker??"Vorprüfung bestanden");

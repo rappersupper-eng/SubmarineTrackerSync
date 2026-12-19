@@ -1,6 +1,10 @@
-# Automatisierungszentrale · Version 0.7.9.69
+# Automatisierungszentrale · Entwicklung 0.7.10
 
-## Diagnose ab 0.7.9
+**Ein Klick startet genau eine Gilde.** Öffne das Overlay mit `/sus` oder `/stteam`. Unter dem Namen einer bereiten, eingerichteten FC erscheint die Schaltfläche **Start** mit der gewählten Aktion. Sie bleibt auch bei eingeklappter Bootstabelle sichtbar. Ein Hinweis zeigt an, ob ein Charakterwechsel nötig ist.
+
+Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise. Im Simulationsmodus zeigt **Vorschau** den Ablauf, der Live-Start ist gesperrt.
+
+Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
 Öffne **/sm → Diagnose**. Update und Darstellung zeigen Durchschnitt und Spitze je Aufruf im letzten Messfenster von etwa zwei Sekunden. Hintergrundaufträge und die Zeiten externer Plugins werden nicht einzeln erfasst. CPU bezieht sich auf den Spielprozess und alle verfügbaren Kerne. Der Speicherwert beruht auf der letzten .NET-Speicherbereinigung. Fehlende Messwerte heißen „unbekannt“.
 
@@ -33,7 +37,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 
 ## Schutzfunktionen
 
-1. **Simulation** zeigt unter `/sauto` die geplante Reihenfolge, Charakterwechsel und Einlagerungsregeln beim Klick auf einen Vorschauknopf. Die Vorschau startet keine Bewegung, Pultaktion oder Gildensperre. Sie berechnet keine tatsächlichen Beutemengen oder freien Zielplätze. Der normale Teamabgleich bleibt aktiv.
+1. **Simulation** zeigt unter `/sauto` die geplanten Schritte der gewählten FC, Charakterwechsel und Einlagerungsregeln beim Klick auf einen Vorschauknopf. Die Vorschau startet keine Bewegung, Pultaktion oder Gildensperre. Sie berechnet keine tatsächlichen Beutemengen oder freien Zielplätze. Der normale Teamabgleich bleibt aktiv.
 2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg gibt der Client die FC frei. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
@@ -75,12 +79,12 @@ Die Konfiguration speichert pro FC eine lokale Charakter-ID und die Einstellung 
 
 1. Stelle sicher, dass der Zielcharakter in AutoRetainer registriert ist und die lokale FC-Zuordnung stimmt. Schalte MultiMode aus und beende laufende Reisen. Der Charakter benötigt Werkstattzugang, einen erreichbaren FC-Hausätheryten und ausreichend Gil. Verwende die Heimatwelt.
 2. Richte in Lifestream beim **FC-Haus** den Weg vom Ätheryten zum Eingang ein. Bei Hindernissen im Haus hinterlege zusätzlich den Weg zum Werkstatteingang. Prüfe den Weg vor dem ersten Einsatz mit `/li workshop` auf dem Zielcharakter. Ohne funktionierenden Hauseingangspfad kann die Reise bereits nach dem Teleport enden.
-3. Öffne `/sauto` und aktiviere **Schnittstellen prüfen**. Wähle unter **Freigegebene Flotten** eine zugeordnete FC mit mindestens einem abholbereiten Boot. **Zur Werkstatt** startet die Reise direkt. **Charakter wechseln und zur Werkstatt** meldet dich vom aktuellen Charakter ab und startet den Wechsel. Der Teleport kann Gil kosten.
+3. Unter `/sauto` die Schnittstellenprüfung aktivieren und für die FC **Nur zur Werkstatt** einstellen. Öffne das Overlay mit `/sus` und drücke **Start • Zur Werkstatt** direkt bei der gewünschten FC. Der Auftrag kann den Charakter wechseln und der Teleport Gil kosten.
 4. AutoRetainer liefert Name und Heimatwelt zur gespeicherten Charakter-ID. Lifestream übernimmt den Charakterwechsel. Nach der Anmeldung werden Charakter-ID, FC und Teamstand erneut geprüft. Erst danach erhält Lifestream den Auftrag `workshop` für Teleport, Hauseingang und Werkstatt. Die reine Reise endet im Werkstattgebiet.
 
 ## U-Boote abholen, reparieren und entsenden
 
-Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren und entsenden** bei der gewünschten FC. Dieser Auftrag umfasst die Reise einschließlich eines gegebenenfalls nötigen Charakterwechsels. Prüfe vorab die Einstellungen auf dem Zielcharakter.
+Wähle unter **Freigegebene Flotten → Overlay-Auftrag** die Option **Abholen ohne Einlagerung**. Klicke im Overlay der gewünschten FC auf **Start • Abholen + entsenden**. Die Fahrt umfasst bei Bedarf den Charakterwechsel. Prüfe vorab die Einstellungen auf dem Zielcharakter.
 
 1. Aktiviere in AutoRetainer die gewünschten U-Boote und das erneute Entsenden beim Öffnen des Werkstattpults (`SubsAutoResend2`). Für dieselbe Route wähle **Redeploy**. Auch Level-, Freischalt- und Routenpläne werden übernommen. Halte beim Öffnen keine Taste zum Unterdrücken oder reinen Abholen gedrückt.
 2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
@@ -94,8 +98,8 @@ Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren 
 
 1. Öffne unter **Freigegebene Flotten** bei der gewünschten FC **Einlagerung einrichten**. Aktiviere die Freigabe und prüfe jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
 2. **Auto** sucht in den zugänglichen Fächern zuerst gleichartige Stapel und dann freie Plätze. **Fach 1** bis **Fach 5** binden das Item an genau ein Fach. **Behalten** schließt das Item aus. HQ und NQ bleiben getrennt. Bei Platzmangel in einem festen Fach bleibt der Rest im Inventar.
-3. Wähle **Abholen, reparieren, entsenden und einlagern**. Die beiden bisherigen Reiseknöpfe und der bisherige U-Boot-Auftrag öffnen keine Truhe.
-4. Für eine Runde über mehrere FCs aktiviere vor dem Start **Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten**. Die Start-FC kommt zuerst. Weitere bereits fällige, zugeordnete und für die Einlagerung freigegebene FCs werden jeweils höchstens einmal berücksichtigt. Die Checkbox setzt sich beim Start zurück. Neue Rückkehrer starten keine weitere Runde. Nach einer Störung wird die Runde abgebrochen.
+3. Schalte in der FC die Einlagerung frei und wähle den ersten Overlay-Auftrag **Abholen und einlagern**. Im Overlay drückst du **Start • Abholen + einlagern**. Dieser Auftrag schließt Reparatur und erneutes Entsenden ein.
+4. Prüfe den Abschlussbericht. Für jede weitere FC ist ein eigener Klick im Overlay erforderlich.
 
 **Nur neue Beute** ist je FC zuschaltbar. Vor dem Öffnen des Pults und nach Abschluss der Pultaktionen vergleicht der Tracker die Mengen pro Artikel und Qualität. Er überträgt höchstens den Zuwachs. Bei 20 vorhandenen und 5 neuen Stücken in einem gemeinsamen Stapel mit 25 bleibt der Stapel liegen. Bei sinkendem Bestand bricht die Runde ab. Andere Zugänge im selben Zeitraum lassen sich nicht von Reisebeute unterscheiden. Währenddessen keine anderen Inventaraktionen ausführen.
 
@@ -126,11 +130,11 @@ Das Plugin füllt passende Stapel innerhalb des Bereichs zuerst auf. Anschließe
 
 ## Sicherheitssteuerung und Diagnose
 
-**Notstopp** im Statusfenster oder `/sauto stop` beendet die lokale Steuerung und verwirft alle weiteren FCs. Der Befehl funktioniert auch ohne laufenden Auftrag, sofern er registriert ist. Die Sperre wird in der lokalen Konfiguration gespeichert. Bei Schreibfehlern zeigt das Plugin einen Hinweis. Öffne `/sauto`, kontrolliere Bewegung, AutoRetainer und offene Transfers und wähle **Geprüft • manuell entsperren**. Dadurch startet kein Auftrag. Der normale Stopp eines einzelnen Auftrags bleibt möglich.
+**Notstopp** im Statusfenster oder `/sauto stop` beendet die lokale Steuerung und sperrt weitere Starts. Der Befehl funktioniert auch ohne laufenden Auftrag, sofern er registriert ist. Die Sperre wird in der lokalen Konfiguration gespeichert. Bei Schreibfehlern zeigt das Plugin einen Hinweis. Öffne `/sauto`, kontrolliere Bewegung, AutoRetainer und offene Transfers und wähle **Geprüft • manuell entsperren**. Dadurch startet kein Auftrag. Der normale Stopp eines einzelnen Auftrags bleibt möglich.
 
 **Bereits übermittelte Aktionen können noch abgeschlossen werden.** Einen eigenen laufenden Reiseauftrag versucht das Plugin über Lifestream zu stoppen. Die eigene Wegsuche oder Bewegung wird zum Abbruch aufgefordert. Bereits begonnene Pultaktionen müssen in AutoRetainer selbst beendet werden. Bei unklarer Übertragung zuerst beide Bestände im Spiel prüfen.
 
-Unter **Sicherheitssteuerung und Diagnose** kannst du die Werte vor dem Start anpassen. Sie gelten für die gesamte Runde über alle FCs hinweg.
+Unter **Sicherheitssteuerung und Diagnose** kannst du die Werte vor dem Start anpassen. Sie gelten für den einzelnen FC-Auftrag.
 
 | Einstellung | Standard | Verhalten |
 |---|---|---|
@@ -173,4 +177,4 @@ Vor dem Start sind 30 Sekunden für die Prüfung vorgesehen. Für den Wechsel un
 
 Für den U-Boot-Auftrag zuerst mit einem aktivierten Boot testen. Prüfe Beute, Reparatur bei einem defekten Teil und neue Rückkehrzeit im Spiel. Danach mit mehreren fälligen Booten, deaktiviertem Pultstart, vollem Inventar und fehlendem Reparaturmaterial prüfen. Eine Teilabholung darf keinen vollständigen Erfolg anzeigen.
 
-Die Tests in `tests/DepositTests.cs` vergleichen Mengen und Ziele für 8.160 Kombinationen aus Artikel, Qualität und Stapelgrößen. Für den Praxistest zunächst nur eine FC und einen Verkaufsartikel mit kleiner Menge freigeben. Vorhandenen Stapel, leeres Fach, volles Fach, fehlende Rechte, manuellen Stopp und die beiden Bestände nach dem Transfer prüfen. Erst danach die Mehrfachrunde mit zwei FCs prüfen.
+Die Tests in `tests/DepositTests.cs` vergleichen Mengen und Ziele für 8.160 Kombinationen aus Artikel, Qualität und Stapelgrößen. Für den Praxistest zunächst nur eine FC und einen Verkaufsartikel mit kleiner Menge freigeben. Vorhandenen Stapel, leeres Fach, volles Fach, fehlende Rechte, manuellen Stopp und die beiden Bestände nach dem Transfer prüfen. Danach bei zwei bereiten FCs nur eine starten. Die zweite muss bis zum nächsten bewussten Klick inaktiv bleiben.

@@ -183,7 +183,7 @@ public sealed partial class Plugin
         {
             if(!ReadBags(t)) return;
             if(t.Blocked==null && t.HasLoot())
-            { EndPanel("Verkaufsartikel wieder im Inventar. Keine weitere FC gestartet."); return; }
+            { EndPanel("Verkaufsartikel wieder im Inventar. Bestände prüfen."); return; }
             if(t.LastPage!=0)
             {
                 if(!ReadCells(ChestTab(t.LastPage),t.Scratch)) return;

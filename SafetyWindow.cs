@@ -26,7 +26,6 @@ public sealed partial class Plugin
     private void EmergencyStop()
     {
         safety.Lock("Notstopp aktiv. Neue Aufträge gesperrt.");
-        allReady=false;
         CancelTrip("Notstopp. Folgeaufträge verworfen.");
         chat.Print("[Automatisierung] Notstopp aktiv. Laufende AutoRetainer-Aktionen dort stoppen.");
     }
@@ -64,7 +63,7 @@ public sealed partial class Plugin
         if(!safety.Locked)
         {
             ImGui.PushStyleColor(ImGuiCol.Button,new Vector4(.73f,.12f,.12f,1f));
-            var stop=ImGui.Button("NOTSTOPP • alle Folgeaufträge sperren##emergency");
+            var stop=ImGui.Button("NOTSTOPP • weitere Starts sperren##emergency");
             ImGui.PopStyleColor();
             if(stop) { EmergencyStop(); return; }
         }
@@ -87,7 +86,7 @@ public sealed partial class Plugin
             if(ImGui.Button("Speichern erneut versuchen")) SaveSafety();
         }
         if(!ImGui.CollapsingHeader("Sicherheitssteuerung und Diagnose")) return;
-        Hint("Eigene Aktionen pro Runde, einschließlich aller FC-Wechsel. Zusatzplugins steuern ihre internen Aktionen selbst.");
+        Hint("Eigene Aktionen pro Runde, nur für die gewählte FC. Zusatzplugins steuern ihre internen Aktionen selbst.");
         if(!AutomationRunning)
         {
             if(ImGui.Checkbox("Server-Schonmodus",ref config.GentleMode)) SaveSafety();

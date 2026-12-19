@@ -79,7 +79,7 @@ Die Leitung kann unter dem jeweiligen Mitglied **Zum Offizier ernennen**, **Zum 
 | **Verwaltung** · `/sadmin` | Bearbeite Anfragen, Rollen und FC-Zuweisungen. Ohne Verwaltungsrechte führt der Befehl zur Teamseite. |
 | **Overlay** | Wähle Spalten, Größe, Position, Deckkraft und Timerfarben. |
 | **Benachrichtigungen** | Schalte einzelne Meldungen für deinen Spielchat ein oder aus. |
-| [**Automatisierung**](AUTOMATISIERUNG.md) · `/sauto` | Starte nach der Zuordnung Reise, U-Boot-Auftrag oder Einlagerung. `/sauto stop` stoppt und sperrt die lokale Steuerung bis zur manuellen Freigabe. Laufende Pultaktionen direkt in AutoRetainer stoppen. |
+| [**Automatisierung**](AUTOMATISIERUNG.md) · `/sauto` | Ordne Charaktere zu und wähle den Auftrag. Starte ihn ausschließlich im Overlay bei der gewünschten FC. `/sauto stop` stoppt und sperrt die lokale Steuerung bis zur manuellen Freigabe. Laufende Pultaktionen direkt in AutoRetainer stoppen. |
 | **Einstellungen** | Ändere Anzeigenamen, Akzentfarbe, Abrufintervalle und Verbindung. |
 
 **Flottenstatus sortieren.** Klicke in der Übersicht auf **FC**, **Bereit** oder **Rückkehr**. Ein weiterer Klick kehrt die Reihenfolge um. In breiten Fenstern steht zusätzlich **Status** zur Verfügung. Ein Klick auf eine FC-Zeile öffnet die entsprechende Gruppe unter **U-Boote**.
@@ -116,6 +116,8 @@ In diesem Beispiel kehrt **DancerSuS** in 2 Stunden, 31 Minuten und 58 Sekunden 
 4. Bei einem verschobenen Fenster wähle **Position und Größe zurücksetzen**.
 
 **Beim Spielstart nach dem ersten Sync öffnen** ist unter **/sm → Overlay** standardmäßig aktiviert. Nach dem ersten vollständigen Teamabgleich öffnet sich das Overlay einmal pro Plugin-Start, auch ohne abholbereite Boote. Sind Originaltracker und Teamverbindung schon am Startbildschirm verfügbar, erscheint es dort vor dem Charakter-Login. Andernfalls wartet es auf den ersten erfolgreichen Abgleich außerhalb eines Spielinhalts. Wenn du es schließt, öffnen spätere Abrufe und der Login es für dieselben bereits angezeigten Boote nicht erneut. Die Einstellung wird lokal gespeichert.
+
+**Start im Overlay** gilt für genau eine FC. Klicke bei der gewünschten Gilde auf **Start**. Das Öffnen des Overlays allein löst keine Spielaktion aus.
 
 **Bei Rückkehr öffnen** ist davon unabhängig und standardmäßig aktiv. Ein bekannter Timer, der während der Sitzung abläuft, öffnet das Overlay. Nach dem Einloggen prüft das Plugin beim ersten vollständigen Teamabgleich, ob während deiner Abwesenheit Boote zurückgekehrt sind. Es öffnet das Overlay einmal für alle neu abholbereiten Boote. Bereits abgeholte Boote und Boote im Hafen zählen nicht. Nach manuellem Schließen öffnen dieselben Rückkehrer das Overlay auch bei einem erneuten Login nicht noch einmal. Beim ersten Start nach dem Update können bereits abholbereite Boote einmalig erscheinen. In Spielinhalten bleibt das Overlay verborgen. Danach gilt wieder die bisherige Sichtbarkeit.
 
@@ -160,7 +162,9 @@ Unter **Benachrichtigungen** legst du fest, welche Hinweise in deinem lokalen Sp
 | Neue oder geänderte Notizen anderer | Aus | Ein anderes Mitglied speichert eine neue oder bearbeitete Notiz. |
 | Material unter Mindestbestand | Ein | Eine bestätigte Erfassung unterschreitet eine aktive Grenze. |
 
-Der erste erfolgreiche Abruf nach Verbindung oder Ausfall setzt den Vergleichsstand. Alte Ereignisse werden dadurch nicht erneut gemeldet. **Bei Rückkehr öffnen** steuert das Overlay unabhängig vom Chat.
+Der erste erfolgreiche Abruf nach Verbindung oder Ausfall setzt den Vergleichsstand. Alte Ereignisse werden dadurch nicht erneut gemeldet. **Start im Overlay** gilt für genau eine FC. Klicke bei der gewünschten Gilde auf **Start**. Das Öffnen des Overlays allein löst keine Spielaktion aus.
+
+**Bei Rückkehr öffnen** steuert das Overlay unabhängig vom Chat.
 
 <a id="lager"></a>
 

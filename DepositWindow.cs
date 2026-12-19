@@ -10,8 +10,7 @@ public partial class Config
 
 public sealed partial class Plugin
 {
-    private bool allReady,withDeposit;
-    private readonly DepositQueue chestQueue=new();
+    private bool withDeposit;
     private readonly Queue<string> chestLog=new();
     private readonly Dictionary<uint,string> chestNames=new();
 
@@ -109,7 +108,7 @@ public sealed partial class Plugin
             if(!rules.ValidLayout()) Hint("Start gesperrt. Fachzuordnungen und Reihenfolge prüfen. Nur die gewählten Boxen sind zulässig.");
         }
         else Hint("Auto sucht zuerst passende Stapel und danach freie Plätze. Ein festes Fach ist verbindlich.");
-        if(ImGui.Checkbox($"FC für Einlagerung und optionale Runde freigeben##enable{fc}",ref rules.Enabled))
+        if(ImGui.Checkbox($"Einlagerung für diese FC freigeben##enable{fc}",ref rules.Enabled))
             pi.SavePluginConfig(config);
         static string Choice(int tab)=>tab switch {-1=>"Behalten",0=>"Auto",>=1 and <=5=>$"Fach {tab}",_=>"Ungültig"};
         foreach(var id in Catalog.Prices.Keys.Order())
@@ -136,28 +135,11 @@ public sealed partial class Plugin
         }
     }
 
-    private void StartStorageRoute(ulong fc,ulong cid)
-    {
-        if(AutomationRunning || state==null || config.ChestRules.GetValueOrDefault(fc) is not { Enabled:true } rules) return;
-        if(!rules.ValidLayout()) { travelNotice="Einlagerung einrichten • Boxen und feste Fächer prüfen."; return; }
-        if(simulate) { Preview(fc,cid,true,true); return; }
-        chestQueue.Start(fc,allReady,state.Team,config.AutomationCharacters,config.ChestRules,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        allReady=false;
-        BeginTrip(fc,cid,true,true);
-    }
-
     private void StorageComplete(WorkshopTrip route,int count)
     {
         string result=$"{route.Target.Name} • {count} Stück eingelagert";
         DepositLog(result);
         EndPanel("");
         travelNotice=result;
-        while(chestQueue.Take(out var next))
-        {
-            if(!RouteAllowed(next.Fc,next.Cid) || config.ChestRules.GetValueOrDefault(next.Fc) is not {Enabled:true} nextRules || !nextRules.ValidLayout())
-            { DepositLog($"FC {next.Fc} • nicht mehr bereit oder freigegeben, übersprungen"); continue; }
-            BeginTrip(next.Fc,next.Cid,true,true,continuation:true);
-            return;
-        }
     }
 }

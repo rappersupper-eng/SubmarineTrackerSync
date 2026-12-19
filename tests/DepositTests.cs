@@ -71,18 +71,20 @@ internal static class DepositTests
             }
             Check(transferred==count+5 && pages.Values.Sum(p=>p.Sum(c=>c.Count))==target+count+5,"entire stock conserved");
         }
-        var ready=new Group(1,[new(1,1,80)]);
-        var team=new Dictionary<ulong,Group>{{1,ready},{2,ready},{3,ready},{4,new(1,[new(1,1,101)])},{5,ready}};
-        var characters=new Dictionary<ulong,ulong>{{1,10},{2,20},{3,30},{4,40}};
-        var settings=new Dictionary<ulong,DepositRules>{{1,rules},{2,rules},{3,new()},{4,rules},{5,rules}};
-        var queue=new DepositQueue();
-        queue.Start(1,false,team,characters,settings,100);
-        Check(queue.Count==0,"single FC");
-        queue.Start(1,true,team,characters,settings,100);
-        Check(queue.Count==1 && queue.Take(out var item) && item==(2UL,20UL) && !queue.Take(out _),"one pass only");
-        queue.Start(1,true,team,characters,settings,100);
-        queue.Clear();
-        Check(!queue.Take(out _),"cancel remaining FCs");
+        OverlayOrder? Click(ulong fc,bool clicked=true,bool busy=false,bool locked=false,bool simulation=false,
+            bool ready=true,int mode=0,bool storage=true,bool layout=true)=>
+            OverlayOrder.FromClick(clicked,fc,fc*10,mode,storage,layout,ready,busy,locked,simulation);
+        for(ulong fc=1;fc<=10;fc++)
+        {
+            Check(Click(fc,false)==null && Click(fc,ready:false)==null,"no click, no start");
+            Check(Click(fc,busy:true)==null && Click(fc,locked:true)==null && Click(fc,simulation:true)==null,"blocked");
+            Check(Click(fc)==new OverlayOrder(fc,fc*10,true,true),"one guild only");
+            Check(Click(fc,mode:2)==new OverlayOrder(fc,fc*10,false,false),"travel only");
+            Check(Click(fc,mode:1)==Click(fc,storage:false) && Click(fc,storage:false)?.Deposit==false,"boats only");
+            Check(Click(fc,layout:false)==null && Click(fc,mode:3)==null,"invalid setup");
+            Check(Click(fc,false)==null && Click(fc+1,false)==null,"no follow-up");
+        }
+        Console.WriteLine("Overlay start OK: 10 guilds, manual single selection, no follow-up");
         ComparePlans();
         Console.WriteLine("Deposit checks OK (8160 inventory combinations plus routing and confirmation)");
     }

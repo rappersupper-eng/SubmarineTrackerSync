@@ -34,38 +34,30 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(ulong fc,ulong cid,bool vessels=false,bool deposit=false,bool continuation=false)
+    private void BeginTrip(OverlayOrder order)
     {
-        if (AutomationRunning) return;
-        if(simulate) { Preview(fc,cid,vessels,deposit); return; }
-        if(continuation ? !safety.Running || safety.Locked :
-            !safety.Begin(Environment.TickCount64,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs))
+        var (fc,cid,vessels,deposit)=order;
+        if(AutomationRunning || safety.Running || safety.Locked || simulate || !overlay ||
+           !RouteAllowed(fc,cid) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
+               config.RoundLimit,config.GentleMode,config.GentleDelayMs))
         {
-            chestQueue.Clear();
             travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
             return;
         }
-        if(!continuation)
+        roundStart=Environment.TickCount64;
+        roundCompanies=roundItems=roundBoats=0;
+        config.UnfinishedRound=true;
+        SaveSafety();
+        if(safetySaveFailed)
         {
-            roundStart=Environment.TickCount64;
-            roundCompanies=roundItems=roundBoats=0;
-            config.UnfinishedRound=true;
-            SaveSafety();
-            if(safetySaveFailed)
-            {
-                safety.Lock("Start abgebrochen. Absturzschutz konnte nicht gespeichert werden.");
-                chestQueue.Clear();
-                return;
-            }
+            safety.Lock("Start abgebrochen. Absturzschutz konnte nicht gespeichert werden.");
+            return;
         }
-        else EndReservation(true);
         measuredFc=fc;
         measuredCharacter=cid;
         reservation=new(fc);
-        if(continuation) safety.Note("Nächste FC prüfen");
         withVessels=vessels;
         withDeposit=deposit;
-        if(!deposit) chestQueue.Clear();
         trip=null;
         travelNotice="";
         if (!RouteAllowed(fc,cid) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
@@ -76,6 +68,7 @@ public sealed partial class Plugin
         }
         try
         {
+            automationRead.Refresh();
             var target=ReadDestination(fc,cid);
             roundCompanies++;
             trip=new(fc,target,automationPlayer.ContentId,Environment.TickCount64);
@@ -88,7 +81,6 @@ public sealed partial class Plugin
 
     private void CancelTrip(string reason,bool manual=false,SafetyFault fault=SafetyFault.Reise)
     {
-        chestQueue.Clear();
         travelNotice=reason;
         if(panelRun!=null) EndPanel(reason,manual);
         else if(manual) safety.Finish(false);
@@ -211,7 +203,6 @@ public sealed partial class Plugin
             Line(run.Status);
             if(run.Chest is {} chest && chest.Pages.Count>0 && ImGui.CollapsingHeader("Truhenvorschau • gelesene Plätze"))
                 foreach(var (page,slots) in chest.Pages) DrawGrid(chest.Rules,slots,page);
-            if(withDeposit) Hint($"{trip?.Target.Name} • weitere FCs in der Runde: {chestQueue.Count}");
             Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
             if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
             if (ImGui.Button(run.Batch==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.",manual:true);

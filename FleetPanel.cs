@@ -34,6 +34,11 @@ public sealed partial class Plugin
             PinControl();
             if (state!=null && active)
             {
+                if(!config.AutomationChecksEnabled)
+                {
+                    if(ImGui.Button("Automatisierung einrichten")) Navigate(Page.Automation);
+                }
+                if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
                 if (ImGui.GetContentRegionAvail().X>25*Unit) ImGui.SameLine();
                 DrawHealth();
                 var groups=state.Team.Values;
@@ -65,8 +70,56 @@ public sealed partial class Plugin
             if (focus) ImGui.SetNextItemOpen(true,ImGuiCond.Always);
             bool expanded=ImGui.CollapsingHeader($"{Label(id,g)}    ·    {ready}/{g.Boats.Length} bereit{summary}###fleet{id}",ImGuiTreeNodeFlags.DefaultOpen);
             if (focus) { ImGui.SetScrollHereY(.1f); focusCompany=0; }
+            if (compact && ready>0) DrawGuildStart(id,ready);
             if (expanded) BoatTable(id,g,now,compact);
         }
+    }
+
+    private static string ModeText(int mode,bool storage)=>mode switch
+    {
+        0=>storage?"Abholen und einlagern":"Abholen nach FC-Regeln",
+        1=>"Abholen ohne Einlagerung",
+        2=>"Nur zur Werkstatt",
+        _=>"Einstellung prüfen"
+    };
+
+    private void DrawGuildStart(ulong fc,int ready)
+    {
+        if(AutomationRunning || safety.Running)
+        {
+            if(trip?.Fc==fc) Tint(Accent,"Auftrag läuft");
+            return;
+        }
+        if(!config.AutomationChecksEnabled) return;
+        if(safety.Locked || simulate)
+        {
+            Hint(simulate?"Simulation aktiv • /sauto":"Gesperrt • /sauto");
+            return;
+        }
+        var cid=config.AutomationCharacters.GetValueOrDefault(fc);
+        if(cid==0)
+        {
+            if(ImGui.Button($"Charakter zuordnen##setup{fc}")) Navigate(Page.Automation);
+            return;
+        }
+        int mode=config.OverlayModes.GetValueOrDefault(fc);
+        var rules=config.ChestRules.GetValueOrDefault(fc);
+        bool storage=rules?.Enabled==true;
+        if(mode is <0 or >2 || mode==0 && storage && !rules!.ValidLayout())
+        { Hint("FC-Einstellungen unter /sauto prüfen"); return; }
+        if(!client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId==0 ||
+           InDuty || preLoginJob || arrivals.Pending || !RouteAllowed(fc,cid) ||
+           health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected)
+        { Hint("Start gesperrt • Anmeldung und Teamabgleich prüfen"); return; }
+        string action=mode==2?"Zur Werkstatt":mode==0 && storage?"Abholen + einlagern":"Abholen + entsenden";
+        bool change=cid!=automationPlayer.ContentId;
+        bool clicked=ImGui.Button($"Start • {action}##start-{fc}-{cid}-{mode}-{storage}");
+        Tip(mode==2?"Nur Reise zur Werkstatt dieser FC.":"Nur diese FC. AutoRetainer übernimmt Abholung, Reparatur und Entsendung.");
+        if(change) { if(ImGui.GetContentRegionAvail().X>32*Unit) ImGui.SameLine(); Hint("Charakterwechsel"); }
+        if(!clicked) return;
+        var order=OverlayOrder.FromClick(clicked,fc,cid,mode,storage,rules?.ValidLayout()??false,
+            ready>0 && RouteAllowed(fc,cid),AutomationRunning || safety.Running,safety.Locked,simulate);
+        if(order is {} selected) BeginTrip(selected);
     }
 
     private void BoatTable(ulong fc,Group g,long now,bool compact)

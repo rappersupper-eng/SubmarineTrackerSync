@@ -146,20 +146,16 @@ internal static class DepositPlan
     }
 }
 
-internal sealed class DepositQueue
+// A start exists only on the frame in which the FC-specific overlay button was pressed.
+internal readonly record struct OverlayOrder(ulong Fc,ulong Character,bool Vessels,bool Deposit)
 {
-    private readonly Queue<(ulong Fc,ulong Cid)> remaining=new();
-    internal int Count=>remaining.Count;
-    internal void Clear()=>remaining.Clear();
-    internal void Start(ulong first,bool multiple,Dictionary<ulong,Group> team,Dictionary<ulong,ulong> assignments,
-        Dictionary<ulong,DepositRules> rules,long utc)
+    internal static OverlayOrder? FromClick(bool clicked,ulong fc,ulong character,int mode,
+        bool storageEnabled,bool layoutValid,bool ready,bool busy,bool locked,bool simulation)
     {
-        Clear();
-        if(!multiple) return;
-        foreach(var (fc,group) in team)
-            if(fc!=first && assignments.TryGetValue(fc,out ulong cid) && cid!=0 &&
-               rules.GetValueOrDefault(fc) is {Enabled:true} layout && layout.ValidLayout() && Voyages.Ready(group,utc)>0)
-                remaining.Enqueue((fc,cid));
+        if(!clicked || fc==0 || character==0 || !ready || busy || locked || simulation ||
+            mode is <0 or >2) return null;
+        bool deposit=mode==0 && storageEnabled;
+        if(deposit && !layoutValid) return null;
+        return new OverlayOrder(fc,character,mode!=2,deposit);
     }
-    internal bool Take(out (ulong Fc,ulong Cid) next)=>remaining.TryDequeue(out next);
 }
