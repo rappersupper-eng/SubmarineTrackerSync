@@ -44,3 +44,39 @@ internal static class Voyages
         return total;
     }
 }
+
+// A return is identified by its FC, boat and scheduled arrival, not the display name.
+internal sealed class LoginArrivals
+{
+    internal bool Pending { get; private set; }
+    internal bool Online { get; private set; }
+
+    internal bool Transition(bool online)
+    {
+        if (Online==online) return false;
+        Online=online;
+        Pending=online;
+        return online;
+    }
+
+    internal bool Observe(HashSet<string> handled, Dictionary<ulong,Group> fleet, long now,
+        bool complete, bool inDuty, bool enabled, out bool changed)
+    {
+        changed=false;
+        if (!Online || !complete || (Pending && inDuty)) return false;
+        var ready=new HashSet<string>();
+        foreach (var (fc,g) in fleet)
+        foreach (var b in g.Boats)
+            if (b.Return>0 && b.Return<=now && !Voyages.Collected(g,b))
+                ready.Add(Voyages.Key(fc,b));
+        var open=Pending && enabled && !ready.IsSubsetOf(handled);
+        Pending=false;
+        if (!ready.SetEquals(handled))
+        {
+            handled.Clear();
+            handled.UnionWith(ready);
+            changed=true;
+        }
+        return open;
+    }
+}
