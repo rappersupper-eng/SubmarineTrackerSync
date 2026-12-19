@@ -44,11 +44,43 @@ internal sealed class Settlement
     public Dictionary<string,Allocation> Shares {get;set;}=new();
     public Dictionary<string,Receipt> Payments {get;set;}=new();
 
-    internal bool Verified(Stock stock,long utc,Func<uint,int?> price)=>
-        Error==null && Fingerprint.Length==64 && Revision==stock.Revision && Captured==stock.At &&
-        Gross>0 && Cost>=0 && Net>=0 && Gross==stock.Value(utc,price) && Gross-Cost==Net &&
-        Shares.Count>0 && Shares.Values.All(a=>a.Amount>=0) && Shares.Values.Sum(a=>a.Amount)==Net &&
-        Catalog.Prices.All(p=>Prices.GetValueOrDefault(p.Key)==p.Value && Counts.GetValueOrDefault(p.Key)==stock.Count(p.Key));
+    public int[]? LootPages {get;set;}
+    internal bool Verified(Stock stock,long utc,Func<uint,int?> price)
+    {
+        if(Error!=null || Fingerprint.Length!=64 || Revision!=stock.Revision || Gross<=0 ||
+            Cost<0 || Net<0 || Gross-Cost!=Net || Shares.Count==0 ||
+            !Shares.Values.All(a=>a.Amount>=0) || Shares.Values.Sum(a=>a.Amount)!=Net) return false;
+        if(LootPages==null)
+            return Captured==stock.At && Gross==stock.Value(utc,price) &&
+                Catalog.Prices.All(p=>Prices.GetValueOrDefault(p.Key)==p.Value && Counts.GetValueOrDefault(p.Key)==stock.Count(p.Key));
+        if(LootPages.Length is <1 or >5) return false;
+        Span<long> counts=stackalloc long[8];
+        counts.Clear();
+        int last=0;
+        long oldest=long.MaxValue,total=0;
+        foreach(int tab in LootPages)
+        {
+            if(tab<=last || tab>5 || !stock.Pages.TryGetValue(tab,out var page) || page.At<=0 ||
+                page.At<utc-86400 || page.At>utc+5 || page.Revision<=0 || page.Revision>Revision ||
+                string.IsNullOrEmpty(page.Member) || page.Items==null) return false;
+            last=tab;
+            oldest=Math.Min(oldest,page.At);
+            foreach(uint id in Catalog.Prices.Keys)
+            {
+                if(page.Items.GetValueOrDefault(Catalog.Key(id,true))!=0) return false;
+                int count=page.Items.GetValueOrDefault(Catalog.Key(id));
+                if(count is <0 or >49950) return false;
+                counts[(int)id-22500]+=count;
+            }
+        }
+        foreach(var (id,unit) in Catalog.Prices)
+        {
+            long n=counts[(int)id-22500];
+            if(Prices.GetValueOrDefault(id)!=unit || Counts.GetValueOrDefault(id)!=n || n>0 && price(id)!=unit) return false;
+            total+=n*unit;
+        }
+        return Captured==oldest && Gross==total;
+    }
 }
 internal sealed record Book(CostPolicy Policy,Settlement Preview,List<Settlement> History,int? Held);
 internal sealed record Ledger(Dictionary<ulong,Book> Books,List<PersonalShare> Mine)

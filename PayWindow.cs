@@ -106,6 +106,10 @@ public sealed partial class Plugin
     {
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var proposal=book.Preview;
+        var scope=config.ChestRules.GetValueOrDefault(fc)?.BillingPages();
+        string tabs=scope==null?"1–5 (keine Loot-Regeln)":scope.Length==0?"keine gültige Zuordnung":string.Join(", ",scope);
+        Line($"Abrechnungsfächer • {tabs}");
+        bool matching=scope==null?proposal.LootPages==null:proposal.LootPages!=null && scope.SequenceEqual(proposal.LootPages);
         Line("Gespeicherte Betriebskosten • "+book.Policy.Description);
         if (!costDrafts.TryGetValue(fc,out var draft) || draft.Revision!=book.Policy.Revision)
             costDrafts[fc]=draft=new(book.Policy);
@@ -140,24 +144,26 @@ public sealed partial class Plugin
                 ImGui.TreePop();
             }
         }
+        else if(scope is {Length:0}) Line("Loot-Ziele unter /sauto prüfen.");
+        else if(!matching) Line("Fächer geändert • neu laden und Datenbankmigration 008 prüfen.");
         else if (proposal.Error!=null) Line(proposal.Error switch
         {
             "cost"=>"Kosten übersteigen den Bruttowert.",
             "empty"=>"Keine abrechenbare Beute.",
             "quality"=>"Ungeprüfte Qualität. Abschluss gesperrt.",
             "members"=>"Keine zugewiesenen Mitglieder.",
-            _=>"Für die Abrechnung unter /slager alle fünf Fächer frisch erfassen."
+            _=>"Unter /slager die angezeigten Abrechnungsfächer aktuell erfassen."
         });
         else
         {
-            Line($"Vorschau • Bestand #{proposal.Revision} vom {When(proposal.Captured)}");
+            Line($"Vorschau • Bestand #{proposal.Revision} • ältester Fachstand {When(proposal.Captured)}");
             DrawAmounts(proposal);
             var uncommitted=!CostPolicy.Parse(draft.Mode,draft.Input,out var raw) || draft.Mode!=book.Policy.Mode || raw!=book.Policy.Value;
             if (uncommitted) Line("Geänderte Kosten vor dem Abschluss speichern.");
             else if (!proposal.Verified(stock,utc,Price)) Line("Bestand oder Preise ungeprüft. Erfassung aktualisieren.");
             else if (job==null && ImGui.Button("Abrechnung prüfen"))
                 AskPay(new("pay_close",fc,proposal.Revision,new {proposal.Fingerprint,proposal.Prices,Confirm="yes"}),
-                  $"{label} ({fc}) • Bestand #{proposal.Revision} • {proposal.Gross:N0} Gil abzüglich {proposal.Cost:N0} Gil Kosten. {proposal.Net:N0} Gil für {proposal.Shares.Count} Mitglieder verbindlich festschreiben?");
+                  $"{label} ({fc}) • Fächer {tabs} • Bestand #{proposal.Revision} • {proposal.Gross:N0} Gil abzüglich {proposal.Cost:N0} Gil Kosten. {proposal.Net:N0} Gil für {proposal.Shares.Count} Mitglieder verbindlich festschreiben?");
         }
         ImGui.Separator();
         Line("Verlauf und Zahlungsbestätigungen");
@@ -165,6 +171,7 @@ public sealed partial class Plugin
         foreach (var sale in book.History)
         {
             if (!ImGui.TreeNode($"#{sale.Revision} • {When(sale.ClosedAt)} • {sale.Net:N0} Gil##archive{sale.Revision}")) continue;
+            if(sale.LootPages!=null) Line("Abgerechnete Fächer • "+string.Join(", ",sale.LootPages));
             Line($"Abgeschlossen von {sale.ByName} • Bestand vom {When(sale.Captured)}");
             DrawAmounts(sale);
             if (sale.ClearedAt is long time)

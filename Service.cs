@@ -31,7 +31,7 @@ internal sealed class Service(string path, string project, string key, string co
     internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false,TeamAccess? Rights=null,bool Pending=false,Dictionary<ulong,Stock>? Inventory=null,Ledger? Ledger=null,string PayStatus="",bool CheckedPages=false);
 
     // One background operation at a time. Only merge already shared FCs unless the user explicitly shares one.
-    internal async Task<Snapshot> Poll(bool create,ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam,bool join,AdminCommand? command,StockCommand? stock,bool accounting)
+    internal async Task<Snapshot> Poll(bool create,ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam,bool join,AdminCommand? command,StockCommand? stock,bool accounting,Dictionary<ulong,int[]>? billing)
     {
         Snapshot snapshot;
         if (stock!=null)
@@ -40,10 +40,17 @@ internal sealed class Service(string path, string project, string key, string co
             snapshot=await SyncTeam(create,share,name,alias,leave,note,refreshTeam,join,command);
         if (snapshot.Rights?.Secured!=true || snapshot.Pending || (snapshot.Team.Count==0 && !accounting)) return snapshot;
         var request=stock?.Action??(accounting?"pay_read":"inventory");
-        var response=await api.Send(request,stock?.Fc??0,payload:stock?.Data,revision:stock?.Revision);
+        object? data=stock?.Data;
+        if(request.StartsWith("pay_",StringComparison.Ordinal) && billing!=null)
+        {
+            var args=System.Text.Json.JsonSerializer.SerializeToNode(data??new {})!.AsObject();
+            args["LootPages"]=System.Text.Json.JsonSerializer.SerializeToNode(billing);
+            data=args;
+        }
+        var response=await api.Send(request,stock?.Fc??0,payload:data,revision:stock?.Revision);
         var operationStatus=response.Status;
         if (accounting && response.Ledger==null && response.Access?.Secured==true)
-            response=await api.Send("pay_read");
+            response=await api.Send("pay_read",payload:new { LootPages=billing });
         fleet=response.Fleet;
         access=response.Access??throw new AccessDeniedException();
         members=response.Members??new();

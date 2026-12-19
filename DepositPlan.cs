@@ -19,6 +19,26 @@ public sealed class DepositRules
     public uint[] RowOrder=DefaultOrder();
     internal static uint[] DefaultOrder()=>[22503,22500,22501,22502];
 
+    // Billing follows possible destinations, independently of the movement opt-in.
+    internal int[] BillingPages()
+    {
+        if(Tabs==null || !ValidLayout()) return [];
+        int mask=0;
+        foreach(uint id in Catalog.Prices.Keys)
+        {
+            int tab=Tabs.GetValueOrDefault(id);
+            if(tab is <-1 or >5) return [];
+            if(tab==-1) continue;
+            if(tab==0 && UseRows)
+            {
+                tab=id>=22504 && SecondBox!=0?SecondBox:FirstBox;
+                if(Overflow>0) mask|=1<<Overflow;
+            }
+            mask|=tab==0?62:1<<tab;
+        }
+        return Enumerable.Range(1,5).Where(i=>(mask&(1<<i))!=0).ToArray();
+    }
+
     internal bool ValidLayout()
     {
         if(Keep==null) return false;

@@ -165,7 +165,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if (accounting) payRefresh=false;
         travelRead.Begin(stock==null && command==null && !leave);
         preLoginJob=!arrivals.Online;
-        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
+        var billing=(accounting || stock?.Action.StartsWith("pay_",StringComparison.Ordinal)==true)
+            ?config.ChestRules.ToDictionary(x=>x.Key,x=>x.Value.BillingPages()):null;
+        job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting,billing));
     }
     private void ScheduleNextReturn(long utc)
     {

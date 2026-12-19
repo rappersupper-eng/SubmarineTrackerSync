@@ -108,6 +108,8 @@ public sealed partial class Plugin
             if(!rules.ValidLayout()) Hint("Start gesperrt. Fachzuordnungen und Reihenfolge prüfen. Nur die gewählten Boxen sind zulässig.");
         }
         else Hint("Auto sucht zuerst passende Stapel und danach freie Plätze. Ein festes Fach ist verbindlich.");
+        var scope=rules.BillingPages();
+        Hint(scope.Length==0?"Keine gültigen Abrechnungsfächer":"Abrechnungsfächer • "+string.Join(", ",scope));
         static string Choice(int tab)=>tab switch {-1=>"Behalten",0=>"Auto",>=1 and <=5=>$"Fach {tab}",_=>"Ungültig"};
         foreach(var id in Catalog.Prices.Keys.Order())
         {
