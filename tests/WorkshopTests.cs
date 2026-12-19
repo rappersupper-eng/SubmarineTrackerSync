@@ -181,6 +181,27 @@ internal static class WorkshopTests
             GardenRoute.Plan(yardStart,yard.Position,p=>float.NaN,(_,_)=>true,out _)==null &&
             GardenRoute.Plan(new(-10,1,1),yard.Position,p=>p.Y,(_,_)=>true,out _)==null,"no blind yard movement");
         Console.WriteLine("Garden OK: 15.1m, detour, missing floor, step, wall, invalid height and distance");
+        // 12 horizontal and 6 vertical give 13.4 m in the previous 3D log.
+        var elevated=yard with {Position=new(13,7,1)};
+        Check(GardenRoute.Plan(player,elevated.Position,p=>p.Y,(_,_)=>true,out var heightError)==null &&
+            heightError.Contains("Höhenunterschied"),"height is not distance");
+        foreach(float dy in new float[]{6,-6})
+        {
+            var raw=elevated with {Position=new(13,player.Y+dy,1)};
+            var fixedPlot=HouseApproach.ApproachMarker(raw,player,p=>p.Y,out var source);
+            Check(fixedPlot.Position.Y==player.Y && fixedPlot.Position.X==13 && fixedPlot.Position.Z==1 &&
+                fixedPlot.Id==raw.Id && raw.Position.Y==player.Y+dy && source.StartsWith("Boden"),"keep identity and raw height");
+            Check(fixedPlot.IsDoor(new(13,1,1)) && !fixedPlot.IsDoor(new(19,1,1)) &&
+                !fixedPlot.IsDoor(new(13,9,1)),"actual door and neighbour");
+            Check(GardenRoute.Plan(player,fixedPlot.Position,p=>p.Y,(_,_)=>true,out _)?.Count==1,"13.4 m garden");
+            var uncertain=HouseApproach.ApproachMarker(raw,player,p=>null,out _);
+            Check(GardenRoute.Plan(player,uncertain.Position,p=>null,(_,_)=>true,out _)==null,"no blind floor fallback");
+        }
+        Check(HouseApproach.ApproachMarker(yard,player,p=>throw new Exception(),out _)==yard,"normal plot unchanged");
+        Check(HouseApproach.ApproachMarker(elevated,new(-11,1,1),p=>throw new Exception(),out _)==elevated,"distant plot unchanged");
+        Check(GardenRoute.Plan(new(-10,1,1),yard.Position,p=>p.Y,(_,_)=>true,out var farError)==null &&
+            farError.Contains("22 m"),"distance reason");
+        Console.WriteLine("Height OK: 13.4m 3D, high/low markers, no floor, neighbour, limits");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);

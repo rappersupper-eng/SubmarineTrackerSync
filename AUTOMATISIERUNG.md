@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.19.93
+# Automatisierungszentrale · Entwicklung 0.7.20
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,10 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Höhenprüfung
+
+Der Verlauf zeigt die horizontale Entfernung und den Höhenunterschied zur Grundstücksmarkierung getrennt. Weicht die Markierung um mehr als 4 m von der Spielerhöhe ab und liegt sie horizontal höchstens 22 m entfernt, sucht der Tracker vor dem Eingang nach dem Boden. Fehlt dort ein Treffer, dient die Spielerhöhe nur als Ausgangswert für die Wegsuche. Die Wegprüfung bleibt aktiv. Die ursprüngliche Markierung dient weiter der Grundstückskontrolle. Für die Interaktion zählen die echte Position der erkannten Tür, höchstens 3,5 m Abstand und das bestätigte eigene Gildengrundstück.
 
 ## Gartenweg
 

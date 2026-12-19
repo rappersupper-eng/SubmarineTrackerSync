@@ -9,11 +9,14 @@ internal static class GardenRoute
     internal static List<Vector3>? Plan(Vector3 start,Vector3 door,Func<Vector3,float?> floor,
         Func<Vector3,Vector3,bool> clear,out string reason)
     {
-        reason="Haustür außerhalb des lokalen Bereichs";
-        if(!HouseApproach.Valid(start) || !HouseApproach.Valid(door) ||
-           Vector3.Distance(start,door)>22 || MathF.Abs(start.Y-door.Y)>4) return null;
+        reason="Ungültige Koordinaten";
+        if(!HouseApproach.Valid(start) || !HouseApproach.Valid(door)) return null;
+        var rise=MathF.Abs(start.Y-door.Y);
+        if(rise>4) { reason=$"Höhenunterschied {rise:F1} m über 4 m"; return null; }
+        var range=Vector3.Distance(start,door);
+        if(range>22) { reason=$"Entfernung {range:F1} m über 22 m"; return null; }
         Vector3 flat=new(door.X-start.X,0,door.Z-start.Z);
-        if(flat.Length()<3.5f) return null;
+        if(flat.Length()<3.5f) { reason=$"Horizontal nur {flat.Length():F1} m • Höhe {rise:F1} m prüfen"; return null; }
         var forward=Vector3.Normalize(flat);
         Vector3 side=new(-forward.Z,0,forward.X);
         var end=door-forward*2.15f;

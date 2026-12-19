@@ -6,6 +6,27 @@ internal static class HouseApproach
 {
     internal const int MaxQueries=3;
     internal static bool Valid(Vector3 p)=>float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
+    internal static float Horizontal(Vector3 a,Vector3 b)=>new Vector2(a.X-b.X,a.Z-b.Z).Length();
+
+    // The layout position belongs to the entrance effect. Keep its X/Z and use a
+    // floor sample near the approach for navigation only. Never move a door object.
+    internal static EstateDoor ApproachMarker(EstateDoor raw,Vector3 player,Func<Vector3,float?> floor,out string source)
+    {
+        source="Markierung";
+        if(!Valid(player) || !Valid(raw.Position) || MathF.Abs(raw.Position.Y-player.Y)<=4 ||
+           Horizontal(player,raw.Position)>22) return raw;
+        var level=raw.Position with {Y=player.Y};
+        var probe=Horizontal(player,level)<3.5f ? level : Candidate(player,level,0);
+        float? height=floor(probe);
+        if(height is {} y && float.IsFinite(y) && MathF.Abs(y-player.Y)<=4)
+        {
+            source="Boden vor der Tür";
+            level.Y=y;
+        }
+        else source="Spielerhöhe als Suchhöhe";
+        return raw with {Position=level};
+    }
+
     internal static Vector3 Candidate(Vector3 player,Vector3 door,int attempt)
     {
         Vector3 facing=new(player.X-door.X,0,player.Z-door.Z);

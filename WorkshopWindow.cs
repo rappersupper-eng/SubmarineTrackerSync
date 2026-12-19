@@ -179,8 +179,13 @@ public sealed partial class Plugin
                 if(LocatePlot(out var plot)!=PlotProximity.Near || target.FCID!=route.Fc ||
                     target.Name!=route.Target.Name || target.World!=route.Target.World)
                 { CancelTrip("Gildengrundstück nicht bestätigt • kein Teleport."); return; }
-                panelRun=new(now){Entrance=true,Exterior=plot,Status="Gildengrundstück bestätigt • Haustür suchen",Deadline=now+90000};
+                if(objects.LocalPlayer is not {} local || !HouseApproach.Valid(local.Position) || !HouseApproach.Valid(plot.Position))
+                { CancelTrip("Position am Gildenhaus ungültig."); return; }
+                var origin=local.Position;
+                var marker=HouseApproach.ApproachMarker(plot,origin,EntranceGround,out var source);
+                panelRun=new(now){Entrance=true,RawPlot=plot,Exterior=marker,Status="Gildengrundstück bestätigt • Haustür suchen",Deadline=now+90000};
                 safety.Note($"Bezirk {plot.Ward+1} • Grundstück {plot.Index+1} • zu Fuß zur Haustür");
+                safety.Note($"Markierung • horizontal {HouseApproach.Horizontal(origin,plot.Position):F1} m • Höhendifferenz {plot.Position.Y-origin.Y:F1} m • Zielhöhe aus {source}");
                 return;
             }
             if(step==TravelStep.Entrance)

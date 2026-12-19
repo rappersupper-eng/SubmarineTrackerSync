@@ -23,7 +23,7 @@ public sealed partial class Plugin
         {
             // Event NPC, event object, area object, housing and reaction objects. Never players or retainers.
             if((byte)obj.ObjectKind is not (3 or 7 or 11 or 12 or 14) || obj.Address==0) continue;
-            if(run.Exterior is {} plot && !plot.IsDoor(obj.Position)) continue;
+            if(run.Exterior is {} plot && !plot.IsDoor(obj.Position) && run.RawPlot?.IsDoor(obj.Position)!=true) continue;
             if(!DoorGuide.Matches(outside,obj.BaseId,obj.Name.TextValue,run.Name,run.SecondName)) continue;
             if(result!=null && result.Address!=obj.Address)
                 throw new InvalidOperationException("Mehrere passende Eingänge • keine automatische Auswahl.");

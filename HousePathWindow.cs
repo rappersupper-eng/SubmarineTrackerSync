@@ -17,7 +17,7 @@ public sealed partial class Plugin
         catch(Exception) { safety.Note("Bodenabfrage nicht verfügbar • Wegpunkt vor der Tür prüfen"); }
         var goal=HouseApproach.Choose(candidate,floor,door);
         run.SearchCount++;
-        safety.Note($"Haustür • Weg {run.SearchCount}/{HouseApproach.MaxQueries} • Zielabstand {Vector3.Distance(player,door):F1} m • Punkt {Vector3.Distance(goal,door):F1} m vor Ziel");
+        safety.Note($"Haustür • Weg {run.SearchCount}/{HouseApproach.MaxQueries} • Abstand {Vector3.Distance(player,door):F1} m • Höhe {door.Y-player.Y:F1} m • Punkt {Vector3.Distance(goal,door):F1} m vor Ziel");
         return goal;
     }
 
@@ -82,6 +82,10 @@ public sealed partial class Plugin
         if(!run.StreamMoving) EndPanel("Lifestream hat den FC-Hausweg nicht bestätigt.");
     }
 
+    private static float? EntranceGround(Vector3 sample)=>
+        BGCollisionModule.RaycastMaterialFilter(sample+Vector3.UnitY*2.5f,-Vector3.UnitY,out var hit,5f)
+            ? hit.Point.Y : null;
+
     private static float? GroundHeight(Vector3 sample)=>
         BGCollisionModule.RaycastMaterialFilter(sample+Vector3.UnitY*0.8f,-Vector3.UnitY,out var hit,1.6f)
             ? hit.Point.Y : null;
@@ -92,7 +96,7 @@ public sealed partial class Plugin
     private void StartGardenRoute(long now,PanelRun run,Vector3 player,Vector3 destination)
     {
         if(safety.Delay(now)>0 || InventoryBusy() || AnimationBlocked()) return;
-        if(run.Exterior is not {} plot || !plot.IsDoor(destination) || run.GardenUsed ||
+        if(run.Exterior is not {} plot || (!plot.IsDoor(destination) && run.RawPlot?.IsDoor(destination)!=true) || run.GardenUsed ||
            !pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").HasAction ||
            !pi.GetIpcSubscriber<object>("Lifestream.Abort").HasAction ||
            !pi.GetIpcSubscriber<bool>("Lifestream.IsBusy").HasFunction)

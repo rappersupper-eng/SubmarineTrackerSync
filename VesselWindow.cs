@@ -29,7 +29,7 @@ public sealed partial class Plugin
         internal readonly long DoorLoadUntil=now+2500;
         internal nint Panel;
         internal bool Walking,Targeted,Entrance,DoorOpened;
-        internal EstateDoor? Exterior;
+        internal EstateDoor? Exterior,RawPlot;
         internal WalkProgress Progress=new();
         internal LootGuard? Loot;
         internal Task<List<Vector3>>? Path;
@@ -130,7 +130,7 @@ public sealed partial class Plugin
         {
             if (now>=run.Deadline) { EndPanel("Zeitlimit • "+run.Status); return; }
             if (!client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId!=route.Target.CID ||
-                CurrentCompany()!=route.Fc || (run.Exterior is {} outside ? !SamePlot(outside) : run.Entrance ? !OwnCompanyHouse() : !WorkshopTrip.IsWorkshop(client.TerritoryType)) ||
+                CurrentCompany()!=route.Fc || (run.Exterior is {} outside ? !SamePlot(run.RawPlot??outside) : run.Entrance ? !OwnCompanyHouse() : !WorkshopTrip.IsWorkshop(client.TerritoryType)) ||
                 automationPlayer.HomeWorld.RowId!=automationPlayer.CurrentWorld.RowId || InDuty ||
                 condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51] ||
                 condition[ConditionFlag.InCombat] || condition[ConditionFlag.LoggingOut] ||
@@ -279,7 +279,8 @@ public sealed partial class Plugin
                     run.Approach=null;
                     run.ApproachOnly=false;
                 }
-                var goal=DoorGuide.Destination(run.Exterior,panel?.Position);
+                // FindEntrance checks the real object's proximity to either confirmed reference.
+                var goal=panel?.Position ?? DoorGuide.Destination(run.Exterior,null);
                 if(!run.Approach.HasValue && goal.HasValue && !PanelReach.Close(Vector3.Distance(player.Position,goal.Value)))
                 {
                     run.Approach=goal;
