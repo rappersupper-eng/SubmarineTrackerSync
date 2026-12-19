@@ -21,6 +21,9 @@ public sealed partial class Plugin
     private void OverlaySettings()
     {
         PinControl();
+        if (ImGui.Checkbox("Beim Spielstart nach dem ersten Sync öffnen",ref config.AutoOpenOnStartup))
+            pi.SavePluginConfig(config);
+        Hint("Einmalig nach dem ersten erfolgreichen Abgleich, auch ohne abholbereite Boote.");
         if (ImGui.Checkbox("Bei Rückkehr öffnen",ref config.AutoOpenOnReturn)) pi.SavePluginConfig(config);
         if (ImGui.Button(overlay?"Overlay ausblenden":"Overlay einblenden")) overlay=!overlay;
         ImGui.Separator();
