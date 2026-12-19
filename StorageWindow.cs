@@ -82,6 +82,7 @@ public sealed partial class Plugin
                 if (warning!="") ImGui.TextUnformatted(warning);
                 if (reader.Status!="") ImGui.TextUnformatted(reader.Status);
 
+                if (!state.CheckedPages) ImGui.TextWrapped("Erfassung pausiert. Datenbank-Migration 006 fehlt.");
                 if (ImGui.Checkbox("Fächer mit erkannter Beute oder Material automatisch übernehmen",ref config.AutoStockPages))
                 {
                     reader.Reset();

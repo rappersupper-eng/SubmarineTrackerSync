@@ -184,6 +184,7 @@ public sealed partial class Plugin : IDalamudPlugin
             }
         }
         if (!active) return;
+        reader.CheckVisit();
         // Consume all simultaneous arrivals once, independently of network activity.
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (utc>=nextReturn)
@@ -281,7 +282,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
             var changed=(health.Failures==0 || due) && changes.Take(now);
             if (changed || due || (open && payRefresh)) Start(changed:changed);
-            else if (health.Failures==0 && state is { Rights.Secured:true, Inventory: { } stocks } &&
+            else if (health.Failures==0 && state is { Rights.Secured:true, CheckedPages:true, Inventory: { } stocks } &&
                 reader.Scan(now,utc,state.Team,stocks,config.AutoStockPages) is { } scan) Start(stock:scan);
         }
     }

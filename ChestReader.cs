@@ -34,6 +34,13 @@ internal sealed class ChestReader
         next=0;
     }
 
+    internal unsafe void CheckVisit()
+    {
+        if (current==0) return;
+        var agent=AgentFreeCompanyChest.Instance();
+        if (agent==null || !agent->IsAgentActive() || !agent->IsAddonShown()) Reset();
+    }
+
     // Only copy values on the framework thread. Never retain client pointers.
     internal unsafe StockCommand? Scan(long now,long utc,Dictionary<ulong,Group> allowed,Dictionary<ulong,Stock> stock,bool automaticPages)
     {

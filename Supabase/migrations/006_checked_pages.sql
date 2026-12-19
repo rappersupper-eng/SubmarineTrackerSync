@@ -70,7 +70,7 @@ begin
      stock:=stock||jsonb_build_object(fc,entry);
    end if;
  elsif action is distinct from 'inventory' then raise exception 'invalid action'; end if;
- return snapshot||jsonb_build_object('Stock',stock,'Status',result);
+ return snapshot||jsonb_build_object('Stock',stock,'Status',result,'CheckedPages',true);
 end $$;
 revoke all on function public.stracker_chest(text,text,text,text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.stracker_chest(text,text,text,text,integer,jsonb) to anon;
