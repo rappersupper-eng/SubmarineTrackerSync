@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**Entwicklung 0.7.13** · [Wegtest mit echter Bewegung](AUTOMATISIERUNG.md#wegtest)
+
 **Version 0.7.12.77** · [Einmal alles simulieren](AUTOMATISIERUNG.md#einmal-alles-simulieren) unter **/sauto → Gilden**. Auch mit 0 bereiten Booten verfügbar.
 
 **Version 0.7.11.74** · [Menü und Schnellzugriff](ANLEITUNG.md#menü-und-schnellzugriff) · Der Start bleibt auf eine Gilde pro Klick beschränkt.

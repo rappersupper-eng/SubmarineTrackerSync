@@ -3,7 +3,7 @@ namespace SubmarineTrackerSync;
 internal enum AutomationAction
 {
     Wechsel, Werkstattreise, Wegsuche, Bewegung, Zielwahl, Werkstattpult, Gildentruhe,
-    Fachwechsel, Einlagerung, TruheSchließen
+    Fachwechsel, Einlagerung, TruheSchließen, Testpult, Bootsliste, Zurück, Testtruhe
 }
 
 internal enum SafetyDecision { Allow, Wait, Block }

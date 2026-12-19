@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.12.77
+# Automatisierungszentrale · Entwicklung 0.7.13
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -13,10 +13,17 @@ Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste O
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
+## Wegtest
+
+1. In AutoRetainer MultiMode und automatisches Entsenden beim Öffnen des Werkstattpults (SubsAutoResend2) ausschalten und während des Tests ausgeschaltet lassen. Andere automatische Menüaktionen vorher deaktivieren.
+2. Unter **/sauto → Gilden** die Simulation einschalten. Im Overlay **/sus** bei der gewünschten Gilde **Wegtest starten** drücken. Ein zugeordneter Charakter, Teamfreigabe mit Migration 007, Lifestream und vnavmesh werden benötigt. Auch bei 0 bereiten Booten möglich.
+3. Der Wegtest reserviert die Gilde und wechselt bei Bedarf den Charakter. Er reist wirklich zur Werkstatt (mögliche Gil-Kosten), öffnet die U-Boot-Verwaltung, prüft die Liste und geht zurück. Kein einzelnes Boot wird ausgewählt. Anschließend öffnet er die Gildentruhe und endet. Truhe selbst schließen. Bei unklaren Menüs oder Abbruch offene Fenster selbst schließen. Notstopp mit /sauto stop.
+4. Für den normalen Betrieb Simulation ausschalten und die ursprüngliche AutoRetainer-Einstellung bei geschlossenem Pult wiederherstellen. Der Wegtest ändert diese Einstellung nicht.
+
 ## Einmal alles simulieren
 
 1. Melde dich außerhalb eines Inhalts an und aktiviere unter **/sauto → Einrichtung** die Schnittstellenprüfung. Warte auf einen gültigen Teamabgleich.
-2. Unter **Gilden** die gewünschte FC auswählen und **Simulation** einschalten. **Einmal alles simulieren** funktioniert auch mit **0 bereiten Booten**. Alternativ im Overlay **Einmal simulieren** unter der FC wählen. Der Filter **Nur bereit** pausiert im Testmodus.
+2. Unter **Gilden** die gewünschte FC auswählen und **Simulation** einschalten. **Nur Prüfbericht erstellen (ohne Bewegung)** erzeugt den Modellbericht. Der Filter **Nur bereit** pausiert im Testmodus.
 3. Das Ergebnis unter **Gilden** gilt für diesen Klick. Bei geänderten Einstellungen erneut prüfen. Der kopierbare Bericht kann Gilden- und Charakternamen enthalten. Er wird nicht automatisch übertragen.
 4. Zum Beenden **Simulation** ausschalten. Das startet keinen Auftrag. Für einen echten Start sind weiterhin ein eigener Klick im Overlay, ein bereites Boot und die normalen Freigaben nötig.
 
@@ -59,7 +66,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 
 ## Schutzfunktionen
 
-1. **Simulation** führt unter **/sauto → Gilden** einen einmaligen Testlauf aus. Der normale Teamabgleich bleibt aktiv.
+1. **Simulation** bietet einen Prüfbericht und im Overlay einen separaten Wegtest. Der normale Teamabgleich bleibt aktiv.
 2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg gibt der Client die FC frei. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.

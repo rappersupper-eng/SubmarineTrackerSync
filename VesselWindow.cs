@@ -121,6 +121,14 @@ public sealed partial class Plugin
                 !state.Team.TryGetValue(route.Fc,out var group) || IsTravelBusy() ||
                 automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
             { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
+            var visit=route.Visit;
+            if(visit!=null)
+            {
+                if(run.Batch!=null || run.Chest!=null || withDeposit || withVessels)
+                { EndPanel("Wegtest und Arbeitsauftrag dürfen nicht kombiniert werden."); return; }
+                if(!visit.Navigating) { VisitMenu(now,route,run,visit); return; }
+                if(ChestShown() || SelectVisible()) { EndPanel("Offenes Menü vor Wegtest schließen."); return; }
+            }
             long utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (run.Batch is {} batch)
             {
@@ -195,11 +203,12 @@ public sealed partial class Plugin
             { EndPanel("Charakter oder AutoRetainer bereits beschäftigt."); return; }
 
             if (objects.LocalPlayer is not {} player) return;
-            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(chest==null?2005274u:2000470u).Singular.ExtractText();
+            bool toChest=chest!=null || visit?.AtChest==true;
+            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(toChest?2000470u:2005274u).Singular.ExtractText();
             if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
             var panel=objects.SingleOrDefault(x=>x.IsTargetable &&
                 x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
-                (chest==null || x.BaseId==2000470) &&
+                (!toChest || x.BaseId==2000470) &&
                 x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase));
             if (panel==null && run.Panel==0) return;
             if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
@@ -248,7 +257,7 @@ public sealed partial class Plugin
                 run.Cancel?.Dispose();
                 run.Cancel=null;
                 run.Walking=true;
-                run.Status=chest==null?"Zum Werkstattpult gehen":"Zur Gildentruhe gehen";
+                run.Status=toChest?"Zur Gildentruhe gehen":"Zum Werkstattpult gehen";
                 pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
                 return;
             }
@@ -258,11 +267,22 @@ public sealed partial class Plugin
                 targets.Target=panel;
                 run.Targeted=true;
                 run.NextRefresh=0;
-                run.Status=chest==null?"AutoRetainer und Flotte prüfen":"Gildentruhe prüfen";
+                run.Status=toChest?"Gildentruhe prüfen":"Pultfreigabe prüfen";
                 return;
             }
             if (targets.Target?.Address!=panel.Address) { EndPanel("Ziel nicht mehr ausgewählt."); return; }
             if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
+            if(visit!=null)
+            {
+                if(InventoryBusy() || safety.Delay(now)>0) return;
+                VerifyVisit();
+                if(!Permit(toChest?AutomationAction.Testtruhe:AutomationAction.Testpult)) return;
+                visit.Advance(toChest?VisitStage.Chest:VisitStage.MainMenu,now);
+                run.Status=toChest?"Wegtest • Truhe öffnen":"Wegtest • Pult öffnen";
+                run.Deadline=now+90000;
+                OpenPanel(panel);
+                return;
+            }
             if(chest!=null)
             {
                 if(InventoryBusy()) { run.Status="Vor dem Öffnen auf freies Inventar warten"; return; }

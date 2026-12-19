@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [test/route-0.7.13]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
-  group: plugin-release
+  group: plugin-check-0713
   cancel-in-progress: false
 permissions:
   contents: read
@@ -39,13 +39,6 @@ jobs:
           python3 tests/lease_race.py
   plugin:
     needs: roles
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: write
-      actions: read
-    env:
-      # Only the fast-forward from the verified release candidate promotes the verified build 77.
-      PROMOTE_77: ${{ github.event_name == 'push' && github.event.before == '18975ab7575d19224ebe35f00d12b996c6b537ee' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,8 +50,7 @@ jobs:
         run: |
           $prefix = ([xml](Get-Content SubmarineTrackerSync.csproj -Raw)).Project.PropertyGroup.VersionPrefix
           if ($prefix -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid VersionPrefix' }
-          $revision = if ($env:PROMOTE_77 -eq 'true') { '77' } else { $env:GITHUB_RUN_NUMBER }
-          "PLUGIN_VERSION=$prefix.$revision" >> $env:GITHUB_ENV
+          "PLUGIN_VERSION=$prefix.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
       - name: Test timer merge and connection status
         run: dotnet run --project tests/TimerTests.csproj -c Release
       - name: Repeat checks with optimized JIT from first invocation
@@ -72,31 +64,14 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
           dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
-      - name: Verify original build 77 against pinned artifact digest
-        if: env.PROMOTE_77 == 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $archive = "$env:RUNNER_TEMP/build77.zip"
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17312090488/zip" > $archive
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne 'bc22807673ccd37e710bade744b881e11c27f14b4b2185f62fed067ddc011ddb') { throw 'Unexpected build 77 archive' }
-          Expand-Archive $archive "$env:RUNNER_TEMP/original"
-          $originalZip = "$env:RUNNER_TEMP/original/SubmarineTrackerSync/latest.zip"
-          if ((Get-FileHash $originalZip).Hash -ne '31FCBB2ABE78D26380C17CDD0245A17F375337F344FD2BD21978A3B1EA827C9A') { throw 'Incorrect release package' }
-          Copy-Item $originalZip 'output/SubmarineTrackerSync/latest.zip' -Force
-          Write-Host "Verified build 77 SHA256 $((Get-FileHash $originalZip).Hash)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SubmarineTrackerSync
           path: output/
           if-no-files-found: error
 
-      - name: Publish Dalamud repository and packaged plugin
+      - name: Verify package without publishing
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $name = 'SubmarineTrackerSync'
@@ -106,36 +81,5 @@ jobs:
           $m = Get-Content "$dir/$name.json" -Raw | ConvertFrom-Json -AsHashtable
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
           if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
-          $tag = "v$version"
-          $base = "https://github.com/$env:GITHUB_REPOSITORY"
-          $url = "$base/releases/download/$tag/latest.zip"
-          $m.RepoUrl = $base
-          $m.LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-          $m.DownloadCount = 0
-          $m.DownloadLinkInstall = $url
-          $m.DownloadLinkUpdate = $url
-          $m.DownloadLinkTesting = $url
-          ConvertTo-Json -InputObject @($m) -Depth 12 | Set-Content repo.json -Encoding utf8NoBOM
-          $notes = "Dalamud repository: $base/releases/latest/download/repo.json"
-          if ($env:PROMOTE_77 -eq 'true') {
-            $notes = "Unter **/sauto → Gilden** kannst du **Simulation** einschalten und **Einmal alles simulieren** wählen. Das funktioniert auch mit allen Booten auf See. Im Overlay steht pro Gilde **Einmal simulieren** bereit. Der Bericht trennt ausgelesene Daten von Modellaktionen. Die Simulation verändert keine echten Timer oder Bestände. Automatisierte Tests bestanden. Kein Praxistest in FFXIV. [Anleitung]($base/blob/$tag/AUTOMATISIERUNG.md#einmal-alles-simulieren)" + [Environment]::NewLine + [Environment]::NewLine + $notes
-          }
-          gh release create $tag $zip repo.json --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
-          if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
-          $verified = $false
-          foreach ($attempt in 1..6) {
-            try {
-              $public = Invoke-RestMethod "$base/releases/latest/download/repo.json" -TimeoutSec 20
-              if ($public[0].AssemblyVersion -ne $version -or $public[0].DownloadLinkUpdate -ne $url -or $public[0].DownloadLinkInstall -ne $url) { throw 'Public manifest not current' }
-              $download = "$env:RUNNER_TEMP/public.zip"
-              Invoke-WebRequest $url -OutFile $download -TimeoutSec 30
-              if ((Get-FileHash $download).Hash -ne (Get-FileHash $zip).Hash) { throw 'Package hash mismatch' }
-              Write-Host "Verified public manifest and ZIP SHA256 for $version $((Get-FileHash $download).Hash)"
-              $verified = $true
-              break
-            } catch {
-              Write-Warning $_
-              Start-Sleep -Seconds 5
-            }
-          }
-          if (!$verified) { throw 'Public download verification failed after release' }
+          Write-Host "Verified package $version"
+          Write-Host "Test ZIP SHA256 $((Get-FileHash $zip -Algorithm SHA256).Hash)"

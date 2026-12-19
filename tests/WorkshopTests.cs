@@ -8,6 +8,25 @@ internal static class WorkshopTests
         {
             if (!value) throw new Exception("Workshop: "+label);
         }
+        var visit=new WorkshopVisit();
+        Check(WorkshopVisit.Eligible(true,false) && !WorkshopVisit.Eligible(false,false),"test without returns");
+        for(int bits=0;bits<8;bits++)
+            Check(WorkshopVisit.Safe((bits&1)!=0,(bits&2)!=0,(bits&4)!=0)==(bits==0),"auto activation blocked");
+        Check(WorkshopVisit.Management(["Air","Subs","Cancel"],"Subs","Cancel")==1,"localized management only");
+        Check(WorkshopVisit.Management(["Subs","Subs","Cancel"],"Subs","Cancel")==-1 &&
+            WorkshopVisit.Management(["Boat","Return"],"Subs","Cancel")==-1,"reject unexpected menu");
+        Check(WorkshopVisit.IsList(["Boot 1 - unterwegs","Ende"],"Subs",["Boot 1"]) &&
+            !WorkshopVisit.IsList(["Subs","Ende"],"Subs",["Subs"]),"list identity");
+        foreach(var a in new[]{AutomationAction.Werkstattpult,AutomationAction.Gildentruhe,AutomationAction.Einlagerung,
+            AutomationAction.Fachwechsel,AutomationAction.TruheSchließen})
+            Check(!WorkshopVisit.Allows(a),"live interaction blocked");
+        bool skipped=false;
+        try { visit.Advance(VisitStage.ToChest,100); } catch(InvalidOperationException) { skipped=true; }
+        Check(skipped,"no skipped step");
+        foreach(var stage in Enum.GetValues<VisitStage>().Skip(1))
+            visit.Advance(stage,visit.After);
+        Check(visit.Stage==VisitStage.Finished && !visit.Navigating,"no restart");
+        Console.WriteLine("Visit OK: sailing fleet, manual menus, action restrictions, all 8 AutoRetainer states");
         var gate=new TravelReadGate();
         gate.Begin(true); gate.Request(); gate.Finish(true);
         Check(!gate.Ready,"in-flight read cannot release travel");

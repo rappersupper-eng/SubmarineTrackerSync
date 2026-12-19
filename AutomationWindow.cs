@@ -312,8 +312,8 @@ public sealed partial class Plugin
         if(ImGui.Checkbox("Simulation",ref simulate)) preview.Clear();
         if(simulate)
         {
-            Hint("Testlauf mit virtueller Rückkehr, auch wenn alle Boote unterwegs sind. Live-Start gesperrt.");
-            if(PrimaryButton("Einmal alles simulieren")) RunSimulation(fc);
+            Hint("Wegtest im Overlay (/sus) bei der Gilde starten. Echte Reise, Pult und Truhe. In AutoRetainer Pult-Autostart und MultiMode ausschalten.");
+            if(PrimaryButton("Nur Prüfbericht erstellen (ohne Bewegung)")) RunSimulation(fc);
             DrawSimulationReport(fc);
         }
         else Hint("Nur ein Klick auf Start im Overlay löst diesen Auftrag aus.");

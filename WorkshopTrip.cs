@@ -27,14 +27,15 @@ internal enum TravelStep { Wait, Switch, Refresh, Travel }
 internal readonly record struct TravelState(ulong Character,ulong Company,uint Zone,bool Loading,
     bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied);
 
-internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,long start)
+internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,long start,bool test=false)
 {
+    internal WorkshopVisit? Visit {get;}=test?new():null;
     internal ulong Fc { get; }=fc;
     internal TravelCharacter Target { get; }=target;
     internal TravelPhase Phase {get;private set;}=TravelPhase.Check;
     internal long Deadline {get;private set;}=start+30000;
     internal bool Running=>Phase is not (TravelPhase.Stopped or TravelPhase.Done);
-    internal string Status {get;private set;}="Teamfreigabe und Rückkehr prüfen";
+    internal string Status {get;private set;}=test?"Wegtest • Teamfreigabe prüfen":"Teamfreigabe und Rückkehr prüfen";
     private bool loggedOut;
     private uint departure;
     private long idleSince=-1;
@@ -108,5 +109,37 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         else if (idleSince<0) idleSince=now;
         else if (now-idleSince>=12000) return Stop("Werkstatt nicht erreicht. Hauszugang und Lifestream-Pfade prüfen.");
         return TravelStep.Wait;
+    }
+}
+
+internal enum VisitStage { ToPanel, MainMenu, List, Back, Leaving, ToChest, Chest, Finished }
+internal sealed class WorkshopVisit
+{
+    internal VisitStage Stage { get; private set; }
+    internal bool AtChest=>Stage is VisitStage.ToChest or VisitStage.Chest;
+    internal bool Navigating=>Stage is VisitStage.ToPanel or VisitStage.ToChest;
+    internal long After {get; private set;}
+    internal static bool Eligible(bool test,bool ready)=>test || ready;
+    internal static bool Safe(bool resend,bool busy,bool multi)=>!resend && !busy && !multi;
+    internal static bool Allows(AutomationAction action)=>action is AutomationAction.Wechsel or
+        AutomationAction.Werkstattreise or AutomationAction.Wegsuche or AutomationAction.Bewegung or
+        AutomationAction.Zielwahl or AutomationAction.Testpult or AutomationAction.Bootsliste or
+        AutomationAction.Zurück or AutomationAction.Testtruhe;
+    internal static int Management(string[] entries,string label,string cancel)
+    {
+        if(entries.Length<2 || string.IsNullOrWhiteSpace(label) || string.IsNullOrWhiteSpace(cancel) ||
+           label==cancel || entries[^1]!=cancel) return -1;
+        int i=Array.IndexOf(entries,label);
+        return i>=0 && Array.LastIndexOf(entries,label)==i ? i : -1;
+    }
+    internal static bool IsList(string[] entries,string label,string[] names)=>
+        entries.Length>=2 && !entries.Contains(label) &&
+        names.Any(n=>!string.IsNullOrWhiteSpace(n) && entries.SkipLast(1).Any(e=>e.Contains(n,StringComparison.Ordinal)));
+    internal void Advance(VisitStage next,long now)
+    {
+        if((int)next!=(int)Stage+1 || (int)next>(int)VisitStage.Finished || now<After)
+            throw new InvalidOperationException("Unerwarteter Schritt im Wegtest.");
+        Stage=next;
+        After=now+500;
     }
 }

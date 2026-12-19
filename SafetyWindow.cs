@@ -53,6 +53,8 @@ public sealed partial class Plugin
             !arrivals.Pending && !preLoginJob && active && !connecting && !leaving;
         if(reservation==null || !reservation.Window.Valid(now))
         { CancelTrip("Keine gültige Gildenreservierung."); return false; }
+        if(trip?.Visit!=null && !WorkshopVisit.Allows(action))
+        { CancelTrip("Wegtest blockiert eine unzulässige Aktion."); return false; }
         var verdict=safety.Reserve(now,action,fresh);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;

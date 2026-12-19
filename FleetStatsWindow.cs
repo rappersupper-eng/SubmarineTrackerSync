@@ -25,6 +25,12 @@ public sealed partial class Plugin
 
     private void RoundSummary(bool success)
     {
+        if(trip?.Visit!=null)
+        {
+            config.LastRound=$"{DateTime.Now:dd.MM.yyyy HH:mm} • Wegtest • {(success?"Abgeschlossen":"Gestoppt")} • {safety.Count} Aktionen";
+            safety.Note(config.LastRound);
+            return;
+        }
         config.LastRound=$"{DateTime.Now:dd.MM.yyyy HH:mm} • {(success?"Abgeschlossen":"Gestoppt")} • {roundCompanies} FC-Aufträge gestartet • "+
             $"{roundBoats} Boote erneut entsandt • {roundItems} Stück eingelagert • {safety.Count} Aktionen • {Math.Max(0,Environment.TickCount64-roundStart)/1000} s";
         safety.Note(config.LastRound);

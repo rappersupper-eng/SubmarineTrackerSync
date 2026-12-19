@@ -12,11 +12,11 @@ public sealed partial class Plugin
     private string travelNotice="";
     private bool IsTravelBusy()=>automationRead.Flag("Lifestream.IsBusy");
 
-    private bool RouteAllowed(ulong fc,ulong cid) =>
+    private bool RouteAllowed(ulong fc,ulong cid,bool test=false) =>
         config.AutomationChecksEnabled && active && !connecting && !leaving &&
         state is { Pending:false, Incomplete:false, Rights.Secured:true } && health.Failures==0 &&
         config.AutomationCharacters.GetValueOrDefault(fc)==cid && cid!=0 &&
-        state.Team.TryGetValue(fc,out var g) && Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())>0;
+        state.Team.TryGetValue(fc,out var g) && WorkshopVisit.Eligible(test,Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())>0);
 
     private TravelCharacter ReadDestination(ulong fc,ulong cid)
     {
@@ -34,11 +34,13 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(OverlayOrder order)
+    private void BeginTrip(OverlayOrder order,bool test=false)
     {
         var (fc,cid,vessels,deposit)=order;
-        if(AutomationRunning || safety.Running || safety.Locked || simulate || !overlay ||
-           !RouteAllowed(fc,cid) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
+        if(test && !VisitReady()) return;
+        if(AutomationRunning || safety.Running || safety.Locked || simulate!=test || !overlay ||
+           test && (vessels || deposit || preLoginJob || arrivals.Pending) ||
+           !RouteAllowed(fc,cid,test) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
                config.RoundLimit,config.GentleMode,config.GentleDelayMs))
         {
             travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
@@ -60,7 +62,7 @@ public sealed partial class Plugin
         withDeposit=deposit;
         trip=null;
         travelNotice="";
-        if (!RouteAllowed(fc,cid) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
+        if (!RouteAllowed(fc,cid,test) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
             automationPlayer.ContentId==0 || InDuty)
         {
             CancelTrip("Anmeldung, Teamrechte und Rückkehr prüfen.",fault:SafetyFault.Start);
@@ -71,7 +73,7 @@ public sealed partial class Plugin
             automationRead.Refresh();
             var target=ReadDestination(fc,cid);
             roundCompanies++;
-            trip=new(fc,target,automationPlayer.ContentId,Environment.TickCount64);
+            trip=new(fc,target,automationPlayer.ContentId,Environment.TickCount64,test);
             travelOwnsRequest=false;
             nextTravelCheck=0;
             RequestTravelRead();
@@ -114,7 +116,7 @@ public sealed partial class Plugin
         nextTravelCheck=now+250;
         try
         {
-            if (!RouteAllowed(route.Fc,route.Target.CID))
+            if (!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null))
             {
                 CancelTrip("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
                 return;
@@ -144,7 +146,7 @@ public sealed partial class Plugin
                 else
                 {
                     travelOwnsRequest=false;
-                    if (withVessels && route.Phase==TravelPhase.Done) panelRun=new(now);
+                    if ((route.Visit!=null || withVessels) && route.Phase==TravelPhase.Done) panelRun=new(now);
                 }
                 return;
             }
@@ -159,6 +161,7 @@ public sealed partial class Plugin
                 CancelTrip("Andere Bewegung oder AutoRetainer-Auftrag aktiv. MultiMode prüfen.");
                 return;
             }
+            if(route.Visit!=null) VerifyVisit();
             var target=ReadDestination(route.Fc,route.Target.CID);
             if (target.Name!=route.Target.Name || target.World!=route.Target.World ||
                 !pi.GetIpcSubscriber<object>("Lifestream.Abort").HasAction)

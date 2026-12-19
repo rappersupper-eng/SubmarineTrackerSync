@@ -45,7 +45,15 @@ public sealed partial class Plugin
                 if(ImGui.GetContentRegionAvail().X>24*Unit) ImGui.SameLine();
                 if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
                 if(!simulate && readyOnly && readyCount==0) Hint("Keine Boote bereit. Deaktiviere den Filter, um alle Gilden zu sehen.");
-                if(simulate) Hint("Simulation aktiv • unter Aufträge einrichten ausschalten");
+                if(simulate)
+                {
+                    Hint("Wegtest • echte Reise mit möglichen Teleportkosten. Öffnet Bootsliste und Truhe. Keine Abholung oder Einlagerung.");
+                    if(AutomationRunning && trip?.Visit!=null)
+                    {
+                        Line(panelRun?.Status??trip.Status);
+                        if(ImGui.Button("Wegtest stoppen##overlay")) CancelTrip("Wegtest gestoppt.",manual:true);
+                    }
+                }
                 StockWarnings();
                 FleetView(true);
                 if (config.ShowNotes) OverlayNotes();
@@ -75,15 +83,7 @@ public sealed partial class Plugin
             if (focus) ImGui.SetNextItemOpen(true,ImGuiCond.Always);
             bool expanded=ImGui.CollapsingHeader($"{Label(id,g)}    ·    {ready}/{g.Boats.Length} bereit{summary}###fleet{id}",ImGuiTreeNodeFlags.DefaultOpen);
             if (focus) { ImGui.SetScrollHereY(.1f); focusCompany=0; }
-            if(compact && simulate)
-            {
-                if(!AutomationRunning && !safety.Locked && !InDuty && client.IsLoggedIn && config.AutomationChecksEnabled &&
-                    ImGui.Button($"Einmal simulieren##dry{id}"))
-                {
-                    AutomationLink(AutomationSection.Guilds,id);
-                    RunSimulation(id);
-                }
-            }
+            if(compact && simulate) DrawVisit(id);
             else if (compact && ready>0) DrawGuildStart(id,ready);
             if (expanded) BoatTable(id,g,now,compact);
         }
