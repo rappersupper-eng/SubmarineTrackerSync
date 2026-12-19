@@ -102,10 +102,21 @@ internal static class VesselTests
             if(sum!=count*2) throw new Exception("Partial deployment benchmark");
             Console.WriteLine($"Voyage sample {label}: {ns:F1} ns, {bytes/(double)count:F1} B per check");
         }
+        // Change which two boats are pending without changing the count.
+        string[] Swap(bool original)
+        {
+            (rows[0].ReturnTime,rows[2].ReturnTime)=(rows[2].ReturnTime,rows[0].ReturnTime);
+            var pending=original ? Reference() : batch.Pending(input,100);
+            if (pending.Contains(rows[0].Name)!=(rows[0].ReturnTime<=100))
+                throw new Exception("Stale pending list");
+            return pending;
+        }
         for(int i=1;i<=3;i++)
         {
             Sample($"original {i}",Reference);
             Sample($"current {i}",()=>batch.Pending(input,100));
+            Sample($"changing original {i}",()=>Swap(true));
+            Sample($"changing current {i}",()=>Swap(false));
         }
     }
 }

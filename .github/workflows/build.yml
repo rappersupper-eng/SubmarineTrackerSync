@@ -52,6 +52,10 @@ jobs:
           "PLUGIN_VERSION=$prefix.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
       - name: Test timer merge and connection status
         run: dotnet run --project tests/TimerTests.csproj -c Release
+      - name: Repeat checks with optimized JIT from first invocation
+        env:
+          DOTNET_TieredCompilation: '0'
+        run: dotnet tests/bin/Release/net10.0/TimerTests.dll
       - name: Dalamud and Release build
         shell: pwsh
         run: |
