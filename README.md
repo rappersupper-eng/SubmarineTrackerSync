@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.21** · [Unterwegs trotz altem Timer](AUTOMATISIERUNG.md#unterwegs-trotz-altem-timer)
+**Version 0.7.21.98** · [Unterwegs trotz altem Timer](AUTOMATISIERUNG.md#unterwegs-trotz-altem-timer)
 
 **Version 0.7.20.95** · [Höhenprüfung](AUTOMATISIERUNG.md#höhenprüfung)
 
