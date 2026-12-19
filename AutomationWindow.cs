@@ -161,6 +161,7 @@ public sealed partial class Plugin
         Heading("Werkstatt, U-Boote und Gildentruhe");
         Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
         DrawTrip();
+        if(!AutomationRunning && config.LastRound!="") Hint(config.LastRound);
         if(config.TransferHistory.Count!=0 && ImGui.CollapsingHeader("Bestätigte Einlagerungen • lokal"))
         {
             if(ImGui.Button("Lokale Einlagerungshistorie leeren"))

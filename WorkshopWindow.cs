@@ -47,6 +47,8 @@ public sealed partial class Plugin
         }
         if(!continuation)
         {
+            roundStart=Environment.TickCount64;
+            roundCompanies=roundItems=roundBoats=0;
             config.UnfinishedRound=true;
             SaveSafety();
             if(safetySaveFailed)
@@ -73,6 +75,7 @@ public sealed partial class Plugin
         try
         {
             var target=ReadDestination(fc,cid);
+            roundCompanies++;
             trip=new(fc,target,automationPlayer.ContentId,Environment.TickCount64);
             travelOwnsRequest=false;
             nextTravelCheck=0;

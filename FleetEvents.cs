@@ -2,7 +2,11 @@ namespace SubmarineTrackerSync;
 
 internal record Pickup(long At,string By,string Member);
 internal record Group(int Rev, Boat[] Boats, Dictionary<uint,string>? Labels=null, Dictionary<uint,Pickup>? Pickups=null,
-    Dictionary<uint,int>? Condition=null);
+    Dictionary<uint,int>? Condition=null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal Dictionary<uint,int?[]>? Components {get;init;}
+}
 
 internal static class Durability
 {

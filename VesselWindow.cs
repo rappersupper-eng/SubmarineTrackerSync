@@ -129,6 +129,7 @@ public sealed partial class Plugin
                 var pending=batch.Pending(Snapshot(route),utc);
                 if (pending.Length==0)
                 {
+                    roundBoats+=batch.Count;
                     safety.Note("Rückkehrzeiten bestätigt");
                     if(withDeposit)
                     {

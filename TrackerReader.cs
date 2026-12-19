@@ -43,6 +43,7 @@ internal static class TrackerReader
         cmd.CommandTimeout = 2;
         cmd.CommandText="select count(*) from pragma_table_info('submarine') where lower(name) in ('hulldurability','sterndurability','bowdurability','bridgedurability')";
         var parts=Convert.ToInt32(cmd.ExecuteScalar())==4 ? ",s.HullDurability,s.SternDurability,s.BowDurability,s.BridgeDurability" : ",NULL,NULL,NULL,NULL";
+        var components=new Dictionary<ulong,Dictionary<uint,int?[]>>();
         var condition=new Dictionary<ulong,Dictionary<uint,int>>();
         cmd.CommandText = $"SELECT s.FreeCompanyId,s.SubmarineId,s.Rank,s.[Return],s.Name,f.FreeCompanyTag,f.World{parts} FROM submarine s LEFT JOIN freecompany f ON f.FreeCompanyId=s.FreeCompanyId ORDER BY s.SubmarineId";
         using var r = cmd.ExecuteReader();
@@ -54,7 +55,10 @@ internal static class TrackerReader
             if (!rows.TryGetValue(id, out var list)) rows[id] = list = new();
             list.Add(new Boat(checked((uint)r.GetInt64(1)), checked((ushort)r.GetInt64(2)), checked((uint)r.GetInt64(3))));
             long? Part(int index)=>r.IsDBNull(index)?null:r.GetInt64(index);
-            if (Durability.Lowest(Part(7),Part(8),Part(9),Part(10)) is int raw)
+            if(!components.TryGetValue(id,out var details)) components[id]=details=new();
+            long?[] readings=[Part(7),Part(8),Part(9),Part(10)];
+            details[list[^1].Id]=readings.Select(v=>v is >=0 and <=30000 ? (int?)v:null).ToArray();
+            if (Durability.Lowest(readings) is int raw)
             {
                 if (!condition.TryGetValue(id,out var values)) condition[id]=values=new();
                 values[list[^1].Id]=raw;
@@ -64,6 +68,6 @@ internal static class TrackerReader
                 names[0]=r.GetString(5)+(r.IsDBNull(6)?"":"@"+r.GetString(6));
             if (!r.IsDBNull(4)) names[list[^1].Id]=r.GetString(4);
         }
-        return rows.Where(x => x.Value.Count is >=1 and <=4).ToDictionary(x=>x.Key,x=>new Group(0,x.Value.ToArray(),labels[x.Key],Condition:condition.GetValueOrDefault(x.Key)));
+        return rows.Where(x => x.Value.Count is >=1 and <=4).ToDictionary(x=>x.Key,x=>new Group(0,x.Value.ToArray(),labels[x.Key],Condition:condition.GetValueOrDefault(x.Key)){Components=components[x.Key]});
     }
 }

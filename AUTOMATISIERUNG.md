@@ -1,4 +1,13 @@
-# Automatisierungszentrale · Entwicklung 0.7.7
+# Automatisierungszentrale · Entwicklung 0.7.8
+
+## Flottenanalyse ab 0.7.8
+
+Öffne **/sm → Flottenanalyse**. Die Rangfolge nutzt den Nettoertrag der zugänglichen abgeschlossenen Abrechnungen im aktuellen Kalendermonat. Die Tages- und Wochenwerte richten sich nach dem lokalen Abschlussdatum. Die Woche beginnt am Montag. Das ist keine Schätzung noch nicht verkaufter Beute.
+
+Pro FC lässt sich der geplante Verbrauch je Bootsfahrt für Treibstoff und Reparaturmaterial eintragen. Grundlage sind bestätigte Vollbestände. Die vier Bauteilwerte stammen aus der lokalen Tracker-Datenbank. Für entfernte Boote bleibt ohne lokale Werte nur das bekannte Teamminimum.
+
+Das lokale Fahrtenbuch vergleicht manuell eingetragene Fahrten gleicher Route über alle zugänglichen Gilden. Trage den Ertrag für jede Route einheitlich ein. Die Auswertung teilt den Gesamtertrag durch die gesamte Fahrtdauer. Die Routen werden nicht aus den Teamabrechnungen abgeleitet. Der Abschlussbericht unter **/sauto** zählt bestätigte Entsendungen und Einlagerungen der letzten Runde auf diesem Gerät.
+
 
 ## Einlagerung ab 0.7.7
 

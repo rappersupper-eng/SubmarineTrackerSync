@@ -160,7 +160,7 @@ public sealed partial class Plugin : IDalamudPlugin
         leaving=leave || command?.Action is "delete" or "move";
         var join=connecting && !create;
         savingNote=note!=null;
-        var accounting=open && page is Page.Home or Page.Pay;
+        var accounting=open && page is Page.Home or Page.Pay or Page.Statistics;
         if (accounting) payRefresh=false;
         travelRead.Begin(stock==null && command==null && !leave);
         preLoginJob=!arrivals.Online;

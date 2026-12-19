@@ -8,7 +8,7 @@ public sealed partial class Plugin
     private Page page;
     private DateTime? lastSync;
     private ulong focusCompany;
-    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung"];
+    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse"];
     private static readonly string VersionLabel="v"+typeof(Plugin).Assembly.GetName().Version;
     private void Navigate(Page target)
     {
@@ -21,7 +21,7 @@ public sealed partial class Plugin
         }
         open=true;
         page=target;
-        payRefresh=page is Page.Pay or Page.Home;
+        payRefresh=page is Page.Pay or Page.Home or Page.Statistics;
         if (config.LastPage!=(int)page && !connecting)
         {
             config.LastPage=(int)page;
@@ -96,6 +96,7 @@ public sealed partial class Plugin
                         case Page.Alerts: Notifications(); break;
                         case Page.Settings: SettingsPage(); break;
                         case Page.Automation: AutomationBody(); break;
+                        case Page.Statistics: ShowStats(); break;
                     }
                     ImGui.PopTextWrapPos();
                 }

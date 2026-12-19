@@ -132,6 +132,7 @@ public sealed partial class Plugin
     private void CloseRound()
     {
         if(AutomationRunning || reservation==null || !config.UnfinishedRound) return;
+        RoundSummary(!safety.Locked && safety.Running);
         EndReservation(!safety.Locked && safety.Running);
         if(safety.Running) safety.Finish(true);
         config.UnfinishedRound=false;
