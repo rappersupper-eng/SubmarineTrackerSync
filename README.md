@@ -1,12 +1,12 @@
 # Submarine Tracker Sync
 
-**Testversion 0.7.3** · [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
+Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst auch bereits vorhandene Verkaufsgegenstände.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.
 
 [Ausführliche Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB.md) · [Releases](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases)
 
-**Stand der Anleitung** · [0.7.0.47](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.7.0.47) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
+**Stand der Anleitung** · [0.7.3.55](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.7.3.55) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
 
 ## Installation
 
@@ -60,6 +60,6 @@ Unter **/sm → Overlay → Beim Spielstart nach dem ersten Sync öffnen** legst
 
 Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder sehen den aktualisierten Stand nach ihrem nächsten erfolgreichen Abruf. Die Datenbank des Originaltrackers wird nur gelesen.
 
-**In der stabilen Version erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
+Mit den eingerichteten Zusatzplugins kannst du Abholung, Reparatur defekter Teile, Entsendung und Einlagerung pro FC starten. Entnahme, Verkauf und Gil-Übergabe erledigt ihr selbst. Bestätigt die Auszahlung erst nach der Übergabe.
 
-Für Version 0.7.0.47 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50476590389) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
+Für Version 0.7.3.55 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50480653592) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.

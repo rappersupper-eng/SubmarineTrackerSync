@@ -1,6 +1,6 @@
 # Submarine Tracker Sync im Spiel verwenden
 
-[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.7.0.47
+[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.7.3.55
 
 | Erste Einrichtung | Im Alltag | Verwaltung |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Die Leitung kann unter dem jeweiligen Mitglied **Zum Offizier ernennen**, **Zum 
 | **Verwaltung** · `/sadmin` | Bearbeite Anfragen, Rollen und FC-Zuweisungen. Ohne Verwaltungsrechte führt der Befehl zur Teamseite. |
 | **Overlay** | Wähle Spalten, Größe, Position, Deckkraft und Timerfarben. |
 | **Benachrichtigungen** | Schalte einzelne Meldungen für deinen Spielchat ein oder aus. |
-| [**Automatisierung**](AUTOMATISIERUNG.md) · `/sauto` | Im Testzweig 0.7.1 kannst du nach der Zuordnung die Werkstattreise starten. Mit `/sauto stop` brichst du sie ab. |
+| [**Automatisierung**](AUTOMATISIERUNG.md) · `/sauto` | Starte nach der Zuordnung Reise, U-Boot-Auftrag oder Einlagerung. `/sauto stop` stoppt die lokale Steuerung. Laufende Pultaktionen direkt in AutoRetainer stoppen. |
 | **Einstellungen** | Ändere Anzeigenamen, Akzentfarbe, Abrufintervalle und Verbindung. |
 
 **Flottenstatus sortieren.** Klicke in der Übersicht auf **FC**, **Bereit** oder **Rückkehr**. Ein weiterer Klick kehrt die Reihenfolge um. In breiten Fenstern steht zusätzlich **Status** zur Verfügung. Ein Klick auf eine FC-Zeile öffnet die entsprechende Gruppe unter **U-Boote**.

@@ -34,13 +34,8 @@ Für das Plugin und das separate Windows-Programm durchführen. Die Projekte und
 
 ## Automatisierung im Plugin
 
-- [x] Testzweig 0.7.1 mit einzeln gestarteter Werkstattreise, Charakterwechsel über Lifestream, frischer FC-Prüfung, Stopp und Zeitlimits vorbereiten.
-- [ ] Im Spiel Ankunft, Wechsel zwischen FCs, Hauspfade, Abbruch beim Zonenwechsel und Verhalten bei fehlendem Hauszugang verifizieren. Öffentliche Version bleibt bis zur Freigabe 0.7.0.47.
-
-- [x] [Automatisierungszentrale](AUTOMATISIERUNG.md) mit Installationsprüfung, Schnellinstallation über Dalamud, optionaler Schnittstellenprüfung und lokaler FC-Zuordnung umsetzen.
-- [ ] Im Spiel fehlende, deaktivierte und neu geladene Zusatzplugins sowie die Installationssuche, Charakterwechsel und FC-Zuordnung prüfen.
-
-- [ ] Gewünschte Spielabläufe, manuelle Bestätigungen und Abbruchbedingungen festlegen.
-- [ ] Einbindung von **Lifestream** und **vnavmesh** prüfen. Verfügbare Schnittstellen, Versionsverträglichkeit und Verhalten bei fehlenden oder deaktivierten Plugins erfassen.
-- [ ] Einen einzeln aktivierbaren Beispielablauf mit sichtbarem Status, manueller Stoppmöglichkeit und Zeitlimits entwerfen. Bei Fehlern, Gebietswechseln und fehlenden Voraussetzungen kontrolliert anhalten.
-- [ ] Den Ablauf erst nach der Prüf- und Optimierungsphase umsetzen und getrennt testen.
+- [x] [Automatisierungszentrale](AUTOMATISIERUNG.md) mit Installationsprüfung, Schnellinstallation und Zuordnung pro FC einrichten.
+- [x] Charakterwechsel und Werkstattreise über Lifestream mit erneuter Prüfung der aktiven FC absichern.
+- [x] U-Boote über AutoRetainer bearbeiten und neue Rückkehrzeiten prüfen.
+- [x] Verkaufsgegenstände nach FC-Regeln einlagern, Mengen an Quelle und Ziel prüfen und optional zur nächsten FC wechseln.
+- [ ] Im Spiel mit den installierten Zusatzplugins die Reise, Pultaktionen, Fachwechsel, Berechtigungen, Mehrfachrunde und Abbrüche prüfen.
