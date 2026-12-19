@@ -141,7 +141,10 @@ public sealed partial class Plugin
                 condition[ConditionFlag.Occupied] || condition[ConditionFlag.OccupiedInEvent] ||
                 condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
                 condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.LoggingOut],
-                live && route.Phase is (TravelPhase.Check or TravelPhase.Recheck) && InsideHousing());
+                live && InsideHousing());
+            if(route.CheckPlot && live && !busy && !frame.Loading && frame.Company==route.Fc &&
+                cid==route.Target.CID && WorkshopTrip.District(frame.Zone) && !frame.Inside)
+                frame=frame with { Plot=LocatePlot(out _) };
             var step=route.Tick(now,frame);
             if(step==TravelStep.Wait && route.Running)
                 route.ExplainWait(frame,travelRead.Ready,arrivals.Pending || preLoginJob,safety.Delay(now)>0);
@@ -171,6 +174,15 @@ public sealed partial class Plugin
             { CancelTrip("vnavmesh bewegt den Charakter oder sucht bereits einen Weg."); return; }
             if(route.Visit!=null) VerifyVisit();
             var target=ReadDestination(route.Fc,route.Target.CID);
+            if(step==TravelStep.FrontDoor)
+            {
+                if(LocatePlot(out var plot)!=PlotProximity.Near || target.FCID!=route.Fc ||
+                    target.Name!=route.Target.Name || target.World!=route.Target.World)
+                { CancelTrip("Gildengrundstück nicht bestätigt • kein Teleport."); return; }
+                panelRun=new(now){Entrance=true,Exterior=plot,Status="Gildengrundstück bestätigt • Haustür suchen",Deadline=now+90000};
+                safety.Note($"Bezirk {plot.Ward+1} • Grundstück {plot.Index+1} • zu Fuß zur Haustür");
+                return;
+            }
             if(step==TravelStep.Entrance)
             {
                 if(!OwnCompanyHouse() || target.FCID!=route.Fc || target.Name!=route.Target.Name || target.World!=route.Target.World)
@@ -185,6 +197,9 @@ public sealed partial class Plugin
                 CancelTrip("Ziel geändert oder Stoppfunktion fehlt.");
                 return;
             }
+            if(step==TravelStep.Travel && WorkshopTrip.District(client.TerritoryType) &&
+                LocatePlot(out _)!=PlotProximity.Far)
+            { CancelTrip("Standort am Gildenhaus prüfen. Kein Teleport."); return; }
             if(step==TravelStep.Travel && (InsideHousing() || WorkshopTrip.IsHouse(client.TerritoryType)))
             { CancelTrip("Standort im Haus geändert. Kein Teleport."); return; }
             if(step==TravelStep.Travel && pi.GetIpcSubscriber<bool?>("Lifestream.HasFreeCompanyHouse").InvokeFunc()!=true)

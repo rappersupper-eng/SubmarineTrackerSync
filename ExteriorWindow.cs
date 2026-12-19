@@ -1,0 +1,95 @@
+using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Memory;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using Lumina.Excel.Sheets;
+
+namespace SubmarineTrackerSync;
+
+public sealed partial class Plugin
+{
+    // Use the FC estate's own layout marker, never the closest door in the object table.
+    private unsafe PlotProximity LocatePlot(out EstateDoor door)
+    {
+        door=default;
+        var housing=HousingManager.Instance();
+        uint zone=client.TerritoryType;
+        if(!WorkshopTrip.District(zone) || housing==null || !housing->IsOutside() ||
+           objects.LocalPlayer is not {} player) return PlotProximity.Unknown;
+        var owned=HousingManager.GetOwnedHouseId(EstateType.FreeCompanyEstate);
+        if(owned.Id==0 || owned.Id==ulong.MaxValue || owned.IsApartment || owned.PlotIndex>=60)
+            return PlotProximity.Unknown;
+        int ward=housing->GetCurrentWard(),index=owned.PlotIndex;
+        var world=LayoutWorld.Instance();
+        var layout=world==null?null:world->ActiveLayout;
+        var area=layout==null?null:layout->OutdoorAreaData;
+        Vector3 position=area==null?default:area->Plots[index].EntrancePosition;
+        float distance=position==default?float.NaN:Vector3.Distance(player.Position,position);
+        door=new(owned.Id,ward,index,position);
+        return EstateDoor.Locate(zone,(int)automationPlayer.CurrentWorld.RowId,ward,owned.TerritoryTypeId,
+            owned.WorldId,owned.WardIndex,index,housing->GetCurrentPlot(),distance);
+    }
+
+    private bool SamePlot(EstateDoor door)=>LocatePlot(out var current)==PlotProximity.Near &&
+        current.Id==door.Id && current.Ward==door.Ward && Vector3.DistanceSquared(current.Position,door.Position)<1;
+
+    private static unsafe bool OnOwnPlot(EstateDoor door)
+    {
+        var h=HousingManager.Instance();
+        return h!=null && h->IsOutside() && h->GetCurrentPlot()==door.Index && h->GetCurrentWard()==door.Ward;
+    }
+
+    private IGameObject? FindFrontDoor(EstateDoor door)
+    {
+        IGameObject? result=null;
+        foreach(var obj in objects)
+        {
+            if(!obj.IsTargetable || obj.ObjectKind is not (ObjectKind.EventObj or ObjectKind.HousingEventObject) ||
+                !door.IsDoor(obj.Position)) continue;
+            if(obj.BaseId is not (2002737 or 2002739))
+            {
+                string name=obj.Name.TextValue;
+                var sheet=data.GetExcelSheet<EObjName>();
+                if(string.IsNullOrWhiteSpace(name) || name!=sheet.GetRow(2002737).Singular.ExtractText() &&
+                    name!=sheet.GetRow(2002739).Singular.ExtractText()) continue;
+            }
+            if(result!=null) throw new InvalidOperationException("Mehrere Haustüren am Ziel. Kein Eintritt.");
+            result=obj;
+        }
+        return result;
+    }
+
+    private static unsafe bool YesNoVisible()
+    {
+        var ui=RaptureAtkUnitManager.Instance();
+        var dialog=ui==null?null:ui->GetAddonByName("SelectYesno");
+        return dialog!=null && dialog->IsVisible;
+    }
+
+    private unsafe void ConfirmFrontDoor(long now,PanelRun run,EstateDoor door)
+    {
+        if(safety.Delay(now)>0 || InventoryBusy()) return;
+        if(!OnOwnPlot(door) || targets.Target?.Address!=run.Panel || automationRead.Flag("AutoRetainer.PluginState.IsBusy"))
+        { EndPanel("Haustür, Grundstück oder aktiver Auftrag geändert."); return; }
+        var ui=RaptureAtkUnitManager.Instance();
+        if(ui==null) return;
+        var menu=ui->GetAddonByName("SelectYesno");
+        if(menu==null || !menu->IsVisible || !menu->IsReady) return;
+        var dialog=(AddonSelectYesno*)menu;
+        if(dialog->PromptText==null || dialog->YesButton==null || !dialog->YesButton->IsEnabled) return;
+        var ptr=dialog->PromptText->NodeText.StringPtr;
+        if(ptr==null) return;
+        string prompt=MemoryHelper.ReadSeStringNullTerminated((nint)ptr).TextValue;
+        string expected=data.GetExcelSheet<Warp>().GetRow(131148).Question.ExtractText();
+        if(!EstateDoor.Confirm(expected,prompt)) { EndPanel("Unbekannte Nachfrage • keine Bestätigung."); return; }
+        if(!Permit(AutomationAction.HausBetreten)) return;
+        menu->FireCallbackInt(0);
+        run.Cancel?.Cancel();
+        run.Cancel?.Dispose();
+        panelRun=null;
+        safety.Note("Gildenhaus betreten • warte auf Gebietswechsel");
+    }
+}

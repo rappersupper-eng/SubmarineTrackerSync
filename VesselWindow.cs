@@ -22,6 +22,7 @@ public sealed partial class Plugin
         internal string? Name;
         internal nint Panel;
         internal bool Walking,Targeted,Entrance,DoorOpened;
+        internal EstateDoor? Exterior;
         internal readonly WalkProgress Progress=new();
         internal LootGuard? Loot;
         internal Task<List<Vector3>>? Path;
@@ -119,7 +120,7 @@ public sealed partial class Plugin
         {
             if (now>=run.Deadline) { EndPanel("Zeitlimit • "+run.Status); return; }
             if (!client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId!=route.Target.CID ||
-                CurrentCompany()!=route.Fc || (run.Entrance?!OwnCompanyHouse():!WorkshopTrip.IsWorkshop(client.TerritoryType)) ||
+                CurrentCompany()!=route.Fc || (run.Exterior is {} outside ? !SamePlot(outside) : run.Entrance ? !OwnCompanyHouse() : !WorkshopTrip.IsWorkshop(client.TerritoryType)) ||
                 automationPlayer.HomeWorld.RowId!=automationPlayer.CurrentWorld.RowId || InDuty ||
                 condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51] ||
                 condition[ConditionFlag.InCombat] || condition[ConditionFlag.LoggingOut] ||
@@ -133,7 +134,12 @@ public sealed partial class Plugin
             {
                 if(!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null) || run.Batch!=null || run.Chest!=null)
                 { EndPanel("Freigabe für Werkstatteingang verloren."); return; }
-                if(run.DoorOpened) { EnterWorkshop(now,run); return; }
+                if(run.Exterior is {} house)
+                {
+                    if(run.DoorOpened) { ConfirmFrontDoor(now,run,house); return; }
+                    if(YesNoVisible()) { EndPanel("Offenen Dialog vor dem Hauseintritt schließen."); return; }
+                }
+                else if(run.DoorOpened) { EnterWorkshop(now,run); return; }
             }
             var visit=route.Visit;
             if(visit!=null && !run.Entrance)
@@ -234,12 +240,16 @@ public sealed partial class Plugin
             bool toChest=chest!=null || visit?.AtChest==true;
             var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(run.Entrance?2004353u:toChest?2000470u:2005274u).Singular.ExtractText();
             if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
-            var panel=objects.SingleOrDefault(x=>x.IsTargetable &&
+            var panel=run.Exterior is {} door ? FindFrontDoor(door) : objects.SingleOrDefault(x=>x.IsTargetable &&
                 x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
                 (!toChest || x.BaseId==2000470) &&
                 (run.Entrance?x.BaseId==2004353 || x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase):
                     x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase)));
-            if (panel==null && run.Panel==0) return;
+            if (panel==null && run.Panel==0)
+            {
+                if(run.Exterior!=null) run.Status="Warte auf eindeutige Haustür am Gildengrundstück";
+                return;
+            }
             if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
             { EndPanel("Ziel nicht mehr verfügbar."); return; }
             run.Panel=panel.Address;
@@ -286,7 +296,7 @@ public sealed partial class Plugin
                 run.Cancel?.Dispose();
                 run.Cancel=null;
                 run.Walking=true;
-                run.Status=run.Entrance?"Zum Werkstatteingang gehen":toChest?"Zur Gildentruhe gehen":"Zum Werkstattpult gehen";
+                run.Status=run.Exterior!=null?"Zur Haustür gehen":run.Entrance?"Zum Werkstatteingang gehen":toChest?"Zur Gildentruhe gehen":"Zum Werkstattpult gehen";
                 pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
                 return;
             }
@@ -297,7 +307,7 @@ public sealed partial class Plugin
                 run.Targeted=true;
                 run.Deadline=Math.Max(run.Deadline,now+30000);
                 run.NextRefresh=0;
-                run.Status=run.Entrance?"Werkstatteingang anvisiert":toChest?"Gildentruhe prüfen":$"Pult anvisiert • {distance:F1} m • warte auf Freigabe";
+                run.Status=run.Exterior!=null?"Haustür anvisiert":run.Entrance?"Werkstatteingang anvisiert":toChest?"Gildentruhe prüfen":$"Pult anvisiert • {distance:F1} m • warte auf Freigabe";
                 safety.Note(run.Status);
                 return;
             }
@@ -309,9 +319,11 @@ public sealed partial class Plugin
             if(SelectVisible()) { EndPanel("Anderes Auswahlmenü offen. Kein weiterer Klick."); return; }
             if(run.Entrance)
             {
+                if(run.Exterior is {} front && !OnOwnPlot(front))
+                { EndPanel("Vor der Haustür wurde das Gildengrundstück nicht bestätigt."); return; }
                 if(InventoryBusy() || !Permit(AutomationAction.Eingang)) return;
                 run.DoorOpened=true;
-                run.Status="Werkstatteingang • auf Menü warten";
+                run.Status=run.Exterior!=null?"Haustür • auf Zutrittsfrage warten":"Werkstatteingang • auf Menü warten";
                 run.Deadline=now+20000;
                 OpenPanel(panel);
                 return;

@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.14.82
+# Automatisierungszentrale · Entwicklung 0.7.15
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -13,9 +13,15 @@ Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste O
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
+## Start vor dem Gildenhaus
+
+Auf dem eigenen FC-Grundstück oder bis 65 Spielmeter von seiner Haustür entfernt startet der normale Auftrag oder Wegtest direkt zu Fuß. Dazu müssen Welt, Wohngebiet, Bezirk, Grundstück und die Position der Haustür erkennbar sein. Bei unklarer Zuordnung erfolgt kein Teleport aus dem Wohngebiet.
+
+Endet Lifestream nach der Anreise vor dem Gildenhaus, kann der Tracker nach zwei Sekunden ohne aktiven Reiseauftrag mit vnavmesh weiterlaufen. Die Haustür muss am Eingang des eigenen Grundstücks liegen und die Nachfrage muss zum Hauseintritt passen. Im Haus wird die Zuordnung vor dem Weg zur Werkstatt erneut geprüft. Bei Abbruch gibt es keinen automatischen Neustart.
+
 ## Start im Gildenhaus
 
-Beim normalen Start und beim Wegtest prüft der Tracker den Standort des Zielcharakters. Im eigenen Gildenhaus geht er mit vnavmesh direkt zum Eingang und wählt die Werkstatt. Kein Teleport und kein erneuter Hauseintritt. Wer schon in der Werkstatt ist, überspringt auch den Eingang. Bei unbekannter Hauszuordnung oder fehlendem Menüeintrag hält der Auftrag an. Außerhalb des Hauses bleibt Lifestream für die Werkstattreise zuständig.
+Beim normalen Start und beim Wegtest prüft der Tracker den Standort des Zielcharakters. Im eigenen Gildenhaus geht er mit vnavmesh direkt zum Eingang und wählt die Werkstatt. Kein Teleport und kein erneuter Hauseintritt. Wer schon in der Werkstatt ist, überspringt auch den Eingang. Bei unbekannter Hauszuordnung oder fehlendem Menüeintrag hält der Auftrag an. Bei entfernter Anreise übernimmt zunächst Lifestream.
 
 Unter **/sauto → Verlauf** stehen die Gründe für Abbrüche am Pult und während der Reise. Eine belegte Gilde wird nicht automatisch neu gestartet.
 

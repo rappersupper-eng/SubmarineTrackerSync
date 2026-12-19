@@ -80,6 +80,34 @@ internal static class WorkshopTests
         late.EndObservation();
         Check(!late.ObservingTravel(3000),"later foreign request");
         Console.WriteLine("Interior OK: 15 houses x 2 modes, ownership, no teleport, menu, lease contention, delayed busy");
+        foreach(uint district in new uint[]{339,340,341,641,979})
+        foreach(bool test in new[]{true,false})
+        {
+            var walk=new WorkshopTrip(7,target,12,0,test);
+            var front=at with {Zone=district,Plot=PlotProximity.Near};
+            Check(walk.Tick(1,front)==TravelStep.FrontDoor,"no teleport near FC door");
+            Check(walk.Tick(3000,front)==TravelStep.Wait && walk.Tick(6000,front)==TravelStep.Wait,"single door");
+            walk.Tick(7000,front with {Character=0,Loading=true});
+            var hall=at with {Zone=342,Inside=true};
+            Check(walk.Tick(8000,hall)==TravelStep.Wait && walk.Tick(10500,hall)==TravelStep.Entrance,"direct workshop after entry");
+            walk.Tick(13500,at with {Zone=425});
+            Check(walk.Phase==TravelPhase.Done,"workshop reached");
+            var remote=New();
+            Check(remote.Tick(0,at)==TravelStep.Travel,"external travel");
+            Check(remote.Tick(10000,front with {Busy=true})==TravelStep.Wait,"respect Lifestream");
+            Check(remote.Tick(11000,front)==TravelStep.Wait && remote.Tick(13100,front)==TravelStep.FrontDoor,"take over only after idle");
+            Check(New().Tick(0,front with {Plot=PlotProximity.Unknown})==TravelStep.Wait,"unknown plot cannot teleport");
+            Check(New().Tick(0,front with {Plot=PlotProximity.Far})==TravelStep.Travel,"distant plot");
+        }
+        Check(EstateDoor.Locate(340,22,3,340,22,3,2,-1,22)==PlotProximity.Near,"outside plot");
+        Check(EstateDoor.Locate(340,22,4,340,22,3,2,-1,1)==PlotProximity.Far,"different ward");
+        Check(EstateDoor.Locate(340,22,3,340,22,3,2,2,float.NaN)==PlotProximity.Unknown,"missing entrance marker");
+        Check(EstateDoor.Locate(340,22,3,340,23,3,2,2,1)==PlotProximity.Unknown,"wrong world");
+        var door=new EstateDoor(1,2,3,new(5,1,1));
+        Check(door.IsDoor(new(5,1,2)) && !door.IsDoor(new(18,1,1)),"no neighbour door");
+        Check(EstateDoor.Confirm("Enter?", "Enter?") && !EstateDoor.Confirm("Enter?", "Buy?") &&
+            !EstateDoor.Confirm("", ""), "exact house prompt");
+        Console.WriteLine("Exterior OK: 5 districts x 2 modes, FC door, no duplicate, Lifestream fallback and dialog checks");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);

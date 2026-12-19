@@ -23,9 +23,9 @@ internal sealed class TravelReadGate
 }
 
 internal enum TravelPhase { Check, Login, Recheck, Workshop, Done, Stopped }
-internal enum TravelStep { Wait, Switch, Refresh, Travel, Entrance }
+internal enum TravelStep { Wait, Switch, Refresh, Travel, Entrance, FrontDoor }
 internal readonly record struct TravelState(ulong Character,ulong Company,uint Zone,bool Loading,
-    bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied,bool Inside=false);
+    bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied,bool Inside=false,PlotProximity Plot=PlotProximity.Unknown);
 
 internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,long start,bool test=false)
 {
@@ -36,7 +36,24 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal long Deadline {get;private set;}=start+30000;
     internal bool Running=>Phase is not (TravelPhase.Stopped or TravelPhase.Done);
     internal string Status {get;private set;}=test?"Wegtest • Teamfreigabe prüfen":"Teamfreigabe und Rückkehr prüfen";
+    private bool doorStarted,entranceStarted;
     private bool loggedOut;
+    internal bool CheckPlot=>!doorStarted && !entranceStarted && Phase is TravelPhase.Check or TravelPhase.Recheck or TravelPhase.Workshop;
+
+    private TravelStep Approach(long now,bool exterior)
+    {
+        idleSince=-1;
+        Deadline=now+120000;
+        if(exterior)
+        {
+            doorStarted=true;
+            Status="Am Gildenhaus • ohne Teleport zur Haustür";
+            return TravelStep.FrontDoor;
+        }
+        entranceStarted=true;
+        Status="Im Haus • direkt zum Werkstatteingang";
+        return TravelStep.Entrance;
+    }
     private uint departure;
     private long idleSince=-1,ackUntil=-1;
     private uint lastZone;
@@ -62,6 +79,8 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal void ExplainWait(TravelState s,bool synced,bool login,bool delay)
     {
         if(Phase is not (TravelPhase.Check or TravelPhase.Recheck)) return;
+        if(s.Verified && !s.Occupied && s.Character==Target.CID && s.Company==Fc &&
+            District(s.Zone) && s.Plot==PlotProximity.Unknown && !s.Inside && !s.Loading) return;
         Status=s.Loading || s.Zone==0 ? "Gebiet oder Weltdaten laden" :
             login ? "Anmeldung und Teamdaten abgleichen" :
             !synced ? "Aktuellen Teamstand abrufen" :
@@ -72,7 +91,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     }
     internal static bool IsWorkshop(uint zone)=>zone is 423 or 424 or 425 or 653 or 984;
     internal static bool IsHouse(uint zone)=>zone is >=282 and <=284 or >=342 and <=347 or >=649 and <=651 or >=980 and <=982;
-    private static bool District(uint zone)=>zone is 339 or 340 or 341 or 641 or 979;
+    internal static bool District(uint zone)=>zone is 339 or 340 or 341 or 641 or 979;
     internal TravelStep Stop(string reason)
     {
         if (Running) { Phase=TravelPhase.Stopped; Status=reason; }
@@ -126,14 +145,12 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         {
             if (!s.Verified || s.Occupied) return TravelStep.Wait;
             if (s.Busy) return Stop("Lifestream ist bereits belegt.");
+            if(District(s.Zone) && !s.Inside && s.Plot==PlotProximity.Unknown)
+            { Status="Gildengrundstück noch nicht bestätigt • kein Teleport"; return TravelStep.Wait; }
             Phase=TravelPhase.Workshop;
-            if(IsHouse(s.Zone) || s.Inside)
-            {
-                departure=s.Zone;
-                Deadline=now+120000;
-                Status="Im Haus • direkt zum Werkstatteingang";
-                return TravelStep.Entrance;
-            }
+            departure=s.Zone;
+            if(IsHouse(s.Zone) || s.Inside) return Approach(now,false);
+            if(District(s.Zone) && s.Plot==PlotProximity.Near) return Approach(now,true);
             Status="Teleport zum FC-Haus und Weg zur Werkstatt";
             departure=s.Zone;
             Deadline=now+180000;
@@ -145,7 +162,11 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         else if (District(s.Zone)) Status="Im Wohngebiet • zum Hauseingang";
         if (s.Busy || lastZone!=0 && s.Zone!=lastZone) idleSince=-1;
         else if (idleSince<0) idleSince=now;
-        else if (now-idleSince>=12000) return Stop(IsHouse(s.Zone) ?
+        else if(now-idleSince>=2000 && s.Company==Fc && s.Verified && !s.Occupied && !entranceStarted &&
+            (IsHouse(s.Zone) || s.Inside || !doorStarted && District(s.Zone) && s.Plot==PlotProximity.Near))
+            return Approach(now,!IsHouse(s.Zone) && !s.Inside);
+        else if (now-idleSince>=12000) return Stop(doorStarted && District(s.Zone) ?
+            "Hauseintritt nicht bestätigt. Zutritt zum Gildenhaus prüfen." : IsHouse(s.Zone) ?
             "Lifestream beendet • Weg vom Hauseingang zur Werkstatt prüfen." : District(s.Zone) ?
             "Lifestream beendet • FC-Hausweg zum Eingang und Zutritt prüfen." :
             "Lifestream beendet • kein Übergang zur Werkstatt erkannt.");
@@ -164,7 +185,7 @@ internal sealed class WorkshopVisit
     internal static bool Safe(bool resend,bool busy,bool multi)=>!resend && !busy && !multi;
     internal static bool Allows(AutomationAction action)=>action is AutomationAction.Wechsel or
         AutomationAction.Werkstattreise or AutomationAction.Wegsuche or AutomationAction.Bewegung or
-        AutomationAction.Zielwahl or AutomationAction.Eingang or AutomationAction.WerkstattBetreten or AutomationAction.Testpult or AutomationAction.Bootsliste or
+        AutomationAction.Zielwahl or AutomationAction.Eingang or AutomationAction.HausBetreten or AutomationAction.WerkstattBetreten or AutomationAction.Testpult or AutomationAction.Bootsliste or
         AutomationAction.Zurück or AutomationAction.Testtruhe;
     internal static int Management(string[] entries,string label,string cancel)
     {
@@ -200,4 +221,23 @@ internal static class WorkshopEntrance
         int i=Array.IndexOf(choices,label);
         return i>=0 && Array.LastIndexOf(choices,label)==i ? i : -1;
     }
+}
+
+internal enum PlotProximity { Unknown, Near, Far }
+internal readonly record struct EstateDoor(ulong Id,int Ward,int Index,System.Numerics.Vector3 Position)
+{
+    internal static PlotProximity Locate(uint zone,int world,int ward,uint territory,int ownerWorld,int ownerWard,
+        int index,int currentPlot,float distance)
+    {
+        if(!WorkshopTrip.District(zone) || !WorkshopTrip.District(territory) ||
+           world<=0 || ownerWorld!=world || ward is <0 or >=30 || ownerWard is <0 or >=30 ||
+           index is <0 or >=60) return PlotProximity.Unknown;
+        if(territory!=zone || ward!=ownerWard) return PlotProximity.Far;
+        if(!float.IsFinite(distance) || distance<0) return PlotProximity.Unknown;
+        return currentPlot==index || distance<=65 ? PlotProximity.Near : PlotProximity.Far;
+    }
+    internal bool IsDoor(System.Numerics.Vector3 point)=>
+        System.Numerics.Vector3.DistanceSquared(Position,point)<=16;
+    internal static bool Confirm(string expected,string prompt)=>
+        !string.IsNullOrWhiteSpace(expected) && expected.Trim()==prompt.Trim();
 }
