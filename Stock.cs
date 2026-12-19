@@ -16,13 +16,39 @@ internal static class Catalog
 }
 
 internal sealed record StockPage(Dictionary<string,int> Items,long At,string Member,int Revision);
-internal sealed record Capture(long At,Dictionary<int,Dictionary<string,int>> Pages);
+internal sealed record Capture(long At,Dictionary<int,Dictionary<string,int>> Pages,Dictionary<int,string> Evidence);
+
+// A manual check is only valid for the exact contents in this chest session.
+internal sealed class PageChecks
+{
+    private readonly Dictionary<int,string> manual=new();
+    private readonly Dictionary<int,string> seen=new();
+    internal void Clear() { manual.Clear(); seen.Clear(); }
+    internal void Observe(int page,string? signature)
+    {
+        if (signature==null || seen.GetValueOrDefault(page)!=signature) manual.Remove(page);
+        if (signature==null) seen.Remove(page);
+        else seen[page]=signature;
+    }
+    internal void Confirm(int page)
+    {
+        if (seen.TryGetValue(page,out var signature)) manual[page]=signature;
+    }
+    internal string? Evidence(int page,bool tracked,bool automatic)=>
+        !seen.ContainsKey(page)?null:manual.ContainsKey(page)?"manual":automatic && tracked?"items":null;
+}
 internal sealed record StockCommand(string Action,ulong Fc,int Revision,object Data);
 internal sealed class Stock
 {
     public int Revision {get;set;}
     public long At {get;set;}
     public bool Complete {get;set;}
+    public Stock? LastFull {get;set;}
+    internal Stock? DisplayStock(long now)
+    {
+        var candidate=Complete?this:LastFull;
+        return candidate!=null && candidate.At<=now+5 && candidate.Confirmed(candidate.At)?candidate:null;
+    }
     public Dictionary<int,StockPage> Pages {get;set;}=new();
     public Dictionary<uint,int> Limits {get;set;}=new();
 

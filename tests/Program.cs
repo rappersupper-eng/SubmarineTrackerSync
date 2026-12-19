@@ -190,3 +190,26 @@ Check(!afterTitle.Observe(titleHandled,arrivalsFleet,100,true,false,true,out _),
 afterTitle.Transition(false);
 afterTitle.Transition(true);
 Check(afterTitle.Observe(titleHandled,arrivalsFleet,200,true,false,true,out _),"new arrival after dismissal still opens");
+
+var savedStock=Sample(500);
+var partialStock=Sample(0,false);
+partialStock.LastFull=savedStock;
+Check(partialStock.DisplayStock(110)?.Material(10155)==500 && !partialStock.Low(10155,110),"partial uses last full only for display");
+Check(partialStock.Value(110,id=>Catalog.Prices[id])==null,"no merged value");
+Check(savedStock.DisplayStock(90000)?.Material(10155)==500 && !savedStock.Confirmed(90000),"expired snapshot display only");
+Check(Sample(0,false).DisplayStock(110)==null,"unknown is not zero");
+Check(Sample(0).DisplayStock(110)?.Material(10155)==0 && Sample(0).Low(10155,110),"confirmed zero is real");
+var tabCheck=new PageChecks();
+tabCheck.Observe(1,"");
+Check(tabCheck.Evidence(1,false,true)==null,"placeholder is not a verified empty page");
+tabCheck.Confirm(1);
+Check(tabCheck.Evidence(1,false,true)=="manual","real empty confirmed");
+tabCheck.Observe(1,"kit");
+Check(tabCheck.Evidence(1,true,false)==null && tabCheck.Evidence(1,true,true)=="items","change invalidates manual check");
+tabCheck.Confirm(1);
+tabCheck.Observe(1,null);
+Check(tabCheck.Evidence(1,true,true)==null,"page unloaded");
+tabCheck.Observe(2,"fuel");
+tabCheck.Confirm(2);
+tabCheck.Clear();
+Check(tabCheck.Evidence(2,true,true)==null,"reset between sessions");

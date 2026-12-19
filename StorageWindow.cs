@@ -7,7 +7,7 @@ namespace SubmarineTrackerSync;
 
 public partial class Config
 {
-    public bool MaterialChat=true;
+    public bool MaterialChat=true, AutoStockPages=true;
 }
 
 public sealed partial class Plugin
@@ -82,6 +82,23 @@ public sealed partial class Plugin
                 if (warning!="") ImGui.TextUnformatted(warning);
                 if (reader.Status!="") ImGui.TextUnformatted(reader.Status);
 
+                if (!state.CheckedPages) ImGui.TextWrapped("Erfassung pausiert. Datenbank-Migration 006 fehlt.");
+                if (ImGui.Checkbox("Fächer mit erkannter Beute oder Material automatisch übernehmen",ref config.AutoStockPages))
+                {
+                    reader.Reset();
+                    pi.SavePluginConfig(config);
+                }
+                if (reader.Current!=0 && state.Team.ContainsKey(reader.Current))
+                {
+                    ImGui.TextWrapped("Öffne jedes Fach im Spiel und vergleiche die Vorschau. Erst nach vollständigem Laden bestätigen. Nur Beute, Kits und Treibstoff werden gezählt.");
+                    foreach (var (index,items) in reader.Candidates)
+                    {
+                        if (!reader.NeedsCheck(index)) continue;
+                        var preview=items.Count==0?"Keine erfasste Beute und kein Material":string.Join(", ",items.Select(x=>$"{x.Value} × {ItemName(uint.Parse(x.Key.Split(':')[0]))}{(x.Key.EndsWith(":HQ")?" HQ":"")}"));
+                        ImGui.TextWrapped($"Fach {index} • {preview}");
+                        if (job==null && ImGui.Button($"Fach {index} geprüft – bestätigen")) reader.Confirm(index);
+                    }
+                }
                 StockWarnings();
                 foreach (var (fc,group) in state.Team)
                     if (ImGui.CollapsingHeader($"{Label(fc,group)}##stock{fc}",ImGuiTreeNodeFlags.DefaultOpen))
@@ -93,12 +110,23 @@ public sealed partial class Plugin
     {
         var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var confirmed=stockOnline && stock.Confirmed(now);
+        var display=stock.DisplayStock(now);
         var loaded=Enumerable.Range(1,5).Where(i=>stock.Pages.TryGetValue(i,out var p) && p.At==stock.At).ToArray();
         if (stock.At==0) ImGui.TextUnformatted("Noch keine Erfassung. Gildentruhe öffnen und alle fünf Fächer laden.");
         else
         {
             ImGui.TextUnformatted($"{loaded.Length}/5 Fächer • {DateTimeOffset.FromUnixTimeSeconds(stock.At).ToLocalTime():dd.MM.yyyy HH:mm:ss}");
-            if (!confirmed) ImGui.TextUnformatted("Unvollständig oder veraltet. Kein Gesamtwert und keine Bestandswarnung.");
+            if (!confirmed)
+            {
+                ImGui.TextUnformatted("Nicht aktuell. Keine Warnung oder Abrechnung aus diesem Stand.");
+                if (display!=null)
+                {
+                    var age=now-display.At>86400?"Veraltet":"Gespeichert";
+                    var value=display.Value(display.At,Price);
+                    ImGui.TextUnformatted($"{age} • letzter vollständiger Stand vom {DateTimeOffset.FromUnixTimeSeconds(display.At).ToLocalTime():dd.MM.yyyy HH:mm} • Beute {(value.HasValue?$"{value.Value:N0} Gil":"unbekannt")}");
+                }
+                else ImGui.TextUnformatted("Noch kein vollständiger Vergleichsstand.");
+            }
             if (ImGui.TreeNode($"Fachdetails##{fc}"))
             {
                 for (int i=1;i<=5;i++)
@@ -136,7 +164,7 @@ public sealed partial class Plugin
         foreach (var id in Catalog.Materials)
         {
             var limit=stock.Limits.GetValueOrDefault(id);
-            ImGui.TextUnformatted($"{ItemName(id)} • {(confirmed?stock.Material(id).ToString():"unbekannt")} • Minimum {(limit==0?"aus":limit.ToString())}");
+            ImGui.TextUnformatted($"{ItemName(id)} • {(display==null?"unbekannt":display.Material(id)+(confirmed?"":" (alter Stand)"))} • Minimum {(limit==0?"aus":limit.ToString())}");
         }
         if (snapshot.Rights?.Admin!=true || !stockOnline) return;
         if (!drafts.TryGetValue(fc,out var draft) || draft.Revision!=stock.Revision) drafts[fc]=draft=new(stock);

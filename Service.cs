@@ -22,7 +22,7 @@ internal sealed class Service(string path, string project, string key, string co
         return reply;
     }
 
-    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false,TeamAccess? Rights=null,bool Pending=false,Dictionary<ulong,Stock>? Inventory=null,Ledger? Ledger=null,string PayStatus="");
+    internal record Snapshot(Dictionary<ulong,Group> Local, Dictionary<ulong,Group> Team, string Warning, string Title, Dictionary<string,string> Members,Dictionary<string,string> Notes,bool Incomplete=false,TeamAccess? Rights=null,bool Pending=false,Dictionary<ulong,Stock>? Inventory=null,Ledger? Ledger=null,string PayStatus="",bool CheckedPages=false);
 
     // One background operation at a time. Only merge already shared FCs unless the user explicitly shares one.
     internal async Task<Snapshot> Poll(bool create,ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam,bool join,AdminCommand? command,StockCommand? stock,bool accounting)
@@ -50,7 +50,7 @@ internal sealed class Service(string path, string project, string key, string co
             "stale"=>"Veraltete Erfassung verworfen. Truhe erneut öffnen und Systemzeit prüfen.",
             _=>snapshot.Warning
         };
-        return new(local,fleet,message,title,members,notes,snapshot.Incomplete,access,false,response.Stock,response.Ledger,request.StartsWith("pay_",StringComparison.Ordinal)?operationStatus:"");
+        return new(local,fleet,message,title,members,notes,snapshot.Incomplete,access,false,response.Stock,response.Ledger,request.StartsWith("pay_",StringComparison.Ordinal)?operationStatus:"",response.CheckedPages);
     }
 
     private async Task<Snapshot> SyncTeam(bool create, ulong share,string? name,string alias,bool leave,string? note,bool refreshTeam,bool join,AdminCommand? command)

@@ -54,8 +54,8 @@ def capture(token):
     barrier.wait()
     return run(f"""begin;
     set local role anon;
-    select public.stracker_chest('{s}','{token}','capture','2',0,
-       jsonb_build_object('At',floor(extract(epoch from now())),'Pages','{json.dumps(pages)}'::jsonb))->>'Status';
+    select public.stracker_chest('{s}','{token}','capture_checked','2',0,
+       jsonb_build_object('At',floor(extract(epoch from now())),'Evidence','{json.dumps(dict.fromkeys(pages, "manual"))}'::jsonb,'Pages','{json.dumps(pages)}'::jsonb))->>'Status';
     select pg_sleep(0.3);
     commit;""")
 with ThreadPoolExecutor(2) as pool:

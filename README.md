@@ -19,6 +19,10 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 4. Öffne `/xlplugins`, suche **Submarine Tracker Sync** und installiere das Plugin.
 5. Öffne `/sm` → **Einstellungen**. Trage deinen Anzeigenamen ein und klicke auf **Anzeigenamen speichern**.
 
+## Truhenerfassung ab 0.6.0
+
+Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. Prüfe nach dem Update einmal alle fünf Fächer. Wenn du später nur Beute einlagerst, bestätige **keine ungeöffneten Fächer**. Bei einer Teilaufnahme zeigt das Lager den vorherigen Gesamtstand mit Zeitstempel an. [Anleitung zur Erfassung](ANLEITUNG.md#lager)
+
 ## Wie geht es weiter?
 
 | Deine Situation | Nächster Schritt |
@@ -50,4 +54,4 @@ Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder 
 
 **Im Spiel erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
 
-Für diese Version wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
+Für Version 0.5.3.40 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
