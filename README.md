@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.23** · [Vorhandene Beute einlagern](AUTOMATISIERUNG.md#vorhandene-beute-einlagern)
+**Version 0.7.23.102** · [Vorhandene Beute einlagern](AUTOMATISIERUNG.md#vorhandene-beute-einlagern)
 
 **Version 0.7.22.100** · [Fällige Reise mit altem Timer](AUTOMATISIERUNG.md#fällige-reise-mit-altem-timer)
 
