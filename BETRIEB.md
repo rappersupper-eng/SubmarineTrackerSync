@@ -1,6 +1,6 @@
 # Datenbank, Updates und Teamumstellung
 
-[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.5.3.40
+[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.6.0 (Testversion)
 
 Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Projekt betreibt. Mitglieder mit einer Einladung können direkt [dem Team beitreten](ANLEITUNG.md#beitreten).
 
@@ -27,6 +27,7 @@ Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Pro
 | 3 | [003_condition.sql](Supabase/migrations/003_condition.sql) | Zustand der U-Boot-Bauteile |
 | 4 | [004_chest.sql](Supabase/migrations/004_chest.sql) | Gildentruhen und Mindestbestände |
 | 5 | [005_pay.sql](Supabase/migrations/005_pay.sql) | Kosten, Abrechnungen und Auszahlungen |
+| 6 | [006_checked_pages.sql](Supabase/migrations/006_checked_pages.sql) | Geprüfte Truhenfächer und letzter vollständiger Bestand |
 
 Die Basisdatei enthält bereits die Voraussetzung für Migration 002. Für ein neues Projekt entfällt deshalb die historische Migration 001. Die Dateien mit `test_` im Namen gehören ausschließlich in eine getrennte Testdatenbank.
 
@@ -41,11 +42,14 @@ Lege vor Änderungen eine Sicherung an und prüfe, ob sie sich in einer separate
 | Bekannter Datenbankstand | Noch auszuführende Skripte in Reihenfolge |
 | --- | --- |
 | Vor 0.1.0.17 | Zunächst auf den Stand 0.1.0.17 bringen. [001_leader_membership.sql](Supabase/migrations/001_leader_membership.sql) betrifft die historische Leitungszuordnung. Bei unklarem Ausgangsstand zuerst die Sicherung prüfen. |
-| 0.1.0.17 | 002 → 003 → 004 → 005 |
-| 0.2.0 mit 002 | 003 → 004 → 005 |
-| 0.2.1 mit 003 | 004 → 005 |
-| 0.3.0 mit 004 | 005 |
-| 0.4.0 bis 0.5.3 mit 005 | Für 0.5.3.40 ist keine weitere SQL-Änderung erforderlich. |
+| 0.1.0.17 | 002 → 003 → 004 → 005 → 006 |
+| 0.2.0 mit 002 | 003 → 004 → 005 → 006 |
+| 0.2.1 mit 003 | 004 → 005 → 006 |
+| 0.3.0 mit 004 | 005 → 006 |
+| 0.4.0 bis 0.5.3 mit 005 | 006 |
+| Ab 0.6.0 mit 006 | Keine weitere Änderung für die geprüfte Erfassung |
+
+**Umstieg auf 006.** Aktualisiere die Datenbank zuerst. Ältere Clients können anschließend keine Truhenmeldungen mehr speichern. Aktualisiert alle Plugin-Installationen. Prüft danach jede FC einmal vollständig. Früher falsch gespeicherte Nullwerte lassen sich aus einem unbekannten Bestand nicht rekonstruieren. Bestehende Abrechnungen bleiben erhalten.
 
 **Nach Migration 002 keine alte Basisinstallation erneut ausführen.** Die Rollenprüfung ist Teil des geänderten Zugriffswegs. Für weitere Schritte verwende ausschließlich die noch fehlenden Migrationen aus der Tabelle zur [Grundinstallation](#neu).
 
@@ -91,8 +95,8 @@ Bei verlorenem Leitungszugang oder fehlender hinterlegter Leitung darf nur der D
 
 ## Technische Tests für Entwickler
 
-Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [letzte Lauf für 0.5.3.40](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) prüfte die Datenbank, den Windows-Build und das veröffentlichte Paket.
+Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [Lauf für 0.5.3.40](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) prüfte die Datenbank, den Windows-Build und das veröffentlichte Paket.
 
-Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 bis 005, `Supabase/test_roles.sql`, `Supabase/test_chest.sql`, `Supabase/test_pay.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt zwei Testteams.
+Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 bis 005, `Supabase/test_roles.sql`, `Supabase/test_chest.sql`, Migration 006, `Supabase/test_checked.sql`, `Supabase/test_pay.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt zwei Testteams.
 
 Die Tests für Timer, Zustände, Lager und Verteilung lassen sich mit `dotnet run --project tests/TimerTests.csproj -c Release` aus dem Repository-Stamm ausführen. Für die automatisierten Tests wird .NET 10 verwendet. Änderungen am Datenbankschema des Originaltrackers können eine Anpassung des schreibgeschützten Lesers erfordern.

@@ -113,9 +113,9 @@ internal sealed class ChestReader
         Status=$"Truhe geöffnet • {evidence.Count}/5 Fächer bestätigt";
         if (evidence.Count==0) return null;
         var verified=pages.Where(x=>evidence.ContainsKey(x.Key)).ToDictionary();
-        var key=JsonSerializer.Serialize(verified);
-        if (key==sent) return null;
-        sent=key;
+        var captureKey=JsonSerializer.Serialize(verified);
+        if (captureKey==sent) return null;
+        sent=captureKey;
         return new("capture_checked",current,stock.GetValueOrDefault(current)?.Revision??0,new Capture(utc,verified,evidence));
     }
 }

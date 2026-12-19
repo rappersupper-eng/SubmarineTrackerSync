@@ -1,6 +1,6 @@
 # Submarine Tracker Sync im Spiel verwenden
 
-[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.5.3.40
+[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.6.0 (Testversion)
 
 | Erste Einrichtung | Im Alltag | Verwaltung |
 | --- | --- | --- |
@@ -167,11 +167,15 @@ Der erste erfolgreiche Abruf nach Verbindung oder Ausfall setzt den Vergleichsst
 
 **Voraussetzung.** Das Team benötigt aktive FC-Rechte. Bei älteren Teams prüft die Leitung unter `/sadmin` zuerst die Zuweisungen und bestätigt die Umstellung. Nur zugewiesene Mitglieder synchronisieren die jeweilige Truhe. Die Leitung und Offiziere können Mindestbestände nur für ihre eigenen FCs ändern.
 
-1. Im Spiel die Gildentruhe öffnen und unter `/slager` den Ladezustand prüfen. Die fünf Gegenstandsfächer nacheinander ansehen und auf „5/5 Fächer“ warten. Gil und Kristalle werden nicht gelesen. Das Plugin bewegt keine Gegenstände.
-2. Jedes geladene Fach muss 50 lesbare Plätze haben. Der Leser übernimmt erst eine mindestens 1,6 Sekunden unveränderte Aufnahme. Unter **Fachdetails** stehen Zeitpunkt, meldendes Mitglied und Revision. Ein leeres geladenes Fach zählt als erfasst. Ältere Fächer ergänzen keine Teilaufnahme. Bei fehlenden Rechten kann die Gesamtanzeige deshalb gesperrt bleiben.
-3. Nur eine gemeinsame Erfassung aller fünf Fächer bis zu einem Alter von 24 Stunden liefert Gesamtwerte und rote Warnungen. Bei konkurrierenden Änderungen oder einer abgelehnten Meldung die Truhe erneut öffnen. Die Datenbank verwirft veraltete Revisionen und Meldungen, die über 30 Sekunden unterwegs waren. Die Systemzeit muss stimmen.
-4. Der Lagerwert umfasst acht Schmuckarten mit den IDs 22500 bis 22507. Das Plugin vergleicht den Stückwert mit der lokalen Spieltabelle. Bei abweichendem Preis oder ungeprüfter HQ-Variante bleibt der Gesamtwert offen. Material zählt nicht zum Beutewert. Namen kommen aus der Spielsprache. Fehlt ein Name, bleibt die Position mit ihrer ID sichtbar.
-5. Unter `/slager` pro FC die Mindestbestände für Treibstoff (10155) und Reparaturmaterial (10373) festlegen und **Mindestbestände speichern (0 = aus)** wählen. Null deaktiviert die jeweilige Überwachung. Rote Hinweise bleiben auch über eingeklappten FCs sichtbar. Der Chat meldet das Unterschreiten einmal und erst nach Erreichen des Grenzwerts erneut. Der erste Abruf setzt den Vergleichsstand. Chatmeldungen lassen sich lokal ausschalten.
+1. Öffne die Gildentruhe und `/slager`. Die Truhe umfasst fünf Gegenstandsfächer mit je 50 Plätzen. Gil und Kristalle werden nicht gelesen. Das Plugin bewegt keine Gegenstände.
+2. **Nur Beute einlagern.** Öffne das Beutefach und warte nach der letzten Änderung mindestens 1,6 Sekunden. Bei aktivierter Automatik übernimmt das Plugin stabile Fächer, in denen Beute, Treibstoff oder Reparaturmaterial erkannt wurden. Ein Fach ohne diese Gegenstände bleibt ungeprüft. Bestätige ein ungeöffnetes Fach niemals als leer.
+3. **Vollständig erfassen.** Öffne jedes Fach im Spiel und vergleiche es mit der Vorschau. Klicke erst nach dem Laden auf **Fach … geprüft – bestätigen**, wenn die angezeigte Menge stimmt. Das gilt auch für Fächer mit ausschließlich anderen Gegenständen. Für eine manuelle Prüfung aller Fächer deaktiviere die Automatik vor dem Öffnen. Warte auf **5/5** und prüfe den Zeitpunkt beim FC-Eintrag, bevor du die Truhe schließt. Bei geänderten Mengen ist die manuelle Bestätigung für das betroffene Fach erneut erforderlich.
+
+Bei einer Teilmeldung bleiben die übrigen Fächer gespeichert. **Gespeichert** zeigt den letzten vollständigen Stand, **Veraltet** einen über 24 Stunden alten Stand und **Unbekannt** einen fehlenden Vergleichswert. Die Fachdetails können unterschiedliche Zeitpunkte enthalten. Addiere solche Teilstände nicht. Nur eine gemeinsame Erfassung aller fünf Fächer innerhalb von 24 Stunden zählt für aktuelle Gesamtsummen, Warnungen und die Abrechnung. Bei einem Konflikt die Truhe erneut öffnen, alle Fächer laden und die Systemzeit prüfen.
+
+Der Lagerwert umfasst acht Schmuckarten mit den IDs 22500 bis 22507. Das Plugin vergleicht den Stückwert mit der lokalen Spieltabelle. Bei abweichendem Preis oder ungeprüfter HQ-Variante bleibt der Gesamtwert offen. Material zählt nicht zum Beutewert. Namen kommen aus der Spielsprache. Fehlt ein Name, bleibt die Position mit ihrer ID sichtbar.
+
+Unter `/slager` pro FC die Mindestbestände für Treibstoff (10155) und Reparaturmaterial (10373) festlegen und **Mindestbestände speichern (0 = aus)** wählen. Null deaktiviert die jeweilige Überwachung. Rote Hinweise bleiben auch über eingeklappten FCs sichtbar. Der Chat meldet das Unterschreiten einmal und erst nach Erreichen des Grenzwerts erneut. Der erste Abruf setzt den Vergleichsstand. Chatmeldungen lassen sich lokal ausschalten.
 
 **Beispiel für einen Grenzwert.** Bei einem Minimum von 100 ist ein Bestand von 100 ausreichend. Sinkt er auf 99, erscheint die Warnung. Eine weitere Erfassung mit 80 erzeugt keine zweite Chatmeldung. Erst wenn der Bestand wieder mindestens 100 erreicht und anschließend darunter fällt, meldet sich der Chat erneut.
 
@@ -245,7 +249,7 @@ Wenn das alte Gerät der Leitung nicht mehr verfügbar ist, gilt das [Verfahren 
 | Das Overlay meldet Rot | Prüfe Internetverbindung, Projektverfügbarkeit und Mitgliedsrechte. Prüfe bei einem Gerätewechsel, ob du das gültige Gerät verwendest. |
 | **Zustand** ist unbekannt | Es liegt noch kein gültiger Wert für alle vier Bauteile vor. Prüfe die Daten im Originaltracker und warte auf einen Abgleich. |
 | Kein Rückkehrhinweis | Aktiviere **Benachrichtigungen → Rückkehr**. Teste mit einer noch laufenden Fahrt. Eine Chatmeldung und das automatische Öffnen sind getrennte Optionen. |
-| Nur 4/5 Fächer geladen | Prüfe im Spiel den Zugriff auf das fehlende Fach. Eine berechtigte Person muss alle fünf Fächer in derselben Erfassung laden. |
+| Nur 4/5 Fächer geladen | Prüfe im Spiel den Zugriff auf das fehlende Fach. Eine berechtigte Person muss alle fünf Fächer in derselben Erfassung laden und die offenen Vorschauen bestätigen. |
 | Beutewert bleibt offen | Prüfe Aktualität, HQ-Bestand und ungeprüfte Stückpreise. Kontrolliere bei veralteten Meldungen auch die Systemzeit des meldenden PCs. |
 | Unter `/spay` fehlen Bedienelemente | Prüfe Rolle und FC-Zuweisung. Als Mitglied siehst du nur die eigenen Auszahlungen. Bei alten Teams muss die Leitung zuerst die FC-Rechte aktivieren. |
 | Abschluss gesperrt | Prüfe den Verlauf und erfasse nach der Entnahme die Truhe vollständig neu. Bei neuer Beute ohne bestätigten Leerstand gilt [Abschnitt 9](#abrechnung). |
