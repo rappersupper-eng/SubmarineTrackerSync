@@ -17,6 +17,7 @@ public partial class Config : IPluginConfiguration
     public int Version {get;set;}=1;
     public string MemberToken="", Alias="";
     public bool OverlayPinned;
+    public HashSet<string> HandledReturns=new();
     public bool AutoOpenOnReturn = true;
     public int PollSeconds = 15, RetrySeconds = 30;
     public string Project="", Key="", Code="";
@@ -30,6 +31,9 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly Config config;
     private readonly string path;
     private readonly ICondition condition;
+    private readonly IClientState client;
+    private readonly LoginArrivals arrivals=new();
+    private bool preLoginJob;
     private readonly TrackerChanges changes = new();
     private FileSystemWatcher? watcher;
     private bool InDuty => condition[ConditionFlag.BoundByDuty] ||
@@ -52,9 +56,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IChatGui chat,IDataManager data)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IClientState client,IChatGui chat,IDataManager data)
     {
         this.condition=condition;
+        this.client=client;
         this.chat=chat;
         this.data=data;
         payRegistered=commands.AddHandler("/spay",new CommandInfo((_,_)=>Navigate(Page.Pay)){HelpMessage="Abrechnungen und Auszahlungen"});
@@ -137,6 +142,7 @@ public sealed partial class Plugin : IDalamudPlugin
         savingNote=note!=null;
         var accounting=open && page is Page.Home or Page.Pay;
         if (accounting) payRefresh=false;
+        preLoginJob=!arrivals.Online;
         job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
     }
     private void ScheduleNextReturn(long utc)
@@ -152,6 +158,12 @@ public sealed partial class Plugin : IDalamudPlugin
     private void Tick(IFramework _)
     {
         var now=Environment.TickCount64;
+        if (arrivals.Transition(client.IsLoggedIn))
+        {
+            // A request started on the title screen cannot settle this login.
+            preLoginJob=job!=null;
+            changes.Signal(now-200);
+        }
         if (now>=check)
         {
             check=now+1000;
@@ -172,7 +184,12 @@ public sealed partial class Plugin : IDalamudPlugin
         if (utc>=nextReturn)
         {
             if (config.ChatReturn) changes.Signal(now-200);
-            if (config.AutoOpenOnReturn && !InDuty) overlay=true;
+            if (arrivals.Online && !arrivals.Pending && state!=null)
+            {
+                if (config.AutoOpenOnReturn && !InDuty) overlay=true;
+                arrivals.Observe(config.HandledReturns,state.Team,utc,true,InDuty,false,out var changedReady);
+                if (changedReady) pi.SavePluginConfig(config);
+            }
             ScheduleNextReturn(utc);
         }
         if (job is { IsCompleted:true })
@@ -185,7 +202,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 {
                     Stop();
                     config.Observed.Clear();
-            config.Code=input="";
+                    config.HandledReturns.Clear();
+                    config.Code=input="";
                     pi.SavePluginConfig(config);
                     return;
                 }
@@ -195,7 +213,10 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
-                if (Voyages.Update(config.Observed,state.Team,utc)) pi.SavePluginConfig(config);
+                var complete=!preLoginJob && !state.Incomplete && !state.Pending;
+                if (arrivals.Observe(config.HandledReturns,state.Team,utc,complete,InDuty,
+                    config.AutoOpenOnReturn,out var changedReady)) overlay=true;
+                if (Voyages.Update(config.Observed,state.Team,utc) || changedReady) pi.SavePluginConfig(config);
                 if (!state.Incomplete) lastSync=DateTime.Now;
                 ReceivePay(state);
                 NotifyStock(state,utc);
@@ -454,6 +475,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             Stop();
             config.Observed.Clear();
+            config.HandledReturns.Clear();
             config.Code=input="";
             pi.SavePluginConfig(config);
             return;

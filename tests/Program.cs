@@ -153,3 +153,23 @@ Check(Voyages.Next(ships[2],150)==trip && Voyages.Next(ships[2],200)==null,"next
 Check(Voyages.Total(ships,new(){{2,Sample(110)}},110,id=>Catalog.Prices[id])==50500,"home valuation");
 Check(Voyages.Total(ships,new(),110,id=>Catalog.Prices[id])==null,"no missing stock as zero");
 Check(Voyages.Update(observations,new(),150) && observations.Count==0,"clear revoked voyage");
+
+var loginGate=new LoginArrivals();
+var handled=new HashSet<string>();
+var arrivalsFleet=new Dictionary<ulong,Group>{{1,new(1,[new(1,1,0),new(2,1,95),new(3,1,200)],Pickups:new(){{2,new(96,"A","a")}})}};
+bool LoginCheck(bool complete=true,bool duty=false,bool enabled=true)=>loginGate.Observe(handled,arrivalsFleet,100,complete,duty,enabled,out _);
+Check(!LoginCheck() && loginGate.Transition(true),"title screen and initial login");
+Check(!LoginCheck() && handled.Count==0,"ignore harbor, collected and future");
+loginGate.Transition(false);
+arrivalsFleet[2]=new(1,[new(4,1,99),new(5,1,100)]);
+Check(!LoginCheck() && handled.Count==0,"offline poll cannot consume arrivals");
+loginGate.Transition(true);
+Check(!LoginCheck(false) && !LoginCheck(duty:true) && loginGate.Pending,"wait for valid in-game state");
+Check(LoginCheck() && handled.Count==2 && !LoginCheck(),"one login opening for simultaneous returns");
+loginGate.Transition(false);loginGate.Transition(true);
+Check(!LoginCheck(),"manual dismissal survives relog");
+arrivalsFleet[2]=new(2,[new(4,1,0)]);
+Check(!LoginCheck() && handled.Count==0,"retire old arrivals");
+loginGate.Transition(false);loginGate.Transition(true);
+arrivalsFleet[2]=new(3,[new(4,1,100)]);
+Check(!LoginCheck(enabled:false) && !LoginCheck(),"respect disabled auto-open");
