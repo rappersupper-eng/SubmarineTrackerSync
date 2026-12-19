@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.11** · [Menü und Schnellzugriff](ANLEITUNG.md#menü-und-schnellzugriff) · Der Start bleibt auf eine Gilde pro Klick beschränkt.
+**Version 0.7.11.74** · [Menü und Schnellzugriff](ANLEITUNG.md#menü-und-schnellzugriff) · Der Start bleibt auf eine Gilde pro Klick beschränkt.
 
 **Version 0.7.10.72** · Manueller Start ausschließlich im Overlay (`/sus`) pro FC. Keine automatischen Folgeaufträge.
 
