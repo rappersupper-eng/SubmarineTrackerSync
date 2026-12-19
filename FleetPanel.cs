@@ -37,6 +37,8 @@ public sealed partial class Plugin
                 if (ImGui.GetContentRegionAvail().X>33*Unit) ImGui.SameLine();
                 DrawHealth();
                 if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
+                if(AutomationRunning && trip is {} live && live.Visit==null)
+                    Line(panelRun?.Status??live.Status);
                 var groups=state.Team.Values;
                 int readyCount=groups.Sum(g=>Voyages.Ready(g,utc));
                 Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");

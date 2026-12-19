@@ -143,3 +143,8 @@ internal sealed class WorkshopVisit
         After=now+500;
     }
 }
+
+internal static class PanelReach
+{
+    internal static bool Close(float distance)=>distance is >=0 and <=3.5f;
+}

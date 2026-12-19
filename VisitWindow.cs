@@ -134,6 +134,7 @@ public sealed partial class Plugin
         }
         if(!Permit(index<0?AutomationAction.Zurück:AutomationAction.Bootsliste)) return;
         visit.Advance(next,now);
+        run.Deadline=now+20000;
         AtkValue value=default;
         value.SetInt(index);
         menu->FireCallback(1,&value,true);

@@ -18,7 +18,7 @@ public sealed partial class Plugin
     private sealed class PanelRun(long now)
     {
         internal long Deadline=now+45000;
-        internal long NextRefresh;
+        internal long NextRefresh,OpenBy;
         internal string? Name;
         internal nint Panel;
         internal bool Walking,Targeted;
@@ -93,6 +93,12 @@ public sealed partial class Plugin
         }
     }
 
+    private static unsafe bool AnimationBlocked()
+    {
+        var actions=FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+        return actions==null || actions->AnimationLock>0;
+    }
+
     private static unsafe void OpenPanel(IGameObject obj)
     {
         var system=TargetSystem.Instance();
@@ -132,6 +138,16 @@ public sealed partial class Plugin
             long utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (run.Batch is {} batch)
             {
+                if(run.OpenBy!=0)
+                {
+                    bool acknowledged=SelectVisible() || automationRead.Flag("AutoRetainer.PluginState.IsBusy");
+                    if(acknowledged)
+                    {
+                        safety.Note("Pultmenü oder AutoRetainer-Aktivität erkannt");
+                        run.OpenBy=0;
+                    }
+                    else if(now<run.OpenBy) return;
+                }
                 nextTravelCheck=now+1500;
                 var pending=batch.Pending(Snapshot(route),utc);
                 if (pending.Length==0)
@@ -154,6 +170,10 @@ public sealed partial class Plugin
                     }
                     EndPanel("");
                     travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
+                }
+                else if(run.OpenBy!=0 && pending.Length==batch.Count)
+                {
+                    EndPanel("Pult nur anvisiert • kein Menü und keine AutoRetainer-Aktivität bestätigt. Abstand und freie Sicht prüfen. Kein zweiter Klick.");
                 }
                 else if (pending!=run.LastPending)
                 {
@@ -226,17 +246,17 @@ public sealed partial class Plugin
             float distance=Vector3.Distance(player.Position,panel.Position);
             if (run.Walking)
             {
-                if (moving && distance>3.5f)
+                if (moving && distance>3.0f)
                 {
                     if(run.Progress.Stalled(now,player.Position)) EndPanel("Acht Sekunden ohne Bewegung. Weg prüfen.");
                     return;
                 }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
-                if (distance>4.25f) EndPanel("Weg endete zu weit vom Ziel.");
+                if (!PanelReach.Close(distance)) EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen.");
                 return;
             }
-            if (distance>4.25f)
+            if (!PanelReach.Close(distance))
             {
                 if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder vnavmesh aktivieren."); return; }
                 run.Status="Weg zum Ziel berechnen";
@@ -251,7 +271,7 @@ public sealed partial class Plugin
                 }
                 if (!run.Path.IsCompleted) return;
                 if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
-                    Vector3.Distance(points[^1],panel.Position)>4.25f || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
+                    !PanelReach.Close(Vector3.Distance(points[^1],panel.Position)) || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
                 { EndPanel("Kein bestätigter Weg zum Ziel."); return; }
                 if(!Permit(AutomationAction.Bewegung)) return;
                 run.Cancel?.Dispose();
@@ -266,20 +286,26 @@ public sealed partial class Plugin
                 if(!Permit(AutomationAction.Zielwahl)) return;
                 targets.Target=panel;
                 run.Targeted=true;
+                run.Deadline=Math.Max(run.Deadline,now+30000);
                 run.NextRefresh=0;
-                run.Status=toChest?"Gildentruhe prüfen":"Pultfreigabe prüfen";
+                run.Status=toChest?"Gildentruhe prüfen":$"Pult anvisiert • {distance:F1} m • warte auf Freigabe";
+                safety.Note(run.Status);
                 return;
             }
             if (targets.Target?.Address!=panel.Address) { EndPanel("Ziel nicht mehr ausgewählt."); return; }
-            if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
+            if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending || preLoginJob)
+            { run.Status="Ziel anvisiert • warte auf Teamabgleich"; return; }
+            if(AnimationBlocked()) { run.Status="Ziel anvisiert • warte auf Ende der Animationssperre"; return; }
+            if(safety.Delay(now)>0) { run.Status="Ziel anvisiert • Sicherheitspause"; return; }
+            if(SelectVisible()) { EndPanel("Anderes Auswahlmenü offen. Kein weiterer Klick."); return; }
             if(visit!=null)
             {
-                if(InventoryBusy() || safety.Delay(now)>0) return;
+                if(InventoryBusy()) { run.Status="Wegtest • warte auf freies Inventar"; return; }
                 VerifyVisit();
                 if(!Permit(toChest?AutomationAction.Testtruhe:AutomationAction.Testpult)) return;
                 visit.Advance(toChest?VisitStage.Chest:VisitStage.MainMenu,now);
                 run.Status=toChest?"Wegtest • Truhe öffnen":"Wegtest • Pult öffnen";
-                run.Deadline=now+90000;
+                run.Deadline=now+15000;
                 OpenPanel(panel);
                 return;
             }
@@ -295,7 +321,7 @@ public sealed partial class Plugin
                 return;
             }
             if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
-            if(safety.Delay(now)>0) return;
+            run.Status="Pult anvisiert • AutoRetainer und Flotte prüfen";
             var snapshot=Snapshot(route);
             CheckPanelOptions(snapshot);
             var prepared=VesselBatch.Prepare(snapshot,group,utc);
@@ -309,11 +335,13 @@ public sealed partial class Plugin
             }
             if(!Permit(AutomationAction.Werkstattpult)) return;
             run.Batch=prepared;
-            run.Status="AutoRetainer • auf neue Rückkehrzeiten warten";
+            run.OpenBy=now+15000;
+            run.Status="Öffnen angefordert • warte auf Pultmenü oder AutoRetainer";
+            safety.Note(run.Status);
             run.Deadline=now+300000;
             OpenPanel(panel);
         }
         catch (InvalidOperationException ex) { EndPanel(ex.Message); }
-        catch (Exception) { EndPanel("Ziel oder Schnittstelle nicht verfügbar. Einstellungen prüfen."); }
+        catch (Exception) { EndPanel(run.Status+" • Ziel oder Schnittstelle nicht verfügbar. Einstellungen prüfen."); }
     }
 }

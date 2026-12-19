@@ -8,6 +8,7 @@ internal static class WorkshopTests
         {
             if (!value) throw new Exception("Workshop: "+label);
         }
+        Check(PanelReach.Close(3.5f) && !PanelReach.Close(4.25f) && !PanelReach.Close(float.NaN),"interaction range");
         var visit=new WorkshopVisit();
         Check(WorkshopVisit.Eligible(true,false) && !WorkshopVisit.Eligible(false,false),"test without returns");
         for(int bits=0;bits<8;bits++)

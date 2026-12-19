@@ -13,6 +13,10 @@ Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste O
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
+## Pultdiagnose
+
+Beim normalen Auftrag zeigt das Overlay die Zielwahl, die Wartephase und die Öffnungsanforderung. Der Charakter geht bis auf höchstens 3,5 m an das Ziel heran und wartet auf das Ende einer Animationssperre. Ohne sichtbares Auswahlmenü, AutoRetainer-Aktivität oder neue Timer stoppt die Überwachung nach 15 Sekunden. Es gibt keinen zweiten Klick. Vor einem erneuten Start AutoRetainer und offene Menüs prüfen.
+
 ## Wegtest
 
 1. In AutoRetainer MultiMode und automatisches Entsenden beim Öffnen des Werkstattpults (SubsAutoResend2) ausschalten und während des Tests ausgeschaltet lassen. Andere automatische Menüaktionen vorher deaktivieren.
