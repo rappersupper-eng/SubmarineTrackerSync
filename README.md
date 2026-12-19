@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.16** · [Türsuche und Weg zur Werkstatt](AUTOMATISIERUNG.md#türsuche)
+**Version 0.7.16.87** · [Türsuche und Weg zur Werkstatt](AUTOMATISIERUNG.md#türsuche)
 
 **Version 0.7.15.85** · [Vom Grundstück zur Haustür](AUTOMATISIERUNG.md#start-vor-dem-gildenhaus)
 
