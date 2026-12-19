@@ -74,6 +74,83 @@ internal static class RowTests
         Check(Find(22506)==null,"missing second box");
         rules.UseRows=false;
         Check(Find(22506) is {Page:1,Slot:0},"legacy placement");
+        VerifyLayouts();
+        Measure();
         Console.WriteLine($"Chest row tests OK ({cases} placements plus edge cases)");
+    }
+
+    private static void VerifyLayouts()
+    {
+        var rules=new DepositRules {Enabled=true,UseRows=true};
+        var pages=new SortedDictionary<int,Cell[]>();
+        for(int p=1;p<=5;p++) pages.Add(p,new Cell[50]);
+        var limits=Catalog.Prices.Keys.ToDictionary(id=>id,_=>99);
+        int[] first=[0,10,20,35],last=[9,19,34,49];
+        int layouts=0;
+        uint[] kinds=[22500,22501,22502,22503];
+        foreach(var a in kinds)
+        foreach(var b in kinds.Where(x=>x!=a))
+        foreach(var c in kinds.Where(x=>x!=a && x!=b))
+        {
+            uint d=kinds.Single(x=>x!=a && x!=b && x!=c);
+            rules.RowOrder=[a,b,c,d];
+            for(int main=1;main<=5;main++)
+            for(int extra=0;extra<=5;extra++)
+            {
+                if(main==extra) continue;
+                rules.FirstBox=main;
+                rules.SecondBox=extra;
+                layouts++;
+                for(int group=0;group<4;group++)
+                foreach(bool premium in new[]{false,true})
+                {
+                    uint id=rules.RowOrder[group]+(premium?4u:0u);
+                    int target=premium && extra!=0?extra:main;
+                    Cell[] source=[new(id,42)];
+                    var slots=pages[target];
+                    var plan=DepositPlan.Next(source,pages,rules,limits);
+                    Check(plan?.Page==target && plan?.Slot==first[group] && plan?.Quantity==42,"first cell");
+                    slots[last[group]]=new(id,96);
+                    plan=DepositPlan.Next(source,pages,rules,limits);
+                    Check(plan?.Page==target && plan?.Slot==last[group] && plan?.Quantity==3,"last partial stack");
+                    Array.Fill(slots,new Cell(123,1),first[group],last[group]-first[group]+1);
+                    Check(DepositPlan.Next(source,pages,rules,limits)==null,"block full");
+                    Array.Clear(slots);
+                }
+            }
+        }
+        Check(layouts==600,"layout count");
+        Console.WriteLine($"Chest layouts OK ({layouts} layouts, {layouts*8*3} placement checks)");
+    }
+
+    private static void Measure()
+    {
+        var ids=Catalog.Prices.Keys.ToArray();
+        var limits=ids.ToDictionary(id=>id,_=>99);
+        var bags=Enumerable.Range(0,140).Select(i=>new Cell(ids[i%8],20)).ToArray();
+        var rules=new DepositRules{Enabled=true,UseRows=true,FirstBox=2};
+        var pages=new SortedDictionary<int,Cell[]>{[2]=new Cell[50],[4]=new Cell[50]};
+        foreach(int second in new[]{0,4})
+        {
+            rules.SecondBox=second;
+            int box=second==0?2:4;
+            pages[box][49]=new(22506,97);
+            for(int pass=0;pass<=3;pass++)
+            {
+                const int count=4000;
+                long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                long before=GC.GetAllocatedBytesForCurrentThread();
+                for(int i=0;i<count;i++)
+                {
+                    var plan=DepositPlan.Next(bags,pages,rules,limits);
+                    if(plan is not {Slot:49,Quantity:2} move || move.Page!=box || move.Source.Id!=22506)
+                        throw new Exception("Wrong destination under load");
+                }
+                long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+                double us=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMicroseconds/count;
+                if(pass>0) Console.WriteLine($"Row sample {(second==0?1:2)} box(es) {pass}: {us:F2} us, {bytes/(double)count:F1} B per plan");
+            }
+            pages[box][49]=default;
+        }
     }
 }
