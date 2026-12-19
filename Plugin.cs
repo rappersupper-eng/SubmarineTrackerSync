@@ -19,6 +19,7 @@ public partial class Config : IPluginConfiguration
     public bool OverlayPinned;
     public HashSet<string> HandledReturns=new();
     public bool AutoOpenOnReturn = true;
+    public bool AutoOpenOnStartup = true;
     public int PollSeconds = 15, RetrySeconds = 30;
     public string Project="", Key="", Code="";
 }
@@ -33,6 +34,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private readonly ICondition condition;
     private readonly IClientState client;
     private readonly LoginArrivals arrivals=new();
+    private readonly StartupOverlay startup=new();
     private bool preLoginJob;
     private readonly TrackerChanges changes = new();
     private FileSystemWatcher? watcher;
@@ -118,6 +120,7 @@ public sealed partial class Plugin : IDalamudPlugin
     public void Dispose()
     {
         framework.Update-=Tick;
+        pi.UiBuilder.DisableUserUiHide=false;
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
@@ -155,9 +158,11 @@ public sealed partial class Plugin : IDalamudPlugin
                     nextReturn=boat.Return;
     }
 
-    private void Tick(IFramework _)
+    private void Tick(IFramework frameworkUpdate)
     {
         var now=Environment.TickCount64;
+        // Only allow the visible title-screen overlay to bypass hidden game UI.
+        pi.UiBuilder.DisableUserUiHide=!client.IsLoggedIn && overlay && active && !InDuty;
         if (arrivals.Transition(client.IsLoggedIn))
         {
             // A request started on the title screen cannot settle this login.
@@ -213,10 +218,15 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDraft=state.Notes.GetValueOrDefault(MyId)??"";
                     noteDirty=false;
                 }
-                var complete=!preLoginJob && !state.Incomplete && !state.Pending;
-                if (arrivals.Observe(config.HandledReturns,state.Team,utc,complete,InDuty,
+                var complete=!state.Incomplete && !state.Pending;
+                if (startup.TryOpen(complete,InDuty,config.AutoOpenOnStartup))
+                    overlay=true;
+                // Do not announce a return twice if it was already shown before login.
+                var shownBeforeLogin=complete && !arrivals.Online && overlay && !InDuty &&
+                    LoginArrivals.UpdateHandled(config.HandledReturns,state.Team,utc,out _);
+                if (arrivals.Observe(config.HandledReturns,state.Team,utc,complete && !preLoginJob,InDuty,
                     config.AutoOpenOnReturn,out var changedReady)) overlay=true;
-                if (Voyages.Update(config.Observed,state.Team,utc) || changedReady) pi.SavePluginConfig(config);
+                if (Voyages.Update(config.Observed,state.Team,utc) || shownBeforeLogin || changedReady) pi.SavePluginConfig(config);
                 if (!state.Incomplete) lastSync=DateTime.Now;
                 ReceivePay(state);
                 NotifyStock(state,utc);

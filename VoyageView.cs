@@ -64,19 +64,36 @@ internal sealed class LoginArrivals
     {
         changed=false;
         if (!Online || !complete || (Pending && inDuty)) return false;
+        changed=UpdateHandled(handled,fleet,now,out var fresh);
+        var open=Pending && enabled && fresh;
+        Pending=false;
+        return open;
+    }
+
+    internal static bool UpdateHandled(HashSet<string> handled, Dictionary<ulong,Group> fleet,
+        long now, out bool fresh)
+    {
         var ready=new HashSet<string>();
         foreach (var (fc,g) in fleet)
         foreach (var b in g.Boats)
             if (b.Return>0 && b.Return<=now && !Voyages.Collected(g,b))
                 ready.Add(Voyages.Key(fc,b));
-        var open=Pending && enabled && !ready.IsSubsetOf(handled);
-        Pending=false;
-        if (!ready.SetEquals(handled))
-        {
-            handled.Clear();
-            handled.UnionWith(ready);
-            changed=true;
-        }
-        return open;
+        fresh=!ready.IsSubsetOf(handled);
+        if (ready.SetEquals(handled)) return false;
+        handled.Clear();
+        handled.UnionWith(ready);
+        return true;
+    }
+}
+
+internal sealed class StartupOverlay
+{
+    private bool finished;
+
+    internal bool TryOpen(bool complete, bool inDuty, bool enabled)
+    {
+        if (finished || !complete || inDuty) return false;
+        finished=true;
+        return enabled;
     }
 }
