@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.20** · [Höhenprüfung](AUTOMATISIERUNG.md#höhenprüfung)
+**Version 0.7.20.95** · [Höhenprüfung](AUTOMATISIERUNG.md#höhenprüfung)
 
 **Version 0.7.19.93** · [Gartenweg](AUTOMATISIERUNG.md#gartenweg)
 

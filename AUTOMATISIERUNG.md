@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Entwicklung 0.7.20
+# Automatisierungszentrale · Version 0.7.20.95
 
 Unter **/sauto** findest du vier Bereiche.
 
