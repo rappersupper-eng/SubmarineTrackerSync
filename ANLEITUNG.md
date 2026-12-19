@@ -1,6 +1,6 @@
 # Submarine Tracker Sync im Spiel verwenden
 
-[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.5.1.35
+[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.5.2.37
 
 | Erste Einrichtung | Im Alltag | Verwaltung |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ In diesem Beispiel kehrt **DancerSuS** in 2 Stunden, 31 Minuten und 58 Sekunden 
 3. Wähle **Bootsname**, **Level**, **Haltbarkeit**, **Fortschritt**, **Rückkehrzeit** und **Letzter Abholer** einzeln. Bootsname und Rückkehrzeit beeinflussen auch die Titelleiste. Für ein schmales Overlay reichen etwa Bootsname, Haltbarkeit und Rückkehrzeit. **Teamnotizen** ist separat schaltbar.
 4. Bei einem verschobenen Fenster wähle **Position und Größe zurücksetzen**.
 
-**Bei Rückkehr öffnen** ist standardmäßig aktiv. Ein bekannter Timer, der während der Sitzung abläuft, öffnet das Overlay. Bereits beim Start abgelaufene Fahrten lösen kein Öffnen aus. In Spielinhalten bleibt das Overlay verborgen. Danach gilt wieder die bisherige Sichtbarkeit.
+**Bei Rückkehr öffnen** ist standardmäßig aktiv. Ein bekannter Timer, der während der Sitzung abläuft, öffnet das Overlay. Nach dem Einloggen prüft das Plugin beim ersten vollständigen Teamabgleich, ob während deiner Abwesenheit Boote zurückgekehrt sind. Es öffnet das Overlay einmal für alle neu abholbereiten Boote. Bereits abgeholte Boote und Boote im Hafen zählen nicht. Nach manuellem Schließen öffnen dieselben Rückkehrer das Overlay auch bei einem erneuten Login nicht noch einmal. Beim ersten Start nach dem Update können bereits abholbereite Boote einmalig erscheinen. In Spielinhalten bleibt das Overlay verborgen. Danach gilt wieder die bisherige Sichtbarkeit.
 
 <a id="sync"></a>
 
