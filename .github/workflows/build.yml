@@ -81,3 +81,4 @@ jobs:
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$dir/$name.dll").Version.ToString()
           if ($m.InternalName -ne $name -or $version -ne $m.AssemblyVersion -or $version -ne "$env:PLUGIN_VERSION") { throw "Package identity mismatch: $version" }
           Write-Host "Verified package $version"
+          Write-Host "Test ZIP SHA256 $((Get-FileHash $zip -Algorithm SHA256).Hash)"
