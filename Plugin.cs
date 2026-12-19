@@ -158,7 +158,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     nextReturn=boat.Return;
     }
 
-    private void Tick(IFramework _)
+    private void Tick(IFramework frameworkUpdate)
     {
         var now=Environment.TickCount64;
         // Only allow the visible title-screen overlay to bypass hidden game UI.
