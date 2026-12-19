@@ -38,4 +38,5 @@ Für das Plugin und das separate Windows-Programm durchführen. Die Projekte und
 - [x] Charakterwechsel und Werkstattreise über Lifestream mit erneuter Prüfung der aktiven FC absichern.
 - [x] U-Boote über AutoRetainer bearbeiten und neue Rückkehrzeiten prüfen.
 - [x] Verkaufsgegenstände nach FC-Regeln einlagern, Mengen an Quelle und Ziel prüfen und optional zur nächsten FC wechseln.
+- [x] Pro FC eine oder zwei Boxen auswählen und 600 Reihenaufteilungen mit 14.400 Platzierungsprüfungen testen.
 - [ ] Im Spiel mit den installierten Zusatzplugins die Reise, Pultaktionen, Fachwechsel, Berechtigungen, Mehrfachrunde und Abbrüche prüfen.

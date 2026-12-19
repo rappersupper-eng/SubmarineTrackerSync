@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Testversion 0.7.4** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Dieser Zweig veröffentlicht keine Updates.
+**Version 0.7.4.60** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Aktiviere die Option für jede gewünschte FC unter **/sauto → Einlagerung einrichten**.
 
 Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst auch bereits vorhandene Verkaufsgegenstände.
 
@@ -8,7 +8,7 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 
 [Ausführliche Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB.md) · [Releases](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases)
 
-**Stand der Anleitung** · [0.7.3.55](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.7.3.55) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
+**Stand der Anleitung** · [0.7.4.60](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.7.4.60) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
 
 ## Installation
 
@@ -64,4 +64,4 @@ Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder 
 
 Mit den eingerichteten Zusatzplugins kannst du Abholung, Reparatur defekter Teile, Entsendung und Einlagerung pro FC starten. Entnahme, Verkauf und Gil-Übergabe erledigt ihr selbst. Bestätigt die Auszahlung erst nach der Übergabe.
 
-Für Version 0.7.3.55 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50480653592) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
+Für Version 0.7.4.60 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50483834179) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.

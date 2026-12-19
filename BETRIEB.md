@@ -1,6 +1,6 @@
 # Datenbank, Updates und Teamumstellung
 
-[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.7.3.55
+[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.7.4.60
 
 Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Projekt betreibt. Mitglieder mit einer Einladung können direkt [dem Team beitreten](ANLEITUNG.md#beitreten).
 
@@ -95,7 +95,7 @@ Bei verlorenem Leitungszugang oder fehlender hinterlegter Leitung darf nur der D
 
 ## Technische Tests für Entwickler
 
-Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [Lauf für 0.7.3.55](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50480653592) prüfte die Datenbank, den Windows-Build und das Paket vor der Veröffentlichung.
+Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [Lauf für 0.7.4.60](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50483834179) prüfte die Datenbank, den Windows-Build und das Paket vor der Veröffentlichung.
 
 Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 bis 005, `Supabase/test_roles.sql`, `Supabase/test_chest.sql`, Migration 006, `Supabase/test_checked.sql`, `Supabase/test_pay.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt zwei Testteams.
 

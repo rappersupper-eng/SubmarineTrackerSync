@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Testversion 0.7.4
+# Automatisierungszentrale · Version 0.7.4.60
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -96,7 +96,7 @@ Vor dem Start sind 30 Sekunden für die Prüfung vorgesehen. Für den Wechsel un
 
 ### Testplan
 
-`dotnet run --project tests/TimerTests.csproj -c Release` prüft die Zustandsübergänge mit simulierten Eingaben. Im Spiel gesondert testen, ob der installierte Stand der Zusatzplugins die Daten korrekt übergibt und ob die gewählte Figur das richtige Haus und die Werkstatt erreicht. Je einen Lauf mit und ohne Wechsel, einen manuellen Stopp und einen fehlenden Hauspfad prüfen. Der Testzweig benötigt keine neue Datenbankmigration.
+`dotnet run --project tests/TimerTests.csproj -c Release` prüft die Zustandsübergänge mit simulierten Eingaben. Im Spiel gesondert testen, ob der installierte Stand der Zusatzplugins die Daten korrekt übergibt und ob die gewählte Figur das richtige Haus und die Werkstatt erreicht. Je einen Lauf mit und ohne Wechsel, einen manuellen Stopp und einen fehlenden Hauspfad prüfen. Für die Reihensortierung ist keine neue Datenbankmigration nötig.
 
 Für den U-Boot-Auftrag zuerst mit einem aktivierten Boot testen. Prüfe Beute, Reparatur bei einem defekten Teil und neue Rückkehrzeit im Spiel. Danach mit mehreren fälligen Booten, deaktiviertem Pultstart, vollem Inventar und fehlendem Reparaturmaterial prüfen. Eine Teilabholung darf keinen vollständigen Erfolg anzeigen.
 
