@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.10** · Manueller Start ausschließlich im Overlay ( `/sus` ) pro FC. Keine automatischen Folgeaufträge.
+**Version 0.7.10.72** · Manueller Start ausschließlich im Overlay (`/sus`) pro FC. Keine automatischen Folgeaufträge.
 
 **Version 0.7.9.69** · [Diagnose](AUTOMATISIERUNG.md#diagnose-ab-079) · [Flottenanalyse](AUTOMATISIERUNG.md#flottenanalyse-ab-078) · [Einlagerung](AUTOMATISIERUNG.md#einlagerung-ab-077) · [Schutzfunktionen und Simulation](AUTOMATISIERUNG.md#schutzfunktionen). Echte Automatisierungsaufträge setzen [Migration 007](Supabase/migrations/007_automation.sql) voraus.
 

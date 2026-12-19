@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Entwicklung 0.7.10
+# Automatisierungszentrale · Version 0.7.10.72
 
 **Ein Klick startet genau eine Gilde.** Öffne das Overlay mit `/sus` oder `/stteam`. Unter dem Namen einer bereiten, eingerichteten FC erscheint die Schaltfläche **Start** mit der gewählten Aktion. Sie bleibt auch bei eingeklappter Bootstabelle sichtbar. Ein Hinweis zeigt an, ob ein Charakterwechsel nötig ist.
 
