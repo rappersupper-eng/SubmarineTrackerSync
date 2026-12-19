@@ -75,6 +75,10 @@ public sealed partial class Plugin : IDalamudPlugin
         this.commands=commands;
         this.framework=framework;
         config=pi.GetPluginConfig() as Config??new Config();
+        config.GentleDelayMs=ServerPacing.Fixed(true,config.GentleDelayMs);
+        config.ActionSeconds=Math.Clamp(config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds);
+        config.RoundLimit=Math.Clamp(config.RoundLimit,1,AutomationSafety.MaxActions);
+        if(config.AutomationLocked) safety.Lock("Gespeicherte Sicherheitssperre aktiv.");
         if (config.MemberToken.Length!=64)
         {
             config.MemberToken=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -84,7 +88,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
-        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop stoppt die lokale Automatisierung"});
+        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) EmergencyStop(); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop sperrt die lokale Automatisierung"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
@@ -103,7 +107,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void Show()=>Navigate(config.Code=="" || !HasName(config.Alias)?Page.Settings:page);
     private void Stop()
     {
-        CancelTrip("Verbindung beendet.");
+        CancelTrip("Verbindung beendet.",manual:true);
         trip=null;
         ResetAutomationView();
         lastSync=null;
@@ -148,6 +152,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (!active || job!=null || !HasName(config.Alias)) return;
         var worker=service??=new Service(path,config.Project,config.Key,config.Code,config.MemberToken);
+        worker.Pacing.Configure(config.GentleMode,config.GentleDelayMs);
         var alias=config.Alias.Trim();
         manualSync=manual;
         leaving=leave || command?.Action is "delete" or "move";
@@ -197,7 +202,6 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         AutomationTick(now);
         if (!active) return;
-        WorkshopTick(now);
         reader.CheckVisit();
         // Consume all simultaneous arrivals once, independently of network activity.
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -264,6 +268,8 @@ public sealed partial class Plugin : IDalamudPlugin
                 status=ex is HttpRequestException or TaskCanceledException
                     ? "Verbindung fehlgeschlagen. Projekt, Schlüssel und Code prüfen."
                     : "Daten nicht lesbar. Tracker-Datenbank und Supabase prüfen.";
+                if(service?.Pacing.BlockedFor(now) is long remaining && remaining>0)
+                    status=$"Teamserver fordert Pause an • {(remaining+999)/1000} s. Änderungen vor erneutem Senden prüfen.";
                 if (ex is AccessDeniedException)
                 {
                     status="Zugriff abgelehnt. Mitgliedschaft und Rechte prüfen.";
@@ -292,7 +298,10 @@ public sealed partial class Plugin : IDalamudPlugin
             leaving=false;
             connecting=false;
         }
-        if (job==null && HasName(config.Alias) && config.Code!="")
+        // Consume sync errors and permission changes before the next game action.
+        SafetyTick(now);
+        if (job==null && HasName(config.Alias) && config.Code!="" &&
+            (service?.Pacing.BlockedFor(now)??0)==0)
         {
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
             var changed=(health.Failures==0 || due) && changes.Take(now);

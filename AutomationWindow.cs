@@ -161,7 +161,7 @@ public sealed partial class Plugin
         Heading("Werkstatt, U-Boote und Gildentruhe");
         Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
         DrawTrip();
-        if (AutomationRunning) return;
+        if (AutomationRunning || safety.Locked) return;
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
             ResetAutomationView();

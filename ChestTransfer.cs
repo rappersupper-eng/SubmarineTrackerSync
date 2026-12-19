@@ -20,6 +20,9 @@ public sealed partial class Plugin
         internal DepositReceipt? Pending;
         internal int LastPage;
         internal ushort Addon;
+        internal int Selected;
+        internal bool WaitingForInventory;
+        internal readonly BagGuard Guard=new();
         internal string? Blocked;
     }
 
@@ -67,12 +70,13 @@ public sealed partial class Plugin
         return radio!=null && radio->OwnerNode==node && radio->IsEnabled ? radio : null;
     }
 
-    private static unsafe bool SelectPage(Transfer t,AtkUnitBase* addon,int page,long now)
+    private unsafe bool SelectPage(Transfer t,AtkUnitBase* addon,int page,long now)
     {
         var button=ChestButton(addon,page);
         if(button==null) throw new InvalidOperationException($"Fach {page} nicht zugänglich.");
         if(button->IsSelected)
         {
+            t.Selected=page;
             t.Requested=0;
             return true;
         }
@@ -80,9 +84,19 @@ public sealed partial class Plugin
         var evt=button->OwnerNode->AtkResNode.AtkEventManager.Event;
         if(evt==null || evt->Listener!=(AtkEventListener*)addon)
             throw new InvalidOperationException("Fachauswahl nicht bestätigt.");
+        if(!Permit(AutomationAction.Fachwechsel)) return false;
         t.Requested=page;
         t.WaitUntil=now+800;
         addon->ReceiveEvent(evt->State.EventType,(int)evt->Param,evt);
+        return false;
+    }
+
+    private static unsafe bool InventoryBusy()
+    {
+        var inv=InventoryManager.Instance();
+        if(inv==null || inv->TradeIsSyncPending) return true;
+        foreach(var operation in inv->PendingOperations)
+            if(!operation.IsEmpty) return true;
         return false;
     }
 
@@ -109,6 +123,18 @@ public sealed partial class Plugin
             return;
         }
         t.Seen=true;
+        if(InventoryBusy())
+        {
+            if(!t.WaitingForInventory) safety.Note("Offene Inventaraktion • warten");
+            t.WaitingForInventory=true;
+            run.Status="Warte auf Abschluss der Inventaraktion";
+            return;
+        }
+        if(t.WaitingForInventory)
+        {
+            t.WaitingForInventory=false;
+            safety.Note("Inventar wieder frei");
+        }
         var agent=AgentFreeCompanyChest.Instance();
         var ui=RaptureAtkUnitManager.Instance();
         if(agent==null || ui==null || !agent->IsAddonReady()) return;
@@ -118,6 +144,12 @@ public sealed partial class Plugin
             addon->AtkValues[10].UInt!=0) return;
         if(t.Addon!=0 && t.Addon!=addon->Id) { EndPanel("Truhensitzung geändert."); return; }
         t.Addon=addon->Id;
+        if(t.Selected!=0 && t.Requested==0)
+        {
+            var selected=ChestButton(addon,t.Selected);
+            if(selected==null || !selected->IsSelected)
+            { EndPanel("Fach manuell gewechselt oder Zugriff verloren."); return; }
+        }
         if(t.Settling)
         {
             if(!ReadBags(t)) return;
@@ -129,6 +161,8 @@ public sealed partial class Plugin
                 if(!t.Scratch.AsSpan().SequenceEqual(t.Pages[t.LastPage]))
                 { EndPanel("Zielfach nach Transfer geändert. Einlagerung prüfen."); return; }
             }
+            if(!t.Guard.Matches(t.Bags)) { EndPanel("Inventar vor Abschluss geändert."); return; }
+            if(!Permit(AutomationAction.TruheSchließen)) return;
             t.Closing=true;
             addon->Close(true);
             return;
@@ -139,6 +173,8 @@ public sealed partial class Plugin
             var button=ChestButton(addon,move.Page);
             if(button==null || !button->IsSelected) { EndPanel("Aktives Fach geändert. Transfer prüfen."); return; }
             if(!ReadBags(t) || !ReadCells(ChestTab(move.Page),t.Scratch)) return;
+            if(!t.Guard.Matches(t.Bags,move.BagIndex))
+            { EndPanel("Andere Inventarplätze während der Verschiebung verändert."); return; }
             var result=receipt.Observe(now,t.Bags[move.BagIndex],t.Scratch[move.Slot]);
             if(result==ReceiptState.Waiting) return;
             if(result==ReceiptState.Reverted)
@@ -150,11 +186,15 @@ public sealed partial class Plugin
             t.LastPage=move.Page;
             t.Total+=move.Quantity;
             DepositLog($"{route.Target.Name} • {move.Quantity} × {ItemName(move.Source.Id)} → Fach {move.Page}, Zeile {move.Slot/5+1}, Spalte {move.Slot%5+1}");
+            t.Guard.Confirm(move.BagIndex,t.Bags[move.BagIndex]);
+            safety.TransferConfirmed(now);
+            safety.Note("Einlagerung beidseitig bestätigt");
             t.Pending=null;
             t.Timeout=now+15000;
             return;
         }
         if(!ReadBags(t)) return;
+        if(!t.Guard.Matches(t.Bags)) { EndPanel("Inventar während des Auftrags geändert."); return; }
         if(t.Scan<=5)
         {
             int page=t.Scan;
@@ -200,6 +240,7 @@ public sealed partial class Plugin
         if(!t.Scratch.AsSpan().SequenceEqual(t.Pages[next.Page]))
         { EndPanel("Truheninhalt zwischenzeitlich geändert. Rest im Inventar."); return; }
         if(health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
+        if(!Permit(AutomationAction.Einlagerung)) return;
         t.Pending=new(next);
         t.Timeout=now+12000;
         t.WaitUntil=now+500;

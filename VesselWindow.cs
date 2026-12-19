@@ -57,7 +57,7 @@ public sealed partial class Plugin
             throw new InvalidOperationException("Kein freier Inventarplatz.");
     }
 
-    private void EndPanel(string message)
+    private void EndPanel(string message,bool manual=false)
     {
         if (panelRun is not {} run) return;
         panelRun=null;
@@ -65,6 +65,15 @@ public sealed partial class Plugin
         if(message!="")
         {
             chestQueue.Clear();
+            if(run.Chest?.Pending!=null)
+            {
+                if(safety.Running) safety.Fail(SafetyFault.Bestätigung,true);
+                else if(!safety.Locked) safety.Lock("Letzte Verschiebung unbestätigt. Beide Bestände prüfen.");
+            }
+            else if(manual) safety.Finish(false);
+            else safety.Fail(message.StartsWith("Zeitlimit",StringComparison.Ordinal) ? SafetyFault.Zeitlimit :
+                run.Chest!=null ? SafetyFault.Truhe : SafetyFault.Werkstatt);
+            if(safety.Locked!=config.AutomationLocked) SaveSafety();
             if(run.Chest?.Pending!=null) travelNotice+=" Letzte Bewegung unbestätigt, beide Bestände prüfen.";
             if(run.Chest!=null) DepositLog($"{trip?.Target.Name} • {travelNotice}");
         }
@@ -74,7 +83,7 @@ public sealed partial class Plugin
             if (run.Walking && automationRead.Flag("vnavmesh.Path.IsRunning"))
                 pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
         }
-        catch { travelNotice+=" Bewegung in vnavmesh prüfen."; }
+        catch { travelNotice+=" Bewegung in vnavmesh prüfen."; safety.Note("Bewegungsstopp unbestätigt"); }
         finally { run.Cancel?.Dispose(); }
         if (run.Batch!=null)
         {
@@ -118,6 +127,7 @@ public sealed partial class Plugin
                 var pending=batch.Pending(Snapshot(route),utc);
                 if (pending.Length==0)
                 {
+                    safety.Note("Rückkehrzeiten bestätigt");
                     if(withDeposit)
                     {
                         if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
@@ -214,6 +224,7 @@ public sealed partial class Plugin
                 if (!automationRead.Flag("vnavmesh.Nav.IsReady")) return;
                 if (run.Path==null)
                 {
+                    if(!Permit(AutomationAction.Wegsuche)) return;
                     run.Cancel=new();
                     run.Path=pi.GetIpcSubscriber<Vector3,Vector3,bool,CancellationToken,Task<List<Vector3>>>(
                         "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,panel.Position,false,run.Cancel.Token);
@@ -223,6 +234,7 @@ public sealed partial class Plugin
                 if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
                     Vector3.Distance(points[^1],panel.Position)>4.25f || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
                 { EndPanel("Kein bestätigter Weg zum Ziel."); return; }
+                if(!Permit(AutomationAction.Bewegung)) return;
                 run.Cancel?.Dispose();
                 run.Cancel=null;
                 run.Walking=true;
@@ -232,6 +244,7 @@ public sealed partial class Plugin
             }
             if (!run.Targeted)
             {
+                if(!Permit(AutomationAction.Zielwahl)) return;
                 targets.Target=panel;
                 run.Targeted=true;
                 run.NextRefresh=0;
@@ -242,6 +255,8 @@ public sealed partial class Plugin
             if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
             if(chest!=null)
             {
+                if(InventoryBusy()) { run.Status="Vor dem Öffnen auf freies Inventar warten"; return; }
+                if(!Permit(AutomationAction.Gildentruhe)) return;
                 chest.Opened=true;
                 chest.Timeout=now+15000;
                 run.Deadline=now+300000;
@@ -249,9 +264,13 @@ public sealed partial class Plugin
                 OpenPanel(panel);
                 return;
             }
+            if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
+            if(safety.Delay(now)>0) return;
             var snapshot=Snapshot(route);
             CheckPanelOptions(snapshot);
-            run.Batch=VesselBatch.Prepare(snapshot,group,utc);
+            var prepared=VesselBatch.Prepare(snapshot,group,utc);
+            if(!Permit(AutomationAction.Werkstattpult)) return;
+            run.Batch=prepared;
             run.Status="AutoRetainer • auf neue Rückkehrzeiten warten";
             run.Deadline=now+300000;
             OpenPanel(panel);

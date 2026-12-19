@@ -34,9 +34,17 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(ulong fc,ulong cid,bool vessels=false,bool deposit=false)
+    private void BeginTrip(ulong fc,ulong cid,bool vessels=false,bool deposit=false,bool continuation=false)
     {
         if (AutomationRunning) return;
+        if(continuation ? !safety.Running || safety.Locked :
+            !safety.Begin(Environment.TickCount64,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs))
+        {
+            chestQueue.Clear();
+            travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
+            return;
+        }
+        if(continuation) safety.Note("Nächste FC prüfen");
         withVessels=vessels;
         withDeposit=deposit;
         if(!deposit) chestQueue.Clear();
@@ -45,7 +53,7 @@ public sealed partial class Plugin
         if (!RouteAllowed(fc,cid) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
             automationPlayer.ContentId==0 || InDuty)
         {
-            travelNotice="Anmeldung, Teamrechte und Rückkehr prüfen.";
+            CancelTrip("Anmeldung, Teamrechte und Rückkehr prüfen.",fault:SafetyFault.Start);
             return;
         }
         try
@@ -56,21 +64,29 @@ public sealed partial class Plugin
             nextTravelCheck=0;
             RequestTravelRead();
         }
-        catch (Exception) { travelNotice="AutoRetainer-Daten fehlen oder widersprechen der FC. Zuordnung prüfen."; }
+        catch (Exception) { CancelTrip("AutoRetainer-Daten fehlen oder widersprechen der FC. Zuordnung prüfen.",fault:SafetyFault.Start); }
     }
 
-    private void CancelTrip(string reason)
+    private void CancelTrip(string reason,bool manual=false,SafetyFault fault=SafetyFault.Reise)
     {
         chestQueue.Clear();
-        EndPanel(reason);
+        travelNotice=reason;
+        if(panelRun!=null) EndPanel(reason,manual);
+        else if(manual) safety.Finish(false);
+        else safety.Fail(fault);
+        if(safety.Locked!=config.AutomationLocked) SaveSafety();
         trip?.Stop(reason);
         if (!travelOwnsRequest) return;
         travelOwnsRequest=false;
         try
         {
-            if (IsTravelBusy()) pi.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
+            if (IsTravelBusy())
+            {
+                safety.Note("Lifestream-Abbruch angefordert");
+                pi.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
+            }
         }
-        catch (Exception) { travelNotice="Lifestream-Stopp nicht bestätigt. Bitte Lifestream prüfen."; }
+        catch (Exception) { travelNotice="Lifestream-Stopp nicht bestätigt. Bitte Lifestream prüfen."; safety.Note("Lifestream-Abbruch unbestätigt"); }
     }
 
     private void WorkshopTick(long now)
@@ -101,7 +117,7 @@ public sealed partial class Plugin
                 CancelTrip("Anderer Auftrag in Lifestream erkannt.");
                 return;
             }
-            bool ready=travelRead.Ready && !arrivals.Pending && !preLoginJob &&
+            bool ready=safety.Delay(now)==0 && travelRead.Ready && !arrivals.Pending && !preLoginJob &&
                 health.State(now,config.PollSeconds)==SyncState.Connected;
             var frame=new TravelState(cid,live?CurrentCompany():0,client.TerritoryType,loading,
                 InDuty || condition[ConditionFlag.InCombat],busy,ready,true,
@@ -112,7 +128,7 @@ public sealed partial class Plugin
             var step=route.Tick(now,frame);
             if (!route.Running)
             {
-                if (route.Phase==TravelPhase.Stopped) CancelTrip(route.Status);
+                if (route.Phase==TravelPhase.Stopped) CancelTrip(route.Status,fault:now>=route.Deadline?SafetyFault.Zeitlimit:SafetyFault.Reise);
                 else
                 {
                     travelOwnsRequest=false;
@@ -138,6 +154,16 @@ public sealed partial class Plugin
                 CancelTrip("Ziel geändert oder Stoppfunktion fehlt.");
                 return;
             }
+            if(step==TravelStep.Travel && pi.GetIpcSubscriber<bool?>("Lifestream.HasFreeCompanyHouse").InvokeFunc()!=true)
+            {
+                CancelTrip("Kein erreichbarer FC-Hausätheryt auf der Heimatwelt.");
+                return;
+            }
+            if(!Permit(step==TravelStep.Switch?AutomationAction.Wechsel:AutomationAction.Werkstattreise))
+            {
+                if(safety.Running) CancelTrip("Reisefreigabe abgelaufen. Kein Auftrag gesendet.");
+                return;
+            }
             if (step==TravelStep.Switch)
             {
                 // ECommons.ErrorCode.Success is zero. Only the subsequent login proves arrival.
@@ -146,35 +172,33 @@ public sealed partial class Plugin
             }
             else
             {
-                if (pi.GetIpcSubscriber<bool?>("Lifestream.HasFreeCompanyHouse").InvokeFunc()!=true)
-                {
-                    CancelTrip("Kein erreichbarer FC-Hausätheryt auf der Heimatwelt.");
-                    return;
-                }
                 // One owner for teleport, movement, entrance interaction and workshop selection.
                 pi.GetIpcSubscriber<string,object>("Lifestream.ExecuteCommand").InvokeAction("workshop");
             }
             travelOwnsRequest=IsTravelBusy();
         }
-        catch (Exception) { CancelTrip("Reiseschnittstelle nicht verfügbar. Einstellungen und Charakter prüfen."); }
+        catch (Exception) { CancelTrip("Reiseschnittstelle nicht verfügbar. Einstellungen und Charakter prüfen.",fault:SafetyFault.Schnittstelle); }
     }
 
     private void DrawTrip()
     {
+        DrawSafety();
+        if(safety.Running)
+            Line($"Aktionen {safety.Count}/{safety.Limit} • Mindestpause noch {safety.Delay(Environment.TickCount64)/1000d:F1} s");
         if (panelRun is {} run)
         {
             Line(run.Status);
             if(withDeposit) Hint($"{trip?.Target.Name} • weitere FCs in der Runde: {chestQueue.Count}");
             Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
             if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
-            if (ImGui.Button(run.Batch==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.");
+            if (ImGui.Button(run.Batch==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.",manual:true);
         }
         else if (trip is { } route)
         {
             Line($"{route.Target.Name}@{route.Target.World} • {route.Status}");
             if (route.Running)
             {
-                if (ImGui.Button("Reise stoppen##cancelTrip")) CancelTrip("Manuell gestoppt.");
+                if (ImGui.Button("Reise stoppen##cancelTrip")) CancelTrip("Manuell gestoppt.",manual:true);
                 ImGui.SameLine();
                 Hint($"Zeitlimit {(Math.Max(0,route.Deadline-Environment.TickCount64)+999)/1000} s");
             }

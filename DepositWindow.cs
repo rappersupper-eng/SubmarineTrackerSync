@@ -122,7 +122,7 @@ public sealed partial class Plugin
         {
             if(!RouteAllowed(next.Fc,next.Cid) || config.ChestRules.GetValueOrDefault(next.Fc) is not {Enabled:true} nextRules || !nextRules.ValidLayout())
             { DepositLog($"FC {next.Fc} • nicht mehr bereit oder freigegeben, übersprungen"); continue; }
-            BeginTrip(next.Fc,next.Cid,true,true);
+            BeginTrip(next.Fc,next.Cid,true,true,continuation:true);
             return;
         }
     }

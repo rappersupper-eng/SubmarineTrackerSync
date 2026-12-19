@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**Testversion 0.7.5** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Der Testzweig veröffentlicht keine Updates.
+
 **Version 0.7.4.60** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Aktiviere die Option für jede gewünschte FC unter **/sauto → Einlagerung einrichten**.
 
 Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst auch bereits vorhandene Verkaufsgegenstände.
@@ -49,7 +51,7 @@ Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. 
 | --- | --- |
 | `/sm` oder `/stsync` | Hauptfenster öffnen |
 | `/sauto` | Zusatzplugins prüfen, Charakter zuordnen und Werkstattreise starten |
-| `/sauto stop` | Laufende Reise stoppen, sofern der Kurzbefehl registriert wurde |
+| `/sauto stop` | Notstopp mit Startsperre, sofern der Kurzbefehl registriert wurde |
 | `/sadmin` | Verwaltung im Hauptfenster öffnen, abhängig von deinen Rechten |
 | `/slager` | Lager und Mindestbestände anzeigen |
 | `/spay` | Eigene Auszahlungen und verfügbare Abrechnungen öffnen |

@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.4.60
+# Automatisierungszentrale · Testversion 0.7.5
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -83,6 +83,39 @@ Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung g
 Mit **Hoch** verschiebst du eine Schmuckart in den vorherigen Bereich. **Standardreihenfolge** stellt die Tabelle wieder her. Die Reihenfolge gilt für beide Boxen der jeweiligen FC.
 
 Das Plugin füllt passende Stapel innerhalb des Bereichs zuerst auf. Anschließend nutzt es freie Plätze von links nach rechts und dann die nächste Zeile. Nach fünf vollen Armreifstapeln in Zeile 5 füllt es beispielsweise den angebrochenen Stapel in Zeile 6. Sind alle Plätze im Bereich belegt, bleibt der Rest im Inventar. Das Plugin verschiebt keine vorhandenen Truhenbestände. Die Anzeige und das Protokoll nennen Fach, Zeile und Spalte. Die Zuordnung setzt die Standardansicht mit fünf Spalten ohne zusätzliche Anzeigesortierung voraus.
+
+## Sicherheitssteuerung und Diagnose
+
+**Notstopp** im Statusfenster oder `/sauto stop` beendet die lokale Steuerung und verwirft alle weiteren FCs. Der Befehl funktioniert auch ohne laufenden Auftrag, sofern er registriert ist. Die Sperre wird in der lokalen Konfiguration gespeichert. Bei Schreibfehlern zeigt das Plugin einen Hinweis. Öffne `/sauto`, kontrolliere Bewegung, AutoRetainer und offene Transfers und wähle **Geprüft • manuell entsperren**. Dadurch startet kein Auftrag. Der normale Stopp eines einzelnen Auftrags bleibt möglich.
+
+**Bereits übermittelte Aktionen können noch abgeschlossen werden.** Einen eigenen laufenden Reiseauftrag versucht das Plugin über Lifestream zu stoppen. Die eigene Wegsuche oder Bewegung wird zum Abbruch aufgefordert. Bereits begonnene Pultaktionen müssen in AutoRetainer selbst beendet werden. Bei unklarer Übertragung zuerst beide Bestände im Spiel prüfen.
+
+Unter **Sicherheitssteuerung und Diagnose** kannst du die Werte vor dem Start anpassen. Sie gelten für die gesamte Runde über alle FCs hinweg.
+
+| Einstellung | Standard | Verhalten |
+|---|---|---|
+| Mindestabstand | 2 Sekunden | 2 bis 10 Sekunden zwischen eigenen Aktionen. Keine nachgeholten Aktionen nach einer Pause. |
+| Aktionslimit | 300 | 1 bis 300. Die nächste Aktion über dem Limit sperrt die Steuerung. |
+| Gesamtdauer | 30 Minuten | Eine längere Runde wird gesperrt. Die kürzeren Zeitlimits der einzelnen Schritte gelten weiter. |
+| Fehlerfolge | 3 | Jeder Fehler beendet die Runde. Drei fehlgeschlagene Runden in Folge sperren weitere Starts. Eine erfolgreiche Runde setzt den Zähler zurück. |
+| Unbestätigte Verschiebung | Sofortige Sperre | Auch beim normalen Stopp mit offenem Transfer. Kein erneutes Senden. |
+
+Gezählt werden Charakterwechsel, Werkstattreise, Wegsuche, Bewegungsstart, Zielwahl, Öffnen von Pult und Truhe, Fachwechsel, Einlagern und Schließen der Truhe. Auch abgelehnte Versuche nach einer Freigabe zählen. Abbruchbefehle müssen nicht auf die Mindestpause warten. Lokale Zustandsabfragen, der Teamabgleich und die internen Aktionen anderer Plugins haben eigene Abläufe. Der Zähler misst keine Netzwerkpakete und bietet keinen Schutz vor Kontosanktionen.
+
+Ein fehlgeschlagener Teamabgleich beendet die Runde. Bei einem überfälligen Abgleich wartet die Steuerung mit neuen Aktionen und bricht zehn Sekunden nach Fälligkeit ab. Vor Pult und Truhe sowie bei Truhenaktionen wartet sie auf freie Inventarvorgänge. Ein unerwarteter Wechsel des bestätigten Fachs oder Änderungen an anderen Inventarplätzen während der Einlagerung beenden den Auftrag. Spieleingaben werden nicht allgemein überwacht.
+
+Das Diagnoseprotokoll hält bis zu 100 Einträge mit Uhrzeit, Rundennummer, Aktionszähler und Ereignis im Arbeitsspeicher. **Diagnose kopieren** schreibt es in die Zwischenablage. **Protokoll leeren** löscht die Einträge ohne die Sperre oder die Zähler aufzuheben. Keine automatische Übermittlung und kein Speichern dieses Protokolls auf der Festplatte. Das separate Einlagerungsprotokoll bleibt erhalten.
+
+### Server-Schonmodus
+
+Unter **/sauto → Sicherheitssteuerung und Diagnose** ist der Modus standardmäßig mit **100 ms** aktiv. Stelle vor dem Start einen festen Zuschlag von **30 bis 400 ms** ein. Die Einstellung gilt ab der nächsten Automatisierungsrunde und ab dem nächsten Teamabgleich. Der Notstopp bleibt sofort verfügbar.
+
+- **Spielaktionen** warten vor der ersten Aktion und zusätzlich zum Mindestabstand zwischen Aktionen. Bestätigen Inventar und Truhe eine Verschiebung erst nach mehr als 1.500 ms, erhöht sich die Pause. Die Messung umfasst auch die lokale Verarbeitung. Sie ist kein Netzwerk-Ping.
+- **Teamserver** erhält vor jeder HTTP-Anfrage eine eigene Pause. Bei mehr als 750 ms Antwortzeit erhöht sich der Zuschlag. Bei Netzwerkfehlern, Zeitüberschreitungen, HTTP 429 und 5xx verdoppelt er sich auf mindestens 500 ms.
+- **Dynamischer Zuschlag** je Bereich bis 2.000 ms zusätzlich zum festen Wert. Er steigt bei langsamen Antworten auf mindestens die Hälfte der Schwellenüberschreitung und halbiert sich bei zügigen Bestätigungen. Eine bereits eingeplante Pause bleibt erhalten. Die Diagnose zeigt beide Werte getrennt.
+- **HTTP 429 und 503** unterbrechen den automatischen Abgleich gemäß `Retry-After`, im Schonmodus ohne positive Vorgabe für zehn Sekunden. Eine vorgegebene Pause bleibt auch bei abgeschaltetem Modus wirksam. Manuelle Anfragen werden während der Sperre abgewiesen. Vor dem erneuten Senden einer Änderung den Stand kontrollieren.
+
+Die Wartezeiten sind Mindestwerte. Spielzustand und Aktualisierungsintervalle können sie verlängern. Der Modus steuert nur Aufrufe des Trackers. Interne Abläufe von AutoRetainer, Lifestream und vnavmesh bleiben unverändert. Eine gesperrte Automatisierung stoppt den unabhängigen Teamabgleich nicht.
 
 ### Stopp und Fehlerfälle
 

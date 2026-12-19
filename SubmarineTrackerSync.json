@@ -3,7 +3,7 @@
   "Name": "Submarine Tracker Sync",
   "InternalName": "SubmarineTrackerSync",
   "Punchline": "Gemeinsame U-Boot-Timer und Level für bis zu zehn FCs.",
-  "Description": "Benötigt SubmarineTracker. /sm öffnet das Hauptfenster, /sauto die Automatisierungszentrale für Werkstatt, U-Boote und Gildentruhe, /sauto stop beendet die lokale Automatisierung, /sadmin die Rechteverwaltung, /slager das FC-Lager, /spay die Abrechnung, /sus oder /stteam das Overlay und /sn die eigene Teamnotiz.",
+  "Description": "Benötigt SubmarineTracker. /sm öffnet das Hauptfenster, /sauto die Automatisierungszentrale für Werkstatt, U-Boote und Gildentruhe, /sauto stop sperrt die lokale Automatisierung bis zur manuellen Freigabe, /sadmin die Rechteverwaltung, /slager das FC-Lager, /spay die Abrechnung, /sus oder /stteam das Overlay und /sn die eigene Teamnotiz.",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any"
 }
