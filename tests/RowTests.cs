@@ -2,12 +2,13 @@ using SubmarineTrackerSync;
 
 internal static class RowTests
 {
+    private static void Check(bool ok,string context)
+    {
+        if(!ok) throw new Exception($"Row layout: {context}");
+    }
+
     internal static void Run()
     {
-        static void Check(bool ok,string context)
-        {
-            if(!ok) throw new Exception($"Row layout: {context}");
-        }
         var rules=new DepositRules {Enabled=true,UseRows=true,FirstBox=2,SecondBox=5};
         var pages=new SortedDictionary<int,Cell[]> { [1]=new Cell[50],[2]=new Cell[50],[5]=new Cell[50] };
         var limits=Catalog.Prices.Keys.ToDictionary(id=>id,_=>99);
