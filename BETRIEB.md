@@ -1,6 +1,6 @@
 # Datenbank, Updates und Teamumstellung
 
-[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.5.2.37
+[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.5.3.40
 
 Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Projekt betreibt. Mitglieder mit einer Einladung können direkt [dem Team beitreten](ANLEITUNG.md#beitreten).
 
@@ -45,7 +45,7 @@ Lege vor Änderungen eine Sicherung an und prüfe, ob sie sich in einer separate
 | 0.2.0 mit 002 | 003 → 004 → 005 |
 | 0.2.1 mit 003 | 004 → 005 |
 | 0.3.0 mit 004 | 005 |
-| 0.4.0 bis 0.5.2 mit 005 | Für 0.5.2.37 ist keine weitere SQL-Änderung erforderlich. |
+| 0.4.0 bis 0.5.3 mit 005 | Für 0.5.3.40 ist keine weitere SQL-Änderung erforderlich. |
 
 **Nach Migration 002 keine alte Basisinstallation erneut ausführen.** Die Rollenprüfung ist Teil des geänderten Zugriffswegs. Für weitere Schritte verwende ausschließlich die noch fehlenden Migrationen aus der Tabelle zur [Grundinstallation](#neu).
 
@@ -73,7 +73,8 @@ Die Datenbankmigration und die Aktivierung im Team sind zwei getrennte Schritte.
 
 - [ ] `/sm` zeigt die erwarteten FCs. Ein Klick auf eine Zeile öffnet die passenden Boote.
 - [ ] `/sus` zeigt bei laufender Fahrt die nächste Rückkehr in der Titelleiste. Name und Zeit lassen sich ausblenden.
-- [ ] Mit aktivierter Option **Bei Rückkehr öffnen** vor einer Rückkehr ausloggen. Nach Ablauf der Fahrt einloggen und den ersten vollständigen Abgleich abwarten. Das Overlay soll sich einmal öffnen. Schließen und ohne neue Rückkehr erneut einloggen. Es soll geschlossen bleiben. Auch eine zwischenzeitliche Abholung durch ein anderes Mitglied darf kein Öffnen auslösen.
+- [ ] Mit **Beim Spielstart nach dem ersten Sync öffnen** das Spiel neu starten. Vor dem Login den ersten vollständigen Abruf abwarten. Auch ohne Rückkehrer soll das Overlay erscheinen. Schließen und prüfen, dass sich das Fenster beim nächsten Abruf nicht erneut öffnet. Danach die Option ausschalten und den Start wiederholen.
+- [ ] Mit deaktivierter Startoption und aktivierter Option **Bei Rückkehr öffnen** vor einer Rückkehr ausloggen. Nach Ablauf der Fahrt einloggen und den ersten vollständigen Abgleich abwarten. Das Overlay soll sich einmal öffnen. Schließen und ohne neue Rückkehr erneut einloggen. Es soll geschlossen bleiben. Auch eine zwischenzeitliche Abholung durch ein anderes Mitglied darf kein Öffnen auslösen.
 - [ ] Das vorher sichtbare Overlay verschwindet in einem Spielinhalt und erscheint danach wieder.
 - [ ] Eine neue Abholung erreicht gemäß [Test mit zwei PCs](ANLEITUNG.md#sync) die zweite Installation.
 - [ ] `/sn` speichert eine harmlose Testnotiz. Ein zweites Mitglied sieht sie nach dem Abruf. Lösche die Testnotiz anschließend.
@@ -90,7 +91,7 @@ Bei verlorenem Leitungszugang oder fehlender hinterlegter Leitung darf nur der D
 
 ## Technische Tests für Entwickler
 
-Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [letzte Lauf für 0.5.2.37](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50469996812) prüfte die Datenbank, den Windows-Build und das veröffentlichte Paket.
+Die [Build-Konfiguration](.github/workflows/build.yml) enthält die verwendeten Testbefehle. Der [letzte Lauf für 0.5.3.40](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) prüfte die Datenbank, den Windows-Build und das veröffentlichte Paket.
 
 Für Tests ausschließlich eine leere lokale PostgreSQL-Datenbank mit den Rollen anon und authenticated verwenden. Mit psql und ON_ERROR_STOP zuerst das Installationsskript, dann test_upgrade.sql und zuletzt test.sql ausführen. Die Testdateien gehören nicht ins Live-Projekt. In einem separaten leeren Testcluster das Installationsskript, Migrationen 002 bis 005, `Supabase/test_roles.sql`, `Supabase/test_chest.sql`, `Supabase/test_pay.sql` und `python3 tests/transfer_race.py` ausführen. Der Paralleltest verwendet psql und hinterlässt zwei Testteams.
 

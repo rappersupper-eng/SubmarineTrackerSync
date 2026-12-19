@@ -1,6 +1,6 @@
 # Submarine Tracker Sync im Spiel verwenden
 
-[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.5.2.37
+[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.5.3.40
 
 | Erste Einrichtung | Im Alltag | Verwaltung |
 | --- | --- | --- |
@@ -114,7 +114,9 @@ In diesem Beispiel kehrt **DancerSuS** in 2 Stunden, 31 Minuten und 58 Sekunden 
 3. Wähle **Bootsname**, **Level**, **Haltbarkeit**, **Fortschritt**, **Rückkehrzeit** und **Letzter Abholer** einzeln. Bootsname und Rückkehrzeit beeinflussen auch die Titelleiste. Für ein schmales Overlay reichen etwa Bootsname, Haltbarkeit und Rückkehrzeit. **Teamnotizen** ist separat schaltbar.
 4. Bei einem verschobenen Fenster wähle **Position und Größe zurücksetzen**.
 
-**Bei Rückkehr öffnen** ist standardmäßig aktiv. Ein bekannter Timer, der während der Sitzung abläuft, öffnet das Overlay. Nach dem Einloggen prüft das Plugin beim ersten vollständigen Teamabgleich, ob während deiner Abwesenheit Boote zurückgekehrt sind. Es öffnet das Overlay einmal für alle neu abholbereiten Boote. Bereits abgeholte Boote und Boote im Hafen zählen nicht. Nach manuellem Schließen öffnen dieselben Rückkehrer das Overlay auch bei einem erneuten Login nicht noch einmal. Beim ersten Start nach dem Update können bereits abholbereite Boote einmalig erscheinen. In Spielinhalten bleibt das Overlay verborgen. Danach gilt wieder die bisherige Sichtbarkeit.
+**Beim Spielstart nach dem ersten Sync öffnen** ist unter **/sm → Overlay** standardmäßig aktiviert. Nach dem ersten vollständigen Teamabgleich öffnet sich das Overlay einmal pro Plugin-Start, auch ohne abholbereite Boote. Sind Originaltracker und Teamverbindung schon am Startbildschirm verfügbar, erscheint es dort vor dem Charakter-Login. Andernfalls wartet es auf den ersten erfolgreichen Abgleich außerhalb eines Spielinhalts. Wenn du es schließt, öffnen spätere Abrufe und der Login es für dieselben bereits angezeigten Boote nicht erneut. Die Einstellung wird lokal gespeichert.
+
+**Bei Rückkehr öffnen** ist davon unabhängig und standardmäßig aktiv. Ein bekannter Timer, der während der Sitzung abläuft, öffnet das Overlay. Nach dem Einloggen prüft das Plugin beim ersten vollständigen Teamabgleich, ob während deiner Abwesenheit Boote zurückgekehrt sind. Es öffnet das Overlay einmal für alle neu abholbereiten Boote. Bereits abgeholte Boote und Boote im Hafen zählen nicht. Nach manuellem Schließen öffnen dieselben Rückkehrer das Overlay auch bei einem erneuten Login nicht noch einmal. Beim ersten Start nach dem Update können bereits abholbereite Boote einmalig erscheinen. In Spielinhalten bleibt das Overlay verborgen. Danach gilt wieder die bisherige Sichtbarkeit.
 
 <a id="sync"></a>
 

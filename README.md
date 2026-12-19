@@ -4,7 +4,7 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 
 [Ausführliche Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB.md) · [Releases](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases)
 
-**Stand der Anleitung** · [0.5.2.37](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.5.2.37) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
+**Stand der Anleitung** · [0.5.3.40](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.5.3.40) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
 
 ## Installation
 
@@ -42,7 +42,7 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 | `/sn` | Eigene Teamnotiz in einem separaten Fenster bearbeiten |
 | `/sus` oder `/stteam` | Overlay ein- oder ausblenden |
 
-Das Overlay zeigt die nächste Rückkehr direkt in der Titelleiste. Bei aktiver Option **Bei Rückkehr öffnen** prüft es nach dem Einloggen auch neu abholbereite Boote aus deiner Abwesenheit. Während eines Spielinhalts bleibt es verborgen. Unter **Overlay** passt du die Anzeige an. Unter **Benachrichtigungen** wählst du die Hinweise für deinen eigenen Spielchat.
+Unter **/sm → Overlay → Beim Spielstart nach dem ersten Sync öffnen** legst du fest, ob das Overlay nach dem ersten vollständigen Abgleich bereits am Startbildschirm erscheint. Die Option ist standardmäßig aktiv. Das Overlay zeigt die nächste Rückkehr direkt in der Titelleiste. Bei aktiver Option **Bei Rückkehr öffnen** prüft es nach dem Einloggen auch neu abholbereite Boote aus deiner Abwesenheit. Während eines Spielinhalts bleibt es verborgen. Unter **Overlay** passt du die Anzeige an. Unter **Benachrichtigungen** wählst du die Hinweise für deinen eigenen Spielchat.
 
 ## Was das Plugin automatisch erledigt
 
@@ -50,4 +50,4 @@ Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder 
 
 **Im Spiel erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
 
-Für diese Version wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50469996812) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
+Für diese Version wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50470797317) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
