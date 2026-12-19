@@ -48,7 +48,7 @@ public sealed partial class Plugin
         if(!Permit(AutomationAction.Bewegung)) { run.IndoorTried=false; return true; }
         DoorState(run,"Lifestream • gespeicherter Innenweg zum Werkstatteingang");
         pi.GetIpcSubscriber<object>("Lifestream.MoveToWorkshop").InvokeAction();
-        run.IndoorMoving=IsTravelBusy();
+        run.StreamMoving=IsTravelBusy();
         return true;
     }
 }

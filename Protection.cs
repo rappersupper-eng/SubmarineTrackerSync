@@ -65,7 +65,7 @@ internal sealed class LeaseWindow
     // A target selection is local. Never release an interrupted external operation early.
     private bool dispatched,handoff;
     // Confirmed quiet checkpoint after travel and walking, before dispatch to AutoRetainer.
-    internal void AtPanel(bool idle)
+    internal void Settled(bool idle)
     {
         if(idle && !handoff) dispatched=false;
     }

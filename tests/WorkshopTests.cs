@@ -68,12 +68,12 @@ internal static class WorkshopTests
         foreach(var action in new[]{AutomationAction.Zielwahl,AutomationAction.Eingang,
             AutomationAction.WerkstattBetreten,AutomationAction.Wegsuche,AutomationAction.Bewegung,
             AutomationAction.Zielwahl}) arrived.Record(action);
-        arrived.AtPanel(false);
+        arrived.Settled(false);
         Check(!arrived.CanRelease(false),"active movement protected");
-        arrived.AtPanel(true);
+        arrived.Settled(true);
         Check(arrived.CanRelease(false),"release after six actions before panel");
         arrived.Record(AutomationAction.Werkstattpult);
-        arrived.AtPanel(true);
+        arrived.Settled(true);
         Check(!arrived.CanRelease(false),"never undo the handoff guard");
         var guard=new AutomationSafety();
         for(int i=0;i<5;i++)
@@ -143,6 +143,33 @@ internal static class WorkshopTests
         Check(!DoorGuide.CanSelect(false,true,1) && !DoorGuide.CanSelect(true,false,1) &&
             !DoorGuide.CanSelect(true,true,6) && DoorGuide.CanSelect(true,true,3.2f),"approach before targeting");
         Console.WriteLine("Doors OK: marker before spawn, names, IDs, no neighbour selection, targetability and distance");
+        var yard=new EstateDoor(4,0,15,new(20,1,1));
+        var player=new System.Numerics.Vector3(1,1,1);
+        var candidates=Enumerable.Range(0,HouseApproach.MaxQueries)
+            .Select(i=>HouseApproach.Candidate(player,yard.Position,i)).ToArray();
+        Check(candidates.Distinct().Count()==3 && candidates.All(p=>HouseApproach.Check([p],yard.Position)==null),"three distinct approaches");
+        Check(HouseApproach.Check([],yard.Position)!=null &&
+            HouseApproach.Check([player],yard.Position)!=null &&
+            HouseApproach.Check([new(float.NaN,1,1)],yard.Position)!=null,"reject empty, partial or invalid paths");
+        Check(HouseApproach.Choose(candidates[0],player,yard.Position)==candidates[0] &&
+            HouseApproach.Choose(candidates[0],candidates[1],yard.Position)==candidates[1],"bounded mesh projection");
+        Check(HouseApproach.Retry(true,1,true) && !HouseApproach.Retry(true,3,true) &&
+            !HouseApproach.Retry(false,1,true) && !HouseApproach.Retry(true,1,false),"bounded exterior only");
+        var saved=new EstatePath {CID=12,Ward=0,Plot=15,ResidentialDistrict=2,IsPrivate=false,
+            PathToEntrance=[player,candidates[0]]};
+        Check(saved.Fits(12,340,yard,player) && !saved.Fits(13,340,yard,player) &&
+            !saved.Fits(12,339,yard,player) && !saved.Fits(12,340,yard with {Index=14},player) &&
+            !saved.Fits(12,340,yard with {Ward=1},player) && !saved.Fits(12,340,yard,yard.Position),"FC saved path identity");
+        saved.IsPrivate=true;
+        Check(!saved.Fits(12,340,yard,player),"private route blocked");
+        var failedPath=new LeaseWindow();
+        failedPath.Record(AutomationAction.Werkstattreise);
+        failedPath.Record(AutomationAction.Wegsuche);
+        failedPath.Settled(true);
+        Check(failedPath.CanRelease(false),"finished query without movement releases FC");
+        failedPath.Record(AutomationAction.Bewegung);
+        Check(!failedPath.CanRelease(false),"ongoing movement protected");
+        Console.WriteLine("Approach OK: area 340 ward 1 plot 16, mesh projection, alternatives, fallback, lease release");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);

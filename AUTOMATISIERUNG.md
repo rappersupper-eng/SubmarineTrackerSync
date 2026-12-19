@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.17.89
+# Automatisierungszentrale · Entwicklung 0.7.18
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,12 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Weg zur Haustür
+
+Fehlt die Tür nach Ankunft, wartet der Tracker zunächst bis zu 2,5 Sekunden auf die Spielobjekte. Er fragt vnavmesh nach einem begehbaren Punkt vor dem Eingang. Ist die Route leer oder endet zu weit entfernt, prüft er mit den eingestellten Pausen bis zu zwei weitere Zugänge. Nur ein geprüfter Weg löst Bewegung aus. Der maximale Abstand für die Interaktion bleibt bei 3,5 Spielmetern.
+
+Wenn vnavmesh keine Route findet oder noch lädt, kann der Tracker einen in Lifestream gespeicherten Weg zum Gildenhaus nutzen. Charakter, Wohngebiet, Bezirk, Grundstück sowie Start und Ziel müssen passen. Private Wege werden abgelehnt. Nach beendeter Wegsuche ohne Bewegung fordert der Tracker bei Abbruch die Freigabe der Gilde an. Im Verlauf unter /sauto steht der konkrete Ablehnungsgrund.
 
 ## Pultfreigabe und Anreise
 

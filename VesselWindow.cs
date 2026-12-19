@@ -21,8 +21,12 @@ public sealed partial class Plugin
         internal long NextRefresh,OpenBy;
         internal string? Name,SecondName,DoorNote;
         internal readonly long IndoorCheck=now+3000;
-        internal bool IndoorMoving,IndoorTried,ApproachOnly;
+        internal bool StreamMoving,IndoorTried,ApproachOnly;
         internal Vector3? Approach;
+        internal int SearchCount;
+        internal bool SavedTried;
+        internal EstatePath? SavedPath;
+        internal readonly long DoorLoadUntil=now+2500;
         internal nint Panel;
         internal bool Walking,Targeted,Entrance,DoorOpened;
         internal EstateDoor? Exterior;
@@ -88,7 +92,7 @@ public sealed partial class Plugin
         try
         {
             run.Cancel?.Cancel();
-            if(run.IndoorMoving && IsTravelBusy())
+            if(run.StreamMoving && IsTravelBusy())
                 pi.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
             if (run.Walking && automationRead.Flag("vnavmesh.Path.IsRunning"))
                 pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
@@ -133,25 +137,25 @@ public sealed partial class Plugin
                 state is not { Pending:false, Incomplete:false, Rights.Secured:true } || health.Failures!=0 ||
                 !active || connecting || leaving || !config.AutomationChecksEnabled ||
                 config.AutomationCharacters.GetValueOrDefault(route.Fc)!=route.Target.CID ||
-                !state.Team.TryGetValue(route.Fc,out var group) || (!run.IndoorMoving && IsTravelBusy()) ||
+                !state.Team.TryGetValue(route.Fc,out var group) || (!run.StreamMoving && IsTravelBusy()) ||
                 automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
             { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
             if(run.Entrance)
             {
                 if(!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null) || run.Batch!=null || run.Chest!=null)
                 { EndPanel("Freigabe für Werkstatteingang verloren."); return; }
-                if(run.IndoorMoving)
+                if(run.StreamMoving)
                 {
                     if(IsTravelBusy())
                     {
                         if(objects.LocalPlayer is {} actor && run.Progress.Stalled(now,actor.Position))
-                            EndPanel("Innenweg • acht Sekunden ohne Fortschritt.");
+                            EndPanel("Lifestream • acht Sekunden ohne Fortschritt.");
                         return;
                     }
-                    run.IndoorMoving=false;
+                    run.StreamMoving=false;
                     run.Approach=null;
                     run.Progress=new();
-                    DoorState(run,"Innenweg beendet • Werkstatteingang erneut prüfen");
+                    DoorState(run,run.Exterior!=null?"FC-Hausweg beendet • Haustür prüfen":"Innenweg beendet • Werkstatteingang erneut prüfen");
                 }
                 if(run.Exterior is {} house)
                 {
@@ -264,6 +268,13 @@ public sealed partial class Plugin
                 panel=FindEntrance(run);
                 if(run.Panel!=0 && panel?.Address!=run.Panel)
                 { EndPanel("Anvisierter Eingang hat sich geändert."); return; }
+                if(run.Exterior!=null && panel==null && now<run.DoorLoadUntil)
+                { DoorState(run,"Nach Ankunft • Haustür und Navigationsdaten laden"); return; }
+                if(run.ApproachOnly && panel!=null && run.Path==null && !run.Walking)
+                {
+                    run.Approach=null;
+                    run.ApproachOnly=false;
+                }
                 var goal=DoorGuide.Destination(run.Exterior,panel?.Position);
                 if(!run.Approach.HasValue && goal.HasValue && !PanelReach.Close(Vector3.Distance(player.Position,goal.Value)))
                 {
@@ -297,6 +308,11 @@ public sealed partial class Plugin
             if ((moving && !run.Walking) || (nav && automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
             { EndPanel("Andere Navigation aktiv."); return; }
             float distance=Vector3.Distance(player.Position,destination);
+            if(run.SavedPath is {} saved)
+            {
+                if(!PanelReach.Close(distance)) { StartSavedPath(run,saved,player.Position); return; }
+                run.SavedPath=null;
+            }
             if(run.Entrance && !run.Walking && run.Path==null && run.Approach==null && panel==null)
             {
                 DoorState(run,run.Exterior==null?"Werkstatteingang noch nicht sichtbar • suche nach Objekt und lokalisiertem Namen":
@@ -332,7 +348,13 @@ public sealed partial class Plugin
                 if(run.Entrance && !run.Targeted && run.Path==null && (!nav || !automationRead.Flag("vnavmesh.Nav.IsReady")))
                 {
                     DoorState(run,nav?"Eingang erkannt • vnavmesh lädt die Navigationsdaten":"Eingang erkannt • vnavmesh nicht geladen");
-                    TryIndoorPath(now,run);
+                    if(run.Exterior is {} estate && now>=run.IndoorCheck && !run.SavedTried)
+                    {
+                        run.SavedTried=true;
+                        run.SavedPath=ReadSavedPath(estate);
+                        if(run.SavedPath==null) safety.Note("Kein passender FC-Hausweg • warte auf vnavmesh");
+                    }
+                    else TryIndoorPath(now,run);
                     return;
                 }
                 if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder vnavmesh aktivieren."); return; }
@@ -340,16 +362,28 @@ public sealed partial class Plugin
                 if (!run.Entrance && !automationRead.Flag("vnavmesh.Nav.IsReady")) return;
                 if (run.Path==null)
                 {
+                    if(run.Exterior!=null && run.SearchCount>=HouseApproach.MaxQueries)
+                    { EndPanel("Haustür nach begrenzter Wegsuche nicht in Reichweite."); return; }
                     if(!Permit(AutomationAction.Wegsuche)) return;
+                    var goal=run.Exterior==null?destination:OutdoorGoal(run,player.Position,destination);
                     run.Cancel=new();
                     run.Path=pi.GetIpcSubscriber<Vector3,Vector3,bool,CancellationToken,Task<List<Vector3>>>(
-                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,destination,false,run.Cancel.Token);
+                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,goal,false,run.Cancel.Token);
                     return;
                 }
                 if (!run.Path.IsCompleted) return;
-                if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
-                    !PanelReach.Close(Vector3.Distance(points[^1],destination)) || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
-                { EndPanel("Kein bestätigter Weg zum Ziel."); return; }
+                if(!run.Path.IsCompletedSuccessfully)
+                {
+                    var error=run.Path.IsCanceled?"vnavmesh • Wegsuche abgebrochen":
+                        $"vnavmesh • Wegsuche fehlgeschlagen ({run.Path.Exception?.GetBaseException().GetType().Name})";
+                    RejectPath(run,error,true);
+                    return;
+                }
+                var points=run.Path.Result;
+                if(HouseApproach.Check(points,destination) is {} problem)
+                { RejectPath(run,problem,true); return; }
+                if(!pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
+                { RejectPath(run,"vnavmesh • Stoppfunktion fehlt. Keine Bewegung gestartet.",false); return; }
                 if(!Permit(AutomationAction.Bewegung)) return;
                 run.Cancel?.Dispose();
                 run.Cancel=null;
@@ -418,7 +452,7 @@ public sealed partial class Plugin
             }
             if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
             if(run.FleetRefresh && !travelRead.Ready) return;
-            reservation?.Window.AtPanel(!run.Walking && !run.IndoorMoving && run.Cancel==null &&
+            reservation?.Window.Settled(!run.Walking && !run.StreamMoving && run.Cancel==null &&
                 !travelOwnsRequest && !ChestShown() && !YesNoVisible() && !busy && !moving);
             run.Status="AutoRetainer • Charakterdaten abrufen";
             var snapshot=Snapshot(route);
