@@ -8,7 +8,7 @@ Stand 19.12.2026 · [Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB
 
 **Bisheriger Befund** · Ein lokaler Test mit der Datenbanklogik und der Bestandsberechnung zeigt zwei unterschiedliche Fälle. Bei einer Teilmeldung bleiben ausgelassene Fächer gespeichert, der Gesamtstand ist unbestätigt. Werden alle fünf Fächer übermittelt und fehlt das Material in den übermittelten Daten, kann die Berechnung dagegen null ergeben. Die genaue Ursache beim Lesen der Truhe muss noch im Spiel geprüft werden.
 
-**[0.6.0.44](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.6.0.44) veröffentlicht** · Migration 006 aktiv, [technische Tests bestanden](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50472910380). Fächer ohne erkannte Beute oder Materialien erfordern eine manuelle Bestätigung. Die Automatik für belegte Fächer ist abschaltbar.
+**[0.6.1.45](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.6.1.45) veröffentlicht** · Migration 006 aktiv, [technische Tests bestanden](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50474156349). Fächer ohne erkannte Beute oder Materialien erfordern eine manuelle Bestätigung. Die Automatik für belegte Fächer ist abschaltbar.
 
 - [ ] Beim Öffnen der Truhe für jede FC eine neue Erfassung beginnen. Ermitteln, welches Signal die Auswahl und das tatsächliche Laden eines Fachs verlässlich bestätigt. Die bisherige Ladeanzeige und eine stabile Wartezeit allein genügen dafür möglicherweise nicht.
 - [x] Ausschließlich bestätigte Fächer aktualisieren. Unbekannte Fächer weder leeren noch mit einem neuen Zeitstempel versehen. Bei unklarer Datenlage eine erneute Prüfung im Spiel anfordern.
@@ -17,7 +17,14 @@ Stand 19.12.2026 · [Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB
 - [x] Auch ältere Plugin-Versionen, gleichzeitige Erfassung durch mehrere Mitglieder und unterschiedliche Zugriffsrechte berücksichtigen. Keine automatische Entsperrung einer Abrechnung durch ungelesene Fächer zulassen.
 - [ ] Im Spiel testen, wie sich ausschließliches Einlagern von Beute, ein nie geöffnetes Fach, langsames Laden, ein wirklich leeres Fach, Verschieben zwischen Fächern, FC-Wechsel und erneutes Öffnen auswirken.
 
-## Nächster Schritt · Mehrere vollständige Prüf- und Optimierungsdurchläufe
+## Prüfstand nach Veröffentlichung von 0.6.1.45
+
+- [x] Windows-Build, C#-Tests, Rollen, konkurrierende Erfassungen und Abrechnungen, Abbruch und Wiederholung prüfen. Das öffentliche Update-Manifest und die SHA-256-Prüfsumme des Downloads wurden im [Build 45](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50474156349) bestätigt.
+- [x] Lagerwert, abholbereite Boote und nächste Rückkehr für zehn FCs mit 40 Booten messen. Drei Serien mit je 2.000 Durchläufen ergaben im Mittel je Serie 64,18 bis 64,78 µs pro Durchlauf und 0 gemessene Bytes neuer verwalteter Speicherbelegung im Testthread. Die Messung umfasst weder Darstellung noch Netzwerk oder Spielzugriffe.
+- [ ] Im Spiel Bildrate, Truhenerfassung, Login und gleichzeitigen Betrieb auf mehreren Geräten über längere Zeit prüfen.
+- [ ] Die von GitHub gemeldeten veralteten Node.js-Ziele der Build-Aktionen bei der nächsten Workflow-Wartung aktualisieren.
+
+## Weitere Prüf- und Optimierungsdurchläufe
 
 Für das Plugin und das separate Windows-Programm durchführen. Die Projekte und ihre Auslieferung bleiben getrennt.
 
