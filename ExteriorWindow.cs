@@ -80,7 +80,7 @@ public sealed partial class Plugin
         if(menu==null || !menu->IsVisible || !menu->IsReady) return;
         var dialog=(AddonSelectYesno*)menu;
         if(dialog->PromptText==null || dialog->YesButton==null || !dialog->YesButton->IsEnabled) return;
-        var ptr=dialog->PromptText->NodeText.StringPtr;
+        var ptr=dialog->PromptText->NodeText.StringPtr.Value;
         if(ptr==null) return;
         string prompt=MemoryHelper.ReadSeStringNullTerminated((nint)ptr).TextValue;
         string expected=data.GetExcelSheet<Warp>().GetRow(131148).Question.ExtractText();
