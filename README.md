@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.26 und Flottenlog 1.0.6** · Individuelle Fachverwaltung unter Lager. Vor der Nutzung [Migration 009](Supabase/migrations/009_company_capacity.sql) nach 008 einspielen. [Windows-Anleitung](Flottenlog/Anleitung.txt)
+
 **0.7.25** · Übersicht und Lager verwenden die Loot-Fächer jeder FC. Bei fehlenden Werten zeigt die Übersicht eine gekennzeichnete Teilsumme.
 
 **0.7.24** · Abrechnung nach den Loot-Zielen jeder FC. Benötigt [Migration 008](Supabase/migrations/008_loot_pages.sql).
@@ -65,7 +67,7 @@ Die Übersicht berechnet Bestände und Rückkehrzeiten mit weniger Zwischenschri
 
 ## Truhenerfassung ab 0.6.0
 
-Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. Prüfe nach dem Update einmal alle fünf Fächer. Wenn du später nur Beute einlagerst, bestätige **keine ungeöffneten Fächer**. Bei einer Teilaufnahme zeigt das Lager den vorherigen Gesamtstand mit Zeitstempel an. [Anleitung zur Erfassung](ANLEITUNG.md#lager)
+Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. Prüfe nach dem Update einmal alle freigeschalteten Fächer. Wenn du später nur Beute einlagerst, bestätige **keine ungeöffneten Fächer**. Bei einer Teilaufnahme zeigt das Lager den vorherigen Gesamtstand mit Zeitstempel an. [Anleitung zur Erfassung](ANLEITUNG.md#lager)
 
 ## Wie geht es weiter?
 

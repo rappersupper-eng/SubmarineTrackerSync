@@ -67,7 +67,7 @@ public sealed partial class Plugin
         {
             if(!ImGui.CollapsingHeader($"{Label(fc,g)}##stats{fc}")) continue;
             var stock=state.Inventory?.GetValueOrDefault(fc);
-            bool fresh=stock?.Confirmed(now.ToUnixTimeSeconds())==true;
+            bool fresh=stock?.MaterialsConfirmed(now.ToUnixTimeSeconds())==true;
             foreach(uint id in Catalog.Materials)
             {
                 var rates=id==10155?config.FuelRate:config.RepairRate;

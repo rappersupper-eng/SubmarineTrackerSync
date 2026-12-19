@@ -20,7 +20,7 @@ internal static class Catalog
 }
 
 internal sealed record StockPage(Dictionary<string,int> Items,long At,string Member,int Revision);
-internal sealed record Capture(long At,Dictionary<int,Dictionary<string,int>> Pages,Dictionary<int,string> Evidence);
+internal sealed record Capture(long At,Dictionary<int,Dictionary<string,int>> Pages,Dictionary<int,string> Evidence,int Rank=0);
 
 // A manual check is only valid for the exact contents in this chest session.
 internal sealed class PageChecks
@@ -46,10 +46,27 @@ internal sealed class Stock
 {
     public int Revision {get;set;}
     public long At {get;set;}
+    public int PageCount {get;set;}=5;
+    public int ManualPages {get;set;}
+    public int DetectedPages {get;set;}
+    internal int[]? Scope(DepositRules? rules)=>rules!=null?rules.BillingPages(PageCount):
+        PageCount==5?null:DepositRules.OpenPages(PageCount);
+    internal bool MaterialsConfirmed(long now)
+    {
+        if (PageCount==5) return Confirmed(now);
+        if (PageCount is not (1 or 3 or 4) || At<=0 || now-At is <-5 or >86400 ||
+            !Pages.TryGetValue(1,out var first) || string.IsNullOrEmpty(first?.Member) ||
+            first.Revision<=0 || first.Revision>Revision) return false;
+        for(int i=1;i<=PageCount;i++)
+            if (!Pages.TryGetValue(i,out var p) || p?.Items==null || p.At!=At ||
+                p.Member!=first.Member || p.Revision!=first.Revision) return false;
+        return true;
+    }
     public bool Complete {get;set;}
     public Stock? LastFull {get;set;}
     internal Stock? DisplayStock(long now)
     {
+        if (PageCount!=5) return At<=now+5 && MaterialsConfirmed(At)?this:null;
         var candidate=Complete?this:LastFull;
         return candidate!=null && candidate.At<=now+5 && candidate.Confirmed(candidate.At)?candidate:null;
     }
@@ -76,8 +93,14 @@ internal sealed class Stock
         foreach (var page in Pages.Values) total=checked(total+page.Items.GetValueOrDefault(key));
         return total;
     }
-    internal int Material(uint id)=>Count(id)+Count(id,true);
-    internal bool Low(uint id,long now)=>Limits.TryGetValue(id,out var minimum) && minimum>0 && Confirmed(now) && Material(id)<minimum;
+    internal int Material(uint id)
+    {
+        int total=0;
+        for(int i=1;i<=PageCount;i++)
+            if(Pages.TryGetValue(i,out var page)) total+=page.Items.GetValueOrDefault(Catalog.Key(id))+page.Items.GetValueOrDefault(Catalog.Key(id,true));
+        return total;
+    }
+    internal bool Low(uint id,long now)=>Limits.TryGetValue(id,out var minimum) && minimum>0 && MaterialsConfirmed(now) && Material(id)<minimum;
     // A missing rule uses the original joint capture. An empty selection has no known value.
     internal (long Oldest,long? Value) Sale(int[]? scope,long now,Func<uint,int?> price)
     {
@@ -142,7 +165,7 @@ internal sealed class MaterialAlerts
         {
             var key=(fc,id);
             if (stock.Limits.GetValueOrDefault(id)==0) { low[key]=false; continue; }
-            if (!stock.Confirmed(now)) continue;
+            if (!stock.MaterialsConfirmed(now)) continue;
             var below=stock.Material(id)<stock.Limits[id];
             if (below && low.TryGetValue(key,out var before) && !before) alerts.Add(key);
             low[key]=below;

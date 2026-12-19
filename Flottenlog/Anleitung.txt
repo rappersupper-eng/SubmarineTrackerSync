@@ -1,0 +1,34 @@
+﻿FLOTTENLOG   /   Windows x64   /   1.0.6
+Persönliche Ausgabe für den PC mit SubmarineTrackerSync
+
+START
+1. ZIP in einen eigenen lokalen Ordner entpacken. Windows 10/11 x64 mit Microsoft Edge empfohlen.
+2. Flottenlog.exe direkt starten oder Installieren.cmd für Startmenü und optionalen Autostart ausführen. Die App ist nicht digital signiert. Bei einer Warnung zuerst die Herkunft und Prüfsumme des ZIP prüfen. Keine Adminrechte erforderlich.
+3. Das Plugin muss auf demselben PC mit dem Team verbunden sein. Benötigt werden aktive FC-Rechte und die Datenbankversion mit Migration 009 aus Plugin 0.7.26. Die App meldet kein neues Mitglied an und führt keine Datenbankmigration aus.
+4. Bei Bedarf unter Einstellungen den vollständigen lokalen Pfad zur Datei SubmarineTrackerSync.json eintragen. Standard ist %APPDATA%\XIVLauncher\pluginConfigs\SubmarineTrackerSync.json. Nur die eigene Originaldatei verwenden. Diese Datei enthält Zugangsdaten und darf nicht weitergegeben werden.
+5. Mit Einstellungen → Testmeldung die Windows-Benachrichtigungen kontrollieren. Die App zeigt standardmäßig bei Rückkehr und bis zu 15 Minuten davor eine Meldung an. 0 schaltet die Vorwarnung aus. Ein eigener Sound benötigt eine lokale WAV-Datei.
+
+BEDIENUNG
+Das Fenster läuft in Edge, bei fehlendem Edge im Standardbrowser. Die EXE betreibt nur auf 127.0.0.1 einen lokalen Dienst mit zufälliger Sitzung. Den Link nicht teilen oder als Lesezeichen speichern. Zum erneuten Öffnen das Symbol im Infobereich anklicken oder die EXE erneut starten. Beim Schließen des Fensters läuft der Dienst weiter. App beenden oder Rechtsklick auf das Symbol → Beenden beendet die Sitzung.
+Das Mini-Overlay ist ein eigenes Fenster. Gegebenenfalls Pop-ups für die lokale Sitzung erlauben. Bei aktivierter Klickdurchlässigkeit diese zum Verschieben unter Einstellungen wieder ausschalten. Je nach Windows- und Browserversion können Deckkraft, Klickdurchlässigkeit und Vordergrundmodus eingeschränkt sein. Kein automatisches Ausblenden des externen Fensters in Spielinhalten.
+Die App fragt den Server etwa alle 30 Sekunden ab. Stand bezeichnet den letzten erfolgreichen Serverabruf. Bei Verbindungsverlust pausieren die Anzeigen und Meldungen. Bei ruhendem oder ausgeschaltetem PC gibt es keine Meldungen. Die Fortschrittsanzeige beginnt mit der ersten Beobachtung in der laufenden App. Für neue Truhendaten oder Abholmeldungen muss ein berechtigtes Plugin im Spiel aktiv sein.
+Übersicht, Lagerwert und Abrechnung verwenden dieselben Loot-Fächer pro FC. Der Lagerwert ist der Bruttowert vor Betriebskosten. Fehlen aktuelle Werte, zeigt die Übersicht eine gekennzeichnete Teilsumme der verfügbaren FCs. Im Lager können Leitung und Offiziere je FC die Fachzahl für das Team wählen. 0 aktiviert die automatische Erkennung bei bestätigter Erfassung durch die Leitung oder einen Offizier. Bis dahin gelten vorsorglich fünf Fächer. Eingeschränkte Charakterrechte ändern diese Zahl nicht. Materialbestand und Warnungen benötigen eine gemeinsame Erfassung aller freigeschalteten Fächer. Die Abrechnung verwendet pro FC nur die möglichen Loot-Ziele in der eingestellten Plugin-Datei. Feste Fächer, Reihen und aktivierter Überlauf zählen. Freie Platzwahl benötigt alle freigeschalteten Fächer. Ungültige feste Ziele im Plugin korrigieren. Unter Abrechnung die Fachnummern kontrollieren. Nach Änderungen Sync drücken. Nach dem Verkauf die angezeigten Fächer gemeinsam leer erfassen. Datenbankmigration 009 erforderlich. Alter höchstens 24 Stunden. HQ-Beute blockiert die Bewertung. Für die Abrechnung zuerst Erfassung, Kosten und Empfänger prüfen. Erst nach bestätigtem Abschluss Beute entnehmen und Leerstand im Spiel erfassen. Gezahlt dokumentiert eine bereits im Spiel erfolgte Zahlung. Es fließen keine Gil durch die App. Nach einem Verbindungsfehler immer erst den Verlauf prüfen.
+Die Statistik verwendet den Verlauf im Rahmen deiner Rechte. Die Prognose ist ein linearer Durchschnitt. Die CSV-Datei enthält vertrauliche Finanzdaten. FC-Zuweisungen ändern auch die Gewinnbeteiligung. Teambeitritt, Gerätewechsel, Übertragung der Leitung und Löschung bleiben im Plugin.
+
+UPDATE UND ENTFERNUNG
+Für ein Update die App vollständig beenden und die neue private Version entpacken. Installieren.cmd erneut ausführen oder die portable EXE austauschen. Kein automatischer Updateabruf. Einstellungen liegen unter %LOCALAPPDATA%\Flottenlog\settings.json.
+Zum Entfernen die App beenden, die Flottenlog-Verknüpfungen in shell:startup und shell:programs sowie den Ordner %LOCALAPPDATA%\Flottenlog und die entpackte Kopie entfernen. Plugin-Konfiguration und Teamdaten bleiben erhalten.
+
+TECHNIK
+Go mit eingebetteter lokaler Oberfläche. Kompilieren im Ordner Quellcode mit Go 1.24.11 oder neuer für Windows AMD64
+go build -buildvcs=false -trimpath -ldflags "-H windowsgui -s -w" -o Flottenlog.exe .
+Die automatisierten Go-Tests nutzen den Linux-Testadapter. Die Windows-EXE wurde unter Linux gebaut. Windows-Integration und Verbindung mit deinem Live-Team wurden nicht vor Ort geprüft.
+
+MELDUNGEN IN 1.0.1
+Die Testmeldung nutzt die aktuell sichtbaren Ton- und Popup-Optionen. Die Rückmeldung erscheint unter dem Knopf. Wenn die Windows-Anzeige innerhalb von 2,2 Sekunden nicht bestätigt wird, fordert die App ein eigenes Desktop-Fenster für neun Sekunden an. Bei verzögerter Zustellung durch Windows können beide Meldungen erscheinen. Das eigene Popup kann auch bei stummgeschalteten Windows-Bannern erscheinen. Für den ausschließlichen Popup-Modus die entsprechende Option auswählen und speichern. Vorwarnung 0 deaktiviert nur die Vorwarnung.
+
+LAGER IN 1.0.2
+Bei fehlenden Fächern bleibt unter Lager der letzte vollständige Stand mit Datum sichtbar, sofern vorhanden. Die Fachdetails können unterschiedlich alt sein. Die App addiert solche Teilstände nicht. Ein alter Stand dient allein der Orientierung. Für Materialwarnungen alle freigeschalteten Fächer gemeinsam erfassen.
+
+ÄNDERUNGEN IN 1.0.3
+Während einer Serveranfrage bleibt der letzte Stand mit Zeitstempel abrufbar. Die Übersicht aktualisiert die Zahl abholbereiter Boote beim Timerablauf. Nach einer Buchung verwendet Flottenlog die aktualisierte Serverantwort direkt. Für Nullbeträge gibt es keine Zahlungsbestätigung. Im Team bleiben Entwürfe der eigenen Notiz bei regulären Aktualisierungen erhalten. Bei einem Sitzungswechsel werden sie verworfen.

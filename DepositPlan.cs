@@ -24,9 +24,13 @@ public sealed class DepositRules
         .Select(bits=>Enumerable.Range(1,5).Where(i=>(bits&(1<<(i-1)))!=0).ToArray()).ToArray();
 
     // Billing follows possible destinations, independently of the movement opt-in.
-    internal int[] BillingPages()
+    // Runtime value comes from team stock, never from character permissions.
+    internal int Capacity=5;
+    internal static int[] OpenPages(int n)=>n is 1 or 3 or 4 or 5?PageSets[(1<<n)-1]:[];
+    internal int[] BillingPages(int? available=null)
     {
-        if(Tabs==null || !ValidLayout()) return [];
+        int count=available??Capacity;
+        if(!ValidLayout(count)) return [];
         int mask=0;
         foreach(uint id in Catalog.Prices.Keys)
         {
@@ -38,14 +42,18 @@ public sealed class DepositRules
                 tab=id>=22504 && SecondBox!=0?SecondBox:FirstBox;
                 if(Overflow>0) mask|=1<<Overflow;
             }
-            mask|=tab==0?62:1<<tab;
+            mask|=tab==0?(1<<(count+1))-2:1<<tab;
         }
         return PageSets[mask>>1];
     }
 
-    internal bool ValidLayout()
+    internal bool ValidLayout()=>ValidLayout(Capacity);
+    private bool ValidLayout(int count)
     {
-        if(Keep==null) return false;
+        if(Keep==null || Tabs==null || count is not (1 or 3 or 4 or 5)) return false;
+        foreach(uint id in Catalog.Prices.Keys)
+            if(Tabs.GetValueOrDefault(id) is int tab && (tab< -1 || tab>count)) return false;
+        if(UseRows && (FirstBox>count || SecondBox>count || Overflow>count)) return false;
         foreach(var n in Keep.Values) if(n is <0 or >9999) return false;
         if(!UseRows) return true;
         if(!ValidRows() || Overflow is <0 or >5 || Overflow!=0 && (Overflow==FirstBox || Overflow==SecondBox)) return false;
@@ -138,7 +146,7 @@ internal static class DepositPlan
             int tab=rules.Tab(item.Id);
             int priority=tab==0?1:0;
             if(priority>=score) continue;
-            for(int n=0;n<(tab==0?5:rules.OverflowAllowed(item.Id,rules.Overflow)?2:1);n++)
+            for(int n=0;n<(tab==0?rules.Capacity:rules.OverflowAllowed(item.Id,rules.Overflow)?2:1);n++)
             {
                 int page=tab==0?n+1:n==0?tab:rules.Overflow;
                 int penalty=page==rules.Overflow && rules.UseRows?4:0;

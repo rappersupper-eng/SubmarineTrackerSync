@@ -53,7 +53,7 @@ internal static class Voyages
         foreach (var id in team.Keys)
         {
             if (!stocks.TryGetValue(id,out var stock) || stock==null) continue;
-            var scope=rules.GetValueOrDefault(id)?.BillingPages();
+            var scope=stock.Scope(rules.GetValueOrDefault(id));
             if (stock.Sale(scope,now,price).Value is not long value) continue;
             values[id]=value;
             total+=value;

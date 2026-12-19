@@ -28,6 +28,7 @@ public sealed partial class Plugin
         if(!ImGui.BeginCombo($"{label}##box{fc}-{second}",selected==0?"Gemeinsam":$"Fach {selected}")) return;
         for(int page=second?0:1;page<=5;page++)
         {
+            if(page>rules.Capacity) { ImGui.TextDisabled($"Fach {page} • gesperrt"); continue; }
             if(second && page==rules.FirstBox) continue;
             if(!ImGui.Selectable(page==0?"Gemeinsam":$"Fach {page}",page==selected)) continue;
             if(second) rules.SecondBox=page;
@@ -67,7 +68,8 @@ public sealed partial class Plugin
         if(ImGui.BeginCombo($"Überlauf##extra{fc}",rules.Overflow==0?"Aus":$"Fach {rules.Overflow}"))
         {
             for(int n=0;n<=5;n++)
-                if((n==0 || n!=rules.FirstBox && n!=rules.SecondBox) && ImGui.Selectable(n==0?"Aus":$"Fach {n}",n==rules.Overflow))
+                if(n>rules.Capacity) ImGui.TextDisabled($"Fach {n} • gesperrt");
+                else if((n==0 || n!=rules.FirstBox && n!=rules.SecondBox) && ImGui.Selectable(n==0?"Aus":$"Fach {n}",n==rules.Overflow))
                 { rules.Overflow=n; pi.SavePluginConfig(config); }
             ImGui.EndCombo();
         }
@@ -108,6 +110,8 @@ public sealed partial class Plugin
             if(!rules.ValidLayout()) Hint("Start gesperrt. Fachzuordnungen und Reihenfolge prüfen. Nur die gewählten Boxen sind zulässig.");
         }
         else Hint("Auto sucht zuerst passende Stapel und danach freie Plätze. Ein festes Fach ist verbindlich.");
+        Hint($"Freigeschaltete Fächer • {rules.Capacity} • Änderung unter Lager");
+        if(!rules.ValidLayout()) Hint("Einlagerung gesperrt • feste Fächer, Boxen und Überlauf prüfen.");
         var scope=rules.BillingPages();
         Hint(scope.Length==0?"Keine gültigen Abrechnungsfächer":"Abrechnungsfächer • "+string.Join(", ",scope));
         static string Choice(int tab)=>tab switch {-1=>"Behalten",0=>"Auto",>=1 and <=5=>$"Fach {tab}",_=>"Ungültig"};
@@ -126,7 +130,8 @@ public sealed partial class Plugin
             ImGui.SetNextItemWidth(130);
             if(!ImGui.BeginCombo($"{name}##chest{fc}-{id}",Choice(current))) continue;
             for(int t=-1;t<=5;t++)
-                if(ImGui.Selectable(Choice(t),t==current))
+                if(t>rules.Capacity) ImGui.TextDisabled($"Fach {t} • gesperrt");
+                else if(ImGui.Selectable(Choice(t),t==current))
                 {
                     rules.Tabs[id]=t;
                     pi.SavePluginConfig(config);

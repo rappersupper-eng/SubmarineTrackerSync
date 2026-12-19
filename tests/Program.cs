@@ -295,6 +295,24 @@ var destinationRules=fullFleet.Keys.ToDictionary(id=>id,id=>new DepositRules{Use
     changed.FirstBox=4;
     Check(Voyages.Summary(fullFleet,null,destinationRules,110,lookup,rowValues)==(0L,0) && rowValues.Count==0,"offline clears rows");
     Console.WriteLine("Scoped overview OK");
+    var small=Sample(90,false);
+    small.PageCount=3;
+    small.Pages[5].Items["10155"]=900;
+    small.Pages[4].Items["22500:HQ"]=5;
+    var automatic=new DepositRules{Capacity=3};
+    Check(small.MaterialsConfirmed(110) && small.Low(10155,110) && small.Material(10155)==90,"three page material");
+    Check(small.Sale(small.Scope(automatic),110,lookup).Value==16000 && small.Sale(small.Scope(null),110,lookup).Value==16000,"three page sale");
+    automatic.Tabs[22501]=4;
+    Check(!automatic.ValidLayout() && automatic.BillingPages().Length==0,"locked target");
+    automatic.Tabs.Clear();
+    automatic.UseRows=true;
+    automatic.Overflow=4;
+    Check(!automatic.ValidLayout(),"locked overflow");
+    small.Pages.Remove(3);
+    Check(!small.MaterialsConfirmed(110) && !small.Low(10155,110),"missing permission is not a locked page");
+    small.PageCount=1;
+    Check(small.MaterialsConfirmed(110) && small.Scope(null)!.SequenceEqual(new[]{1}),"one page");
+    Console.WriteLine("Capacity OK");
 }
 void CheckDashboard()
 {

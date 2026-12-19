@@ -45,6 +45,8 @@ public sealed partial class Plugin
     {
         if (snapshot.Inventory==null || snapshot.Incomplete) { ResetStorage(); return; }
         stockOnline=true;
+        foreach(var (id,rules) in config.ChestRules)
+            rules.Capacity=snapshot.Inventory.GetValueOrDefault(id)?.PageCount??5;
         foreach (var fc in drafts.Keys.Where(id=>!snapshot.Team.ContainsKey(id)).ToArray()) drafts.Remove(fc);
         foreach (var (fc,id) in materialAlerts.Update(snapshot.Inventory,utc))
         {
@@ -109,13 +111,25 @@ public sealed partial class Plugin
     private void DrawCompanyStock(ulong fc,Stock stock,Service.Snapshot snapshot)
     {
         var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var confirmed=stockOnline && stock.Confirmed(now);
+        var confirmed=stockOnline && stock.MaterialsConfirmed(now);
         var display=stock.DisplayStock(now);
-        var loaded=Enumerable.Range(1,5).Where(i=>stock.Pages.TryGetValue(i,out var p) && p.At==stock.At).ToArray();
-        if (stock.At==0) ImGui.TextUnformatted("Noch keine Erfassung. Gildentruhe öffnen und alle fünf Fächer laden.");
+        string mode=stock.ManualPages>0?"Manuell":stock.DetectedPages>0?"Automatisch":"Automatisch • Rang ausstehend";
+        ImGui.TextUnformatted($"Freigeschaltete Fächer • {stock.PageCount} • {mode}");
+        if(stock.ManualPages>0 && stock.DetectedPages>0 && stock.ManualPages!=stock.DetectedPages)
+            ImGui.TextUnformatted($"FC-Rang ergibt {stock.DetectedPages} Fächer. Manuelle Auswahl prüfen.");
+        if (snapshot.Rights?.Admin==true && stockOnline && job==null &&
+            ImGui.BeginCombo($"Fachverwaltung##capacity{fc}",stock.ManualPages==0?"Automatisch":$"{stock.ManualPages} manuell"))
+        {
+            foreach(int n in (ReadOnlySpan<int>)[0,1,3,4,5])
+                if(ImGui.Selectable(n==0?"Automatisch":$"{n} freigeschaltet",n==stock.ManualPages) && n!=stock.ManualPages)
+                    Start(stock:new("capacity",fc,stock.Revision,new {Count=n}));
+            ImGui.EndCombo();
+        }
+        var loaded=Enumerable.Range(1,stock.PageCount).Where(i=>stock.Pages.TryGetValue(i,out var p) && p.At==stock.At).ToArray();
+        if (stock.At==0) ImGui.TextUnformatted("Noch keine Erfassung. Gildentruhe öffnen und alle freigeschalteten Fächer laden.");
         else
         {
-            ImGui.TextUnformatted($"{loaded.Length}/5 Fächer • {DateTimeOffset.FromUnixTimeSeconds(stock.At).ToLocalTime():dd.MM.yyyy HH:mm:ss}");
+            ImGui.TextUnformatted($"{loaded.Length}/{stock.PageCount} Fächer • {DateTimeOffset.FromUnixTimeSeconds(stock.At).ToLocalTime():dd.MM.yyyy HH:mm:ss}");
             if (!confirmed)
             {
                 ImGui.TextUnformatted("Kein aktueller Vollbestand für Materialwarnungen.");
@@ -124,6 +138,7 @@ public sealed partial class Plugin
             {
                 for (int i=1;i<=5;i++)
                 {
+                    if(i>stock.PageCount) { ImGui.TextDisabled($"Fach {i} • gesperrt"); continue; }
                     if (!stock.Pages.TryGetValue(i,out var page)) { ImGui.TextUnformatted($"Fach {i} • unbekannt"); continue; }
                     var member=snapshot.Members.GetValueOrDefault(page.Member)??"Ehemaliges Mitglied";
                     ImGui.TextUnformatted($"Fach {i} • {member} • {DateTimeOffset.FromUnixTimeSeconds(page.At).ToLocalTime():dd.MM. HH:mm:ss} • Rev. {page.Revision}"+(page.At==stock.At?"":" • älter"));
@@ -131,7 +146,7 @@ public sealed partial class Plugin
                 ImGui.TreePop();
             }
         }
-        var scope=config.ChestRules.GetValueOrDefault(fc)?.BillingPages();
+        var scope=stock.Scope(config.ChestRules.GetValueOrDefault(fc));
         var sale=stockOnline?stock.Sale(scope,now,Price):default;
         var tabs=scope==null?"1–5 gemeinsam":scope.Length==0?"keine":string.Join(", ",scope);
         ImGui.TextUnformatted($"Abrechnungsfächer • {tabs}");

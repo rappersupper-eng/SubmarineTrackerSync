@@ -138,7 +138,7 @@ internal sealed class ChestReader
         var evidence=new Dictionary<int,string>();
         foreach (var (index,items) in pages)
             if (checks.Evidence(index,items.Count>0,automatic) is string proof) evidence[index]=proof;
-        Status=$"Truhe geöffnet • {evidence.Count}/5 Fächer bestätigt";
+        Status=$"Truhe geöffnet • {evidence.Count} Fächer bestätigt • FC-Rang {company->Rank}";
         if (evidence.Count==0) return null;
         var verified=pages.Where(x=>evidence.ContainsKey(x.Key)).ToDictionary();
         var captureKey=JsonSerializer.Serialize(verified);
@@ -151,6 +151,6 @@ internal sealed class ChestReader
             return null;
         }
         sent=captureKey;
-        return new("capture_checked",current,existing?.Revision??0,new Capture(utc,verified,evidence));
+        return new("capture_checked",current,existing?.Revision??0,new Capture(utc,verified,evidence,company->Rank));
     }
 }

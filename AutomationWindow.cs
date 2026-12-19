@@ -295,6 +295,7 @@ public sealed partial class Plugin
         if(cid==0 && ImGui.Button("Zur Charakterzuordnung")) section=AutomationSection.Setup;
         int mode=config.OverlayModes.GetValueOrDefault(fc);
         if(!config.ChestRules.TryGetValue(fc,out var depositRules)) config.ChestRules[fc]=depositRules=new();
+        depositRules.Capacity=state?.Inventory?.GetValueOrDefault(fc)?.PageCount??5;
         if(ImGui.Checkbox($"Einlagerung für diese FC freigeben##enable{fc}",ref depositRules.Enabled))
         {
             preview.Clear();

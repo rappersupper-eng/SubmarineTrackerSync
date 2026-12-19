@@ -106,7 +106,7 @@ public sealed partial class Plugin
     {
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var proposal=book.Preview;
-        var scope=config.ChestRules.GetValueOrDefault(fc)?.BillingPages();
+        var scope=stock.Scope(config.ChestRules.GetValueOrDefault(fc));
         string tabs=scope==null?"1–5 (keine Loot-Regeln)":scope.Length==0?"keine gültige Zuordnung":string.Join(", ",scope);
         Line($"Abrechnungsfächer • {tabs}");
         bool matching=scope==null?proposal.LootPages==null:proposal.LootPages!=null && scope.SequenceEqual(proposal.LootPages);
