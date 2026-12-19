@@ -2,12 +2,13 @@ using SubmarineTrackerSync;
 
 internal static class DepositTests
 {
+    private static void Check(bool ok,string reason)
+    {
+        if(!ok) throw new Exception($"Deposit: {reason}");
+    }
+
     internal static void Run()
     {
-        static void Check(bool ok,string reason)
-        {
-            if(!ok) throw new Exception($"Deposit: {reason}");
-        }
         const uint a=22500,b=22501;
         var rules=new DepositRules{Enabled=true};
         var limits=Catalog.Prices.Keys.ToDictionary(id=>id,_=>99);
@@ -19,6 +20,14 @@ internal static class DepositTests
         Check(!first.Confirmed(new(a,21),new(a,90)) && !first.Confirmed(new(a,30),new(a,99)),"one side only");
         Check(!first.Confirmed(new(a,21),new(a,99,true)) && !first.Confirmed(new(a,21),new(b,99)),"wrong quality or id");
         Check(first.Confirmed(new(a,21),new(a,99)),"exact confirmation");
+        var receipt=new DepositReceipt(first);
+        Check(receipt.Observe(0,new(a,30),new(a,90))==ReceiptState.Waiting,"no change");
+        Check(receipt.Observe(500,new(a,21),new(a,99))==ReceiptState.Waiting,"one matching read");
+        Check(receipt.Observe(949,new(a,21),new(a,99))==ReceiptState.Waiting,"too soon");
+        Check(receipt.Observe(950,new(a,21),new(a,99))==ReceiptState.Stable,"stable transfer");
+        receipt=new(first);
+        Check(receipt.Observe(100,new(a,21),new(a,99))==ReceiptState.Waiting &&
+              receipt.Observe(600,new(a,30),new(a,90))==ReceiptState.Reverted,"rollback");
         rules.Tabs[a]=1;
         Check(Next() is {Page:1,Quantity:30},"hard assignment");
         rules.Tabs[a]=3;

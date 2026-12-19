@@ -17,7 +17,8 @@ public sealed partial class Plugin
         internal int Scan=1,Requested,Total;
         internal long WaitUntil,Timeout;
         internal bool Opened,Settling,Closing,Seen;
-        internal DepositMove? Pending;
+        internal DepositReceipt? Pending;
+        internal int LastPage;
         internal ushort Addon;
         internal string? Blocked;
     }
@@ -119,25 +120,38 @@ public sealed partial class Plugin
         t.Addon=addon->Id;
         if(t.Settling)
         {
+            if(!ReadBags(t)) return;
+            if(t.Blocked==null && t.Bags.Any(x=>DepositPlan.Wanted(x,t.Rules)))
+            { EndPanel("Verkaufsartikel wieder im Inventar. Keine weitere FC gestartet."); return; }
+            if(t.LastPage!=0)
+            {
+                if(!ReadCells(ChestTab(t.LastPage),t.Scratch)) return;
+                if(!t.Scratch.AsSpan().SequenceEqual(t.Pages[t.LastPage]))
+                { EndPanel("Zielfach nach Transfer geändert. Einlagerung prüfen."); return; }
+            }
             t.Closing=true;
             addon->Close(true);
             return;
         }
-        if(t.Pending is {} move)
+        if(t.Pending is {} receipt)
         {
+            var move=receipt.Move;
             var button=ChestButton(addon,move.Page);
             if(button==null || !button->IsSelected) { EndPanel("Aktives Fach geändert. Transfer prüfen."); return; }
             if(!ReadBags(t) || !ReadCells(ChestTab(move.Page),t.Scratch)) return;
-            if(!move.Confirmed(t.Bags[move.BagIndex],t.Scratch[move.Slot])) return;
+            var result=receipt.Observe(now,t.Bags[move.BagIndex],t.Scratch[move.Slot]);
+            if(result==ReceiptState.Waiting) return;
+            if(result==ReceiptState.Reverted)
+            { EndPanel("Transferbestätigung zurückgenommen. Bestände kontrollieren."); return; }
             for(int i=0;i<t.Scratch.Length;i++)
                 if(i!=move.Slot && t.Scratch[i]!=t.Pages[move.Page][i])
                 { EndPanel("Parallele Änderung im Zielfach. Beide Bestände prüfen."); return; }
             t.Scratch.CopyTo(t.Pages[move.Page],0);
+            t.LastPage=move.Page;
             t.Total+=move.Quantity;
             DepositLog($"{route.Target.Name} • {move.Quantity} × {ItemName(move.Source.Id)} → Fach {move.Page}");
             t.Pending=null;
             t.Timeout=now+15000;
-            t.WaitUntil=now+450;
             return;
         }
         if(!ReadBags(t)) return;
@@ -184,7 +198,7 @@ public sealed partial class Plugin
         if(!t.Scratch.AsSpan().SequenceEqual(t.Pages[next.Page]))
         { EndPanel("Truheninhalt zwischenzeitlich geändert. Rest im Inventar."); return; }
         if(health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
-        t.Pending=next;
+        t.Pending=new(next);
         t.Timeout=now+12000;
         t.WaitUntil=now+500;
         agent->MoveItemInChest((InventoryType)(next.BagIndex/35),(uint)(next.BagIndex%35),

@@ -17,6 +17,21 @@ internal readonly record struct DepositMove(int BagIndex,int Page,int Slot,Cell 
         target==(Source with {Count=Target.Count+Quantity});
 }
 
+internal enum ReceiptState { Waiting, Stable, Reverted }
+
+internal sealed class DepositReceipt(DepositMove move)
+{
+    internal DepositMove Move=>move;
+    private long? matchedAt;
+    internal ReceiptState Observe(long now,Cell source,Cell target)
+    {
+        if(!move.Confirmed(source,target))
+            return matchedAt.HasValue ? ReceiptState.Reverted : ReceiptState.Waiting;
+        matchedAt??=now;
+        return now-matchedAt.Value>=450 ? ReceiptState.Stable : ReceiptState.Waiting;
+    }
+}
+
 internal static class DepositPlan
 {
     internal static bool Wanted(Cell cell,DepositRules rules)=>cell.Count>0 && rules.Tab(cell.Id) is >=0 and <=5;
