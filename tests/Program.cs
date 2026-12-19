@@ -8,6 +8,7 @@ ProtectionTests.Run();
 LayoutTests.Run();
 StatsTests.Run();
 MetricTests.Run();
+MenuTests.Run();
 Boat[] team = [new(1,90,120),new(2,70,200),new(3,60,0)];
 Boat[] local = [new(2,80,100),new(1,80,220),new(4,55,80)];
 Boat[] expected = [new(1,90,220),new(2,80,200),new(3,60,0),new(4,55,80)];

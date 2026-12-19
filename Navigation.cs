@@ -8,11 +8,11 @@ public sealed partial class Plugin
     private Page page;
     private DateTime? lastSync;
     private ulong focusCompany;
-    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse","Diagnose"];
     private static readonly string VersionLabel="v"+typeof(Plugin).Assembly.GetName().Version;
     private void Navigate(Page target)
     {
         if (target==Page.Admin && state?.Pending==true) target=Page.Team;
+        menuFilter="";
         if (page!=target || !open)
         {
             pendingAction=null;
@@ -38,49 +38,35 @@ public sealed partial class Plugin
     private void DrawMainWindow()
     {
         var u=Unit;
-        ImGui.SetNextWindowSize(new Vector2(63*u,43*u),ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(67*u,45*u),ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(48*u,28*u),new Vector2(float.MaxValue));
         if (ImGui.Begin("Submarine Tracker Sync    /sm###sts-main",ref open))
         {
-            if (page==Page.Admin && state is not null && state.Rights?.Admin!=true) Navigate(Page.Team);
-            if (ImGui.BeginChild("##nav",new Vector2(Math.Max(12.5f*u,Math.Max(ImGui.CalcTextSize(Titles[7]).X,ImGui.CalcTextSize(Titles[(int)Page.Automation]).X)+3.1f*u),0)))
-            {
-                foreach (var target in Enum.GetValues<Page>())
-                {
-                    if (target==Page.Admin && state?.Rights?.Admin!=true) continue;
-                    if (target==Page.Overlay) { ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing(); }
-                    var selected=page==target;
-                    var pos=ImGui.GetCursorScreenPos();
-                    var size=new Vector2(ImGui.GetContentRegionAvail().X,2.1f*u);
-                    if (ImGui.InvisibleButton("##nav"+target,size)) Navigate(target);
-                    var draw=ImGui.GetWindowDrawList();
-                    if (selected || ImGui.IsItemHovered())
-                        draw.AddRectFilled(pos,pos+size,ImGui.GetColorU32(Accent with { W=selected?.16f:.075f }),5f);
-                    if (selected) draw.AddRectFilled(pos,pos+new Vector2(3,size.Y),ImGui.GetColorU32(Accent),2f);
-                    Glyph(target,pos+new Vector2(.55f*u,.45f*u),1.2f*u);
-                    draw.AddText(pos+new Vector2(2.2f*u,.54f*u),ImGui.GetColorU32(selected?Accent:Vector4.One),Titles[(int)target]);
-                }
-                ImGui.Spacing();
-                ImGui.Separator();
-                Hint(VersionLabel);
-            }
-            ImGui.EndChild();
-            ImGui.SameLine();
+            if (page==Page.Admin && (state?.Rights?.Admin!=true || state.Pending)) Navigate(Page.Team);
+            float rail=Math.Max(13*u,ImGui.CalcTextSize(MenuLayout.Titles[(int)Page.Alerts]).X+3.75f*u);
+            var usable=ImGui.GetContentRegionAvail();
+            DrawMenu(MenuLayout.Compact(usable.X/u,usable.Y/u,rail/u),rail);
             if (ImGui.BeginChild("##mainRight",new Vector2(0,0)))
             {
                 if (state!=null && config.Code!="" && job==null)
                 {
                     if (ImGui.Button("Synchronisieren")) Start(manual:true);
-                    ImGui.SameLine();
+                    if(ImGui.GetContentRegionAvail().X>32*u) ImGui.SameLine();
                 }
                 if (state!=null) DrawHealth();
                 else Line(status==""?"Submarine Tracker Sync":status);
                 ImGui.Separator();
                 var current=page;
-                if (ImGui.BeginChild("##page"+current,new Vector2(0,-ImGui.GetFrameHeightWithSpacing())))
+                if(current==Page.Automation && !connecting && !leaving)
+                {
+                    DrawSafety();
+                    AutomationSections();
+                }
+                var contentId=current==Page.Automation?"##automation"+(AutomationRunning?"active":section.ToString()):"##page"+current;
+                if (ImGui.BeginChild(contentId,new Vector2(0,-ImGui.GetFrameHeightWithSpacing())))
                 {
                     ImGui.PushTextWrapPos(0);
-                    if (current!=Page.Home) Heading(Titles[(int)current]);
+                    if (current is not (Page.Home or Page.Automation)) Heading(MenuLayout.Titles[(int)current]);
                     if (warning!="" && current!=Page.Storage) Tint(new(1,.74f,.35f,1),warning);
                     if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation or Page.Diagnostics)) Hint("SubmarineTracker ist inaktiv.");
                     else if (connecting || leaving) Line("Verbindung wird aktualisiert …");

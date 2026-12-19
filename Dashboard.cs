@@ -20,7 +20,8 @@ public sealed partial class Plugin
         if (inset>u) Glyph(icon,pos+new Vector2(.55f*u,1.3f*u),1.55f*u);
         d.PushClipRect(pos,pos+size,true);
         d.AddText(pos+new Vector2(inset,.66f*u),ImGui.GetColorU32(Muted),title);
-        d.AddText(pos+new Vector2(inset,2.22f*u),ImGui.GetColorU32(Vector4.One),value);
+        var valueColor=title=="Abholbereit" && value!="0"?config.ReadyColor:Vector4.One;
+        d.AddText(pos+new Vector2(inset,2.22f*u),ImGui.GetColorU32(valueColor),value);
         d.PopClipRect();
         Tip(title+" • "+value);
     }
@@ -43,6 +44,17 @@ public sealed partial class Plugin
         Line(string.IsNullOrEmpty(state.Title)?"Übersicht":state.Title);
         ImGui.SetWindowFontScale(1);
         Hint($"{config.Alias}    •    {groups.Count}/10 FCs");
+        ImGui.Spacing();
+        if(PrimaryButton("Overlay öffnen")) overlay=true;
+        Tip("Zeigt die Gilden und ihre Startknöpfe. Es wird kein Auftrag gestartet.");
+        ImGui.SameLine();
+        if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
+        if(ImGui.GetContentRegionAvail().X>35*Unit)
+        {
+            ImGui.SameLine();
+            if(ImGui.Button("Flottenanalyse")) Navigate(Page.Statistics);
+        }
+        ImGui.Spacing();
         var gap=ImGui.GetStyle().ItemSpacing.X;
         var width=(ImGui.GetContentRegionAvail().X-gap*2)/3;
         Tile(Page.Boats,"U-Boote",boats.ToString(),width);

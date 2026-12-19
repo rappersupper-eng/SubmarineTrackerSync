@@ -13,6 +13,12 @@ Eine **FC** ist eine Freie Gesellschaft in FFXIV. Ein **Team** im Plugin kann me
 
 <a id="beitreten"></a>
 
+## Menü und Schnellzugriff
+
+Öffne **/sm**. Unter **Flotte** findest du die Übersicht, U-Boote, Automatisierung und Flottenanalyse. **Gilde** bündelt Lager, Abrechnung, Team und die für dich freigegebene Verwaltung. **System** enthält Overlay, Benachrichtigungen, Einstellungen und Diagnose.
+
+Die Suche in der Seitenleiste findet auch Begriffe wie „Truhe“ oder „Reparatur“. In kleinen Fenstern ersetzt ein kompaktes Menü die Seitenleiste. **Overlay öffnen** zeigt nur die Gilden an. Mit **Nur bereit** blendest du Gilden ohne fällige Boote vorübergehend aus. **Auftrag ändern** wechselt direkt zu den Einstellungen dieser Gilde. Nur **Start** löst einen echten Auftrag aus.
+
 ## 1. Mit einer Einladung beitreten
 
 1. [Installiere das Plugin](README.md#installation). Prüfe unter `/xlplugins`, ob **SubmarineTracker** und **Submarine Tracker Sync** aktiviert sind.

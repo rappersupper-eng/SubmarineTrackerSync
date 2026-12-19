@@ -46,17 +46,8 @@ public sealed partial class Plugin
         }
     }
 
-    private void DrawProtection()
+    private void InventoryReserve()
     {
-        if(ImGui.Checkbox("Simulation • nur Ablauf anzeigen",ref simulate))
-        {
-            preview.Clear();
-        }
-        if(simulate)
-        {
-            Hint("Live-Start im Overlay gesperrt. Wähle unten eine Vorschau. Beute, freie Plätze, Gildensperre und Erreichbarkeit bleiben ungeprüft.");
-            foreach(var line in preview) Hint(line);
-        }
         if(ImGui.SliderInt("Freie Plätze vor Pultöffnung",ref config.MinimumFreeSlots,1,140))
         {
             config.MinimumFreeSlots=Math.Clamp(config.MinimumFreeSlots,1,140);

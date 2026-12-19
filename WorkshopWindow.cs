@@ -192,9 +192,9 @@ public sealed partial class Plugin
         catch (Exception) { CancelTrip("Reiseschnittstelle nicht verfügbar. Einstellungen und Charakter prüfen.",fault:SafetyFault.Schnittstelle); }
     }
 
-    private void DrawTrip()
+    private void DrawTrip(bool showStop=true)
     {
-        DrawSafety();
+        if(showStop) DrawSafety();
         if(reservation is {} r && r.Window.Deadline==0) Hint("Warte auf Gildenreservierung …");
         if(safety.Running)
             Line($"Aktionen {safety.Count}/{safety.Limit} • Mindestpause noch {safety.Delay(Environment.TickCount64)/1000d:F1} s");

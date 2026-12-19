@@ -85,8 +85,14 @@ public sealed partial class Plugin
             Hint("Einstellungen nicht gespeichert. Sperrstatus gilt vorerst nur in dieser Sitzung.");
             if(ImGui.Button("Speichern erneut versuchen")) SaveSafety();
         }
-        if(!ImGui.CollapsingHeader("Sicherheitssteuerung und Diagnose")) return;
+    }
+
+    private void SafetySettings()
+    {
+        Heading("Sicherheitssteuerung und Diagnose");
         Hint("Eigene Aktionen pro Runde, nur für die gewählte FC. Zusatzplugins steuern ihre internen Aktionen selbst.");
+        InventoryReserve();
+        ImGui.Separator();
         if(!AutomationRunning)
         {
             if(ImGui.Checkbox("Server-Schonmodus",ref config.GentleMode)) SaveSafety();
@@ -116,6 +122,12 @@ public sealed partial class Plugin
         if(service?.Pacing.BlockedFor(Environment.TickCount64) is long remaining && remaining>0)
             Hint($"Teamserver fordert Pause an • noch {(remaining+999)/1000} s");
         Line($"Fehlgeschlagene Runden in Folge: {safety.Failures}/{AutomationSafety.MaxFailures}");
+        if(ImGui.Button("Ereignisse ansehen")) section=AutomationSection.History;
+    }
+
+    private void DrawSafetyLog()
+    {
+        Heading("Sicherheitsprotokoll");
         Hint("Letzte 100 Ereignisse dieser Sitzung. Keine automatische Übermittlung.");
         if(ImGui.Button("Diagnose kopieren"))
             ImGui.SetClipboardText(string.Join(Environment.NewLine,safety.History));

@@ -160,18 +160,19 @@ public sealed partial class Plugin
 
     private void AutomationBody()
     {
-        Heading("Werkstatt, U-Boote und Gildentruhe");
-        Hint("Start nur im Overlay (/sus) bei der gewünschten FC. Charakterwechsel und Teleportkosten möglich.");
-        DrawTrip();
-        if(!AutomationRunning && config.LastRound!="") Hint(config.LastRound);
-        if(config.TransferHistory.Count!=0 && ImGui.CollapsingHeader("Bestätigte Einlagerungen • lokal"))
+        if(AutomationRunning || safety.Locked && section is not (AutomationSection.History or AutomationSection.Safety))
         {
-            if(ImGui.Button("Lokale Einlagerungshistorie leeren"))
-            { config.TransferHistory.Clear(); SaveSafety(); }
-            for(int i=config.TransferHistory.Count-1;i>=0;i--) Hint(config.TransferHistory[i]);
+            DrawTrip(false);
+            return;
         }
-        if (AutomationRunning || safety.Locked) return;
-        DrawProtection();
+        switch(section)
+        {
+            case AutomationSection.Guilds: GuildSettings(); return;
+            case AutomationSection.Safety: SafetySettings(); return;
+            case AutomationSection.History: AutomationHistory(); return;
+        }
+        Heading("Plugins und Charakter");
+        Hint("Ordne hier den aktiven Charakter zu. Unter Gilden wählst du den Ablauf. Gestartet wird nur im Overlay.");
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
             ResetAutomationView();
@@ -231,46 +232,97 @@ public sealed partial class Plugin
             }
         }
         Hint("Die Zuordnung bleibt auf diesem PC. Nur die aktive FC kann zugeordnet werden.");
-        if (fresh && online && state!=null)
-        {
-            ImGui.Spacing();
-            Heading("Freigegebene Flotten");
-            Hint("Reise mit AutoRetainer und Lifestream. Bei einem Wechsel wird der aktuelle Charakter abgemeldet. vnavmesh bleibt optional.");
-            Hint("U-Boot-Auftrag öffnet das Pult. AutoRetainer bearbeitet alle aktivierten fälligen Boote nach Plan und repariert defekte Teile.");
-            Hint("Zum Pult bei Bedarf mit vnavmesh. Laufende Pultaktionen in AutoRetainer stoppen.");
-            if(ImGui.Button("Overlay anzeigen (/sus)")) overlay=true;
-            Hint("Jeder Klick auf Start gilt nur für die gewählte FC. Rückkehrmeldungen starten keinen Auftrag.");
-            if(chestLog.Count>0 && ImGui.CollapsingHeader("Einlagerungsprotokoll"))
-                foreach(var entry in chestLog.Reverse()) Hint(entry);
-            foreach (var (id,g) in state.Team)
-            {
-                var count=Voyages.Ready(g,utc);
-                var target=config.AutomationCharacters.GetValueOrDefault(id);
-                ImGui.Separator();
-                Line($"{Label(id,g)}   •   {count}/{g.Boats.Length} bereit   •   "+
-                    (id==fc?"aktive FC":target!=0?"zugeordnet":"offen"));
-                DrawChestRules(id);
-                int mode=config.OverlayModes.GetValueOrDefault(id);
-                bool storage=config.ChestRules.GetValueOrDefault(id)?.Enabled==true;
-                if(ImGui.BeginCombo($"Overlay-Auftrag##mode{id}",ModeText(mode,storage)))
-                {
-                    for(int option=0;option<3;option++)
-                    {
-                        if(ImGui.Selectable(ModeText(option,storage),mode==option))
-                        {
-                            config.OverlayModes[id]=mode=option;
-                            preview.Clear();
-                            SaveSafety();
-                        }
-                    }
-                    ImGui.EndCombo();
-                }
-                if(simulate && target!=0 && count>0 && !InDuty && ImGui.Button($"Vorschau##preview{id}"))
-                    Preview(id,target,mode!=2,mode==0 && storage);
-            }
-        }
         LogAutomation(blocker??"Vorprüfung bestanden");
-        if (ImGui.CollapsingHeader("Prüfverlauf"))
-            foreach (var entry in automationLog) Hint(entry);
+        if(ImGui.Button("Gilden einrichten")) section=AutomationSection.Guilds;
+    }
+
+    private void AutomationHistory()
+    {
+        Heading("Letzter Auftrag");
+        if(config.LastRound=="") Hint("Noch kein Abschlussbericht auf diesem Gerät.");
+        if(!AutomationRunning && config.LastRound!="") Hint(config.LastRound);
+        if(config.TransferHistory.Count!=0 && ImGui.CollapsingHeader("Bestätigte Einlagerungen • lokal"))
+        {
+            if(ImGui.Button("Lokale Einlagerungshistorie leeren"))
+            { config.TransferHistory.Clear(); SaveSafety(); }
+            for(int i=config.TransferHistory.Count-1;i>=0;i--) Hint(config.TransferHistory[i]);
+        }
+        if(chestLog.Count>0 && ImGui.CollapsingHeader("Einlagerungsprotokoll"))
+            foreach(var entry in chestLog.Reverse()) Hint(entry);
+        if(ImGui.CollapsingHeader("Prüfverlauf"))
+            foreach(var entry in automationLog) Hint(entry);
+        DrawSafetyLog();
+    }
+
+    private void GuildSettings()
+    {
+        Heading("Auftrag pro Gilde");
+        if(!active || !config.AutomationChecksEnabled)
+        {
+            Hint("Aktiviere SubmarineTracker und die Schnittstellenprüfung.");
+            if(ImGui.Button("Zur Einrichtung")) section=AutomationSection.Setup;
+            return;
+        }
+        if(!client.IsLoggedIn || state is not { Pending:false,Incomplete:false,Rights.Secured:true } ||
+           health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected || preLoginJob || arrivals.Pending)
+        { Hint("Anmeldung und aktuellen Teamstand mit FC-Rechten abwarten."); return; }
+        if(state.Team.Count==0) { Hint("Keine Gilde zugewiesen."); return; }
+        var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if(!state.Team.ContainsKey(selectedGuild))
+        {
+            selectedGuild=state.Team.ContainsKey(checkedCompany)?checkedCompany:state.Team.Keys.First();
+            preview.Clear();
+        }
+        ImGui.SetNextItemWidth(Math.Min(26*Unit,ImGui.GetContentRegionAvail().X-4*Unit));
+        if(ImGui.BeginCombo("Gilde##fcPick",Label(selectedGuild,state.Team[selectedGuild])))
+        {
+            foreach(var (id,group) in state.Team)
+                if(ImGui.Selectable($"{Label(id,group)} • {Voyages.Ready(group,utc)} bereit###pick{id}",selectedGuild==id))
+                {
+                    selectedGuild=id;
+                    preview.Clear();
+                }
+            ImGui.EndCombo();
+        }
+        ulong fc=selectedGuild;
+        var g=state.Team[fc];
+        int ready=Voyages.Ready(g,utc);
+        var cid=config.AutomationCharacters.GetValueOrDefault(fc);
+        Tint(ready>0?config.ReadyColor:Muted,$"{ready} von {g.Boats.Length} bereit");
+        ImGui.SameLine();
+        Hint(cid==0?"Charakter fehlt":cid==automationPlayer.ContentId?"Aktiver Charakter":"Charakterwechsel nötig");
+        if(cid==0 && ImGui.Button("Zur Charakterzuordnung")) section=AutomationSection.Setup;
+        int mode=config.OverlayModes.GetValueOrDefault(fc);
+        bool storage=config.ChestRules.GetValueOrDefault(fc)?.Enabled==true;
+        ImGui.SetNextItemWidth(Math.Min(22*Unit,ImGui.GetContentRegionAvail().X-10*Unit));
+        if(ImGui.BeginCombo($"Overlay-Auftrag##mode{fc}",ModeText(mode,storage)))
+        {
+            for(int option=0;option<3;option++)
+                if(ImGui.Selectable(ModeText(option,storage),mode==option))
+                {
+                    config.OverlayModes[fc]=mode=option;
+                    preview.Clear();
+                    SaveSafety();
+                }
+            ImGui.EndCombo();
+        }
+        Hint(mode==2?"Reise zur Werkstatt ohne Pultaktion.":"AutoRetainer holt aktivierte Boote ab, repariert und entsendet sie nach Plan. Ein Wechsel kann Teleportkosten verursachen.");
+        if(ImGui.Button("Overlay anzeigen (/sus)")) overlay=true;
+        ImGui.SameLine();
+        if(ImGui.Checkbox("Simulation",ref simulate)) preview.Clear();
+        if(simulate)
+        {
+            Hint("Simulation aktiv. Der Live-Start ist gesperrt. Freie Plätze und tatsächliche Beute sind erst im Spiel bekannt.");
+            if(storage && mode==0 && config.ChestRules.GetValueOrDefault(fc)?.ValidLayout()!=true) { preview.Clear(); Hint("Bitte zuerst die Boxeneinteilung prüfen."); }
+            else if(cid!=0 && ready>0 && !InDuty)
+            {
+                if(ImGui.Button("Vorschau erstellen")) Preview(fc,cid,mode!=2,mode==0 && storage);
+            }
+            else { preview.Clear(); Hint("Vorschau braucht eine Zuordnung und ein bereites Boot außerhalb von Inhalten."); }
+            foreach(var line in preview) Hint(line);
+        }
+        else Hint("Nur ein Klick auf Start im Overlay löst diesen Auftrag aus.");
+        ImGui.Separator();
+        DrawChestRules(fc);
     }
 }

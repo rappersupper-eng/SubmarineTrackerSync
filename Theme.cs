@@ -14,10 +14,12 @@ public partial class Config
 public sealed partial class Plugin
 {
     private Vector4 Accent=>config.Accent with { W=1 };
-    private static readonly Vector4 Muted=new(.67f,.73f,.81f,1);
-    private static readonly Vector4 Surface=new(.101f,.124f,.162f,1);
+    private static readonly Vector4 Muted=new(.72f,.78f,.86f,1);
+    private static readonly Vector4 Surface=new(.105f,.149f,.205f,1);
     private static readonly Vector4 Edge=new(.21f,.25f,.31f,.8f);
     private static float Unit=>ImGui.GetFontSize();
+    private static readonly ImGuiCol[] HoverColors=[ImGuiCol.HeaderHovered,ImGuiCol.ButtonHovered,ImGuiCol.FrameBgHovered,ImGuiCol.ResizeGrip];
+    private static readonly ImGuiCol[] ActiveColors=[ImGuiCol.HeaderActive,ImGuiCol.ButtonActive,ImGuiCol.FrameBgActive,ImGuiCol.ResizeGripHovered];
     private int themedColors;
     private void PushTheme()
     {
@@ -25,7 +27,7 @@ public sealed partial class Plugin
         void Set(ImGuiCol c,Vector4 color) { ImGui.PushStyleColor(c,color); themedColors++; }
         Set(ImGuiCol.Text,new(.92f,.94f,.98f,1));
         Set(ImGuiCol.TextDisabled,Muted);
-        Set(ImGuiCol.WindowBg,new(.057f,.072f,.102f,.98f));
+        Set(ImGuiCol.WindowBg,new(.041f,.065f,.098f,.985f));
         Set(ImGuiCol.TitleBg,new(.076f,.093f,.127f,1));
         Set(ImGuiCol.TitleBgActive,new(.09f,.113f,.15f,1));
         Set(ImGuiCol.TitleBgCollapsed,Surface);
@@ -35,16 +37,16 @@ public sealed partial class Plugin
         Set(ImGuiCol.TableBorderLight,Edge);
         Set(ImGuiCol.TableBorderStrong,Edge);
         Set(ImGuiCol.TableHeaderBg,Surface);
-        Set(ImGuiCol.TableRowBgAlt,new(1,1,1,.026f));
+        Set(ImGuiCol.TableRowBgAlt,new(.69f,.84f,1,.046f));
         Set(ImGuiCol.FrameBg,new(.13f,.16f,.21f,1));
-        Set(ImGuiCol.Button,new(.14f,.18f,.24f,1));
+        Set(ImGuiCol.Button,new(.13f,.205f,.28f,1));
         Set(ImGuiCol.Header,Surface);
         Set(ImGuiCol.CheckMark,Accent);
         Set(ImGuiCol.SliderGrab,Accent);
         Set(ImGuiCol.SliderGrabActive,Accent);
-        foreach (var c in new[]{ImGuiCol.HeaderHovered,ImGuiCol.ButtonHovered,ImGuiCol.FrameBgHovered,ImGuiCol.ResizeGrip})
+        foreach (var c in HoverColors)
             Set(c,Accent with { W=.23f });
-        foreach (var c in new[]{ImGuiCol.HeaderActive,ImGuiCol.ButtonActive,ImGuiCol.FrameBgActive,ImGuiCol.ResizeGripHovered})
+        foreach (var c in ActiveColors)
             Set(c,Accent with { W=.38f });
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,9f);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,5f);

@@ -28,6 +28,7 @@ public sealed partial class Plugin
         if (ImGui.Button(overlay?"Overlay ausblenden":"Overlay einblenden")) overlay=!overlay;
         ImGui.Separator();
         Heading("Darstellung");
+        Hint("Im Overlay kannst du mit „Nur bereit“ die Liste vorübergehend auf abholbereite Gilden begrenzen.");
         {
             var changed=ImGui.SliderFloat("Schriftgröße",ref config.TextScale,.75f,1.6f,"%.2f");
             changed|=ImGui.SliderFloat("Hintergrunddeckkraft",ref config.BackgroundAlpha,0f,1f,"%.2f");

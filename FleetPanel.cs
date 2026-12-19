@@ -34,15 +34,17 @@ public sealed partial class Plugin
             PinControl();
             if (state!=null && active)
             {
-                if(!config.AutomationChecksEnabled)
-                {
-                    if(ImGui.Button("Automatisierung einrichten")) Navigate(Page.Automation);
-                }
-                if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
-                if (ImGui.GetContentRegionAvail().X>25*Unit) ImGui.SameLine();
+                if (ImGui.GetContentRegionAvail().X>33*Unit) ImGui.SameLine();
                 DrawHealth();
+                if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
                 var groups=state.Team.Values;
-                Hint($"{groups.Count} FCs  ·  {groups.Sum(g=>g.Boats.Length)} Boote  ·  {groups.Sum(g=>Voyages.Ready(g,utc))} bereit");
+                int readyCount=groups.Sum(g=>Voyages.Ready(g,utc));
+                Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");
+                ImGui.Checkbox("Nur bereit",ref readyOnly);
+                if(ImGui.GetContentRegionAvail().X>24*Unit) ImGui.SameLine();
+                if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
+                if(readyOnly && readyCount==0) Hint("Keine Boote bereit. Deaktiviere den Filter, um alle Gilden zu sehen.");
+                if(simulate) Hint("Simulation aktiv • unter Aufträge einrichten ausschalten");
                 StockWarnings();
                 FleetView(true);
                 if (config.ShowNotes) OverlayNotes();
@@ -65,6 +67,8 @@ public sealed partial class Plugin
         {
             var next=Voyages.Next(g,now);
             var ready=Voyages.Ready(g,now);
+            if(compact && readyOnly && ready==0) continue;
+            if(compact) ImGui.Spacing();
             var summary=next!=null && (!compact || config.ShowTime)?$"   ·   {Time(next.Return,now)}":"";
             bool focus=!compact && focusCompany==id;
             if (focus) ImGui.SetNextItemOpen(true,ImGuiCond.Always);
@@ -99,7 +103,7 @@ public sealed partial class Plugin
         var cid=config.AutomationCharacters.GetValueOrDefault(fc);
         if(cid==0)
         {
-            if(ImGui.Button($"Charakter zuordnen##setup{fc}")) Navigate(Page.Automation);
+            if(ImGui.Button($"Charakter zuordnen##setup{fc}")) AutomationLink(AutomationSection.Setup,fc);
             return;
         }
         int mode=config.OverlayModes.GetValueOrDefault(fc);
@@ -113,9 +117,14 @@ public sealed partial class Plugin
         { Hint("Start gesperrt • Anmeldung und Teamabgleich prüfen"); return; }
         string action=mode==2?"Zur Werkstatt":mode==0 && storage?"Abholen + einlagern":"Abholen + entsenden";
         bool change=cid!=automationPlayer.ContentId;
-        bool clicked=ImGui.Button($"Start • {action}##start-{fc}-{cid}-{mode}-{storage}");
+        string label=$"Start • {action}";
+        bool wide=ImGui.GetContentRegionAvail().X>ImGui.CalcTextSize(label).X+17*Unit;
+        float width=ImGui.GetContentRegionAvail().X-(wide?14*Unit:0);
+        bool clicked=PrimaryButton($"{label}##start-{fc}-{cid}-{mode}-{storage}",width);
         Tip(mode==2?"Nur Reise zur Werkstatt dieser FC.":"Nur diese FC. AutoRetainer übernimmt Abholung, Reparatur und Entsendung.");
-        if(change) { if(ImGui.GetContentRegionAvail().X>32*Unit) ImGui.SameLine(); Hint("Charakterwechsel"); }
+        if(wide) ImGui.SameLine();
+        if(ImGui.Button($"Auftrag ändern##edit{fc}") && !clicked) AutomationLink(AutomationSection.Guilds,fc);
+        if(change) Hint("Wechselt den Charakter vor der Reise.");
         if(!clicked) return;
         var order=OverlayOrder.FromClick(clicked,fc,cid,mode,storage,rules?.ValidLayout()??false,
             ready>0 && RouteAllowed(fc,cid),AutomationRunning || safety.Running,safety.Locked,simulate);

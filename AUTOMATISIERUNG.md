@@ -1,4 +1,11 @@
-# Automatisierungszentrale · Version 0.7.10.72
+# Automatisierungszentrale · Entwicklung 0.7.11
+
+Unter **/sauto** findest du vier Bereiche.
+
+- **Einrichtung** prüft Zusatzplugins und ordnet den aktiven Charakter zu.
+- **Gilden** zeigt die gewählte Gilde mit Auftrag, Simulation und Einlagerungsregeln.
+- **Sicherheit** enthält Inventarreserve, Wartezeiten und Aktionsgrenzen.
+- **Verlauf** zeigt den letzten Abschlussbericht, Einlagerungen und das Sicherheitsprotokoll.
 
 **Ein Klick startet genau eine Gilde.** Öffne das Overlay mit `/sus` oder `/stteam`. Unter dem Namen einer bereiten, eingerichteten FC erscheint die Schaltfläche **Start** mit der gewählten Aktion. Sie bleibt auch bei eingeklappter Bootstabelle sichtbar. Ein Hinweis zeigt an, ob ein Charakterwechsel nötig ist.
 
@@ -84,7 +91,7 @@ Die Konfiguration speichert pro FC eine lokale Charakter-ID und die Einstellung 
 
 ## U-Boote abholen, reparieren und entsenden
 
-Wähle unter **Freigegebene Flotten → Overlay-Auftrag** die Option **Abholen ohne Einlagerung**. Klicke im Overlay der gewünschten FC auf **Start • Abholen + entsenden**. Die Fahrt umfasst bei Bedarf den Charakterwechsel. Prüfe vorab die Einstellungen auf dem Zielcharakter.
+Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerung**. Klicke im Overlay der gewünschten FC auf **Start • Abholen + entsenden**. Die Fahrt umfasst bei Bedarf den Charakterwechsel. Prüfe vorab die Einstellungen auf dem Zielcharakter.
 
 1. Aktiviere in AutoRetainer die gewünschten U-Boote und das erneute Entsenden beim Öffnen des Werkstattpults (`SubsAutoResend2`). Für dieselbe Route wähle **Redeploy**. Auch Level-, Freischalt- und Routenpläne werden übernommen. Halte beim Öffnen keine Taste zum Unterdrücken oder reinen Abholen gedrückt.
 2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
@@ -96,7 +103,7 @@ Wähle unter **Freigegebene Flotten → Overlay-Auftrag** die Option **Abholen o
 
 ## Verkaufsgegenstände einlagern
 
-1. Öffne unter **Freigegebene Flotten** bei der gewünschten FC **Einlagerung einrichten**. Aktiviere die Freigabe und prüfe jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
+1. Öffne unter **Gilden** bei der gewünschten FC **Einlagerung einrichten**. Aktiviere die Freigabe und prüfe jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
 2. **Auto** sucht in den zugänglichen Fächern zuerst gleichartige Stapel und dann freie Plätze. **Fach 1** bis **Fach 5** binden das Item an genau ein Fach. **Behalten** schließt das Item aus. HQ und NQ bleiben getrennt. Bei Platzmangel in einem festen Fach bleibt der Rest im Inventar.
 3. Schalte in der FC die Einlagerung frei und wähle den ersten Overlay-Auftrag **Abholen und einlagern**. Im Overlay drückst du **Start • Abholen + einlagern**. Dieser Auftrag schließt Reparatur und erneutes Entsenden ein.
 4. Prüfe den Abschlussbericht. Für jede weitere FC ist ein eigener Klick im Overlay erforderlich.
@@ -134,7 +141,7 @@ Das Plugin füllt passende Stapel innerhalb des Bereichs zuerst auf. Anschließe
 
 **Bereits übermittelte Aktionen können noch abgeschlossen werden.** Einen eigenen laufenden Reiseauftrag versucht das Plugin über Lifestream zu stoppen. Die eigene Wegsuche oder Bewegung wird zum Abbruch aufgefordert. Bereits begonnene Pultaktionen müssen in AutoRetainer selbst beendet werden. Bei unklarer Übertragung zuerst beide Bestände im Spiel prüfen.
 
-Unter **Sicherheitssteuerung und Diagnose** kannst du die Werte vor dem Start anpassen. Sie gelten für den einzelnen FC-Auftrag.
+Unter **/sauto → Sicherheit** kannst du die Werte vor dem Start anpassen. Sie gelten für den einzelnen FC-Auftrag.
 
 | Einstellung | Standard | Verhalten |
 |---|---|---|
@@ -152,7 +159,7 @@ Das Diagnoseprotokoll hält bis zu 100 Einträge mit Uhrzeit, Rundennummer, Akti
 
 ### Server-Schonmodus
 
-Unter **/sauto → Sicherheitssteuerung und Diagnose** ist der Modus standardmäßig mit **100 ms** aktiv. Stelle vor dem Start einen festen Zuschlag von **30 bis 400 ms** ein. Die Einstellung gilt ab der nächsten Automatisierungsrunde und ab dem nächsten Teamabgleich. Der Notstopp bleibt sofort verfügbar.
+Unter **/sauto → Sicherheit** ist der Modus standardmäßig mit **100 ms** aktiv. Stelle vor dem Start einen festen Zuschlag von **30 bis 400 ms** ein. Die Einstellung gilt ab der nächsten Automatisierungsrunde und ab dem nächsten Teamabgleich. Der Notstopp bleibt sofort verfügbar.
 
 - **Spielaktionen** warten vor der ersten Aktion und zusätzlich zum Mindestabstand zwischen Aktionen. Bestätigen Inventar und Truhe eine Verschiebung erst nach mehr als 1.500 ms, erhöht sich die Pause. Die Messung umfasst auch die lokale Verarbeitung. Sie ist kein Netzwerk-Ping.
 - **Teamserver** erhält vor jeder HTTP-Anfrage eine eigene Pause. Bei mehr als 750 ms Antwortzeit erhöht sich der Zuschlag. Bei Netzwerkfehlern, Zeitüberschreitungen, HTTP 429 und 5xx verdoppelt er sich auf mindestens 500 ms.
