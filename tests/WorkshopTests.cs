@@ -108,6 +108,22 @@ internal static class WorkshopTests
         Check(EstateDoor.Confirm("Enter?", "Enter?") && !EstateDoor.Confirm("Enter?", "Buy?") &&
             !EstateDoor.Confirm("", ""), "exact house prompt");
         Console.WriteLine("Exterior OK: 5 districts x 2 modes, FC door, no duplicate, Lifestream fallback and dialog checks");
+        var frontName=DoorGuide.Name("[der] Eingang");
+        Check(DoorGuide.Matches(true,0,"Eingang",frontName,"Tür") &&
+            DoorGuide.Matches(true,0,"tür",frontName,"Tür") &&
+            DoorGuide.Matches(true,2002739,"",frontName,"") &&
+            !DoorGuide.Matches(true,2004353,"Werkstatt",frontName,""),"front door identities");
+        string rooms=DoorGuide.Name("Zugang[xx]   zu den Zimmern");
+        Check(DoorGuide.Matches(false,0,"Zugang zu den Zimmern",rooms,"") &&
+            DoorGuide.Matches(false,2004353,"",rooms,"") &&
+            !DoorGuide.Matches(false,0,"Zugang",rooms,"") &&
+            !DoorGuide.Matches(false,0,"",rooms,""),"indoor localized names");
+        Check(DoorGuide.Destination(door,null)==door.Position &&
+            DoorGuide.Destination(door,new System.Numerics.Vector3(18,1,1))==door.Position &&
+            DoorGuide.Destination(null,null)==null,"walk to FC marker without picking a neighbour");
+        Check(!DoorGuide.CanSelect(false,true,1) && !DoorGuide.CanSelect(true,false,1) &&
+            !DoorGuide.CanSelect(true,true,6) && DoorGuide.CanSelect(true,true,3.2f),"approach before targeting");
+        Console.WriteLine("Doors OK: marker before spawn, names, IDs, no neighbour selection, targetability and distance");
         var before=at with { Character=99,Company=9 };
         Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
         var change=New(99);

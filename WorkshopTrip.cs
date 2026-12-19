@@ -241,3 +241,29 @@ internal readonly record struct EstateDoor(ulong Id,int Ward,int Index,System.Nu
     internal static bool Confirm(string expected,string prompt)=>
         !string.IsNullOrWhiteSpace(expected) && expected.Trim()==prompt.Trim();
 }
+
+internal static class DoorGuide
+{
+    // Some localized object rows contain grammatical annotations which are not displayed in game.
+    internal static string Name(string value)
+    {
+        if(value.Contains('['))
+            value=System.Text.RegularExpressions.Regex.Replace(value,@"\[[^\]]*\]","");
+        return string.Join(" ",value.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries));
+    }
+    internal static bool Matches(bool exterior,uint id,string display,string primary,string secondary)
+    {
+        if(exterior ? id is 2002737 or 2002739 : id==2004353) return true;
+        if(string.IsNullOrWhiteSpace(display)) return false;
+        string key=Name(display);
+        return key.Length>0 && (key.Equals(primary,StringComparison.OrdinalIgnoreCase) ||
+            exterior && key.Equals(secondary,StringComparison.OrdinalIgnoreCase));
+    }
+    internal static System.Numerics.Vector3? Destination(EstateDoor? plot,System.Numerics.Vector3? found)
+    {
+        if(plot is not {} own) return found;
+        return found is {} p && own.IsDoor(p) ? p : own.Position;
+    }
+    internal static bool CanSelect(bool identified,bool targetable,float distance)=>
+        identified && targetable && PanelReach.Close(distance);
+}

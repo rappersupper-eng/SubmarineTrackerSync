@@ -1,6 +1,4 @@
 using System.Numerics;
-using Dalamud.Game.ClientState.Objects.Types;
-using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Memory;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
@@ -40,26 +38,6 @@ public sealed partial class Plugin
     {
         var h=HousingManager.Instance();
         return h!=null && h->IsOutside() && h->GetCurrentPlot()==door.Index && h->GetCurrentWard()==door.Ward;
-    }
-
-    private IGameObject? FindFrontDoor(EstateDoor door)
-    {
-        IGameObject? result=null;
-        foreach(var obj in objects)
-        {
-            if(!obj.IsTargetable || obj.ObjectKind is not (ObjectKind.EventObj or ObjectKind.HousingEventObject) ||
-                !door.IsDoor(obj.Position)) continue;
-            if(obj.BaseId is not (2002737 or 2002739))
-            {
-                string name=obj.Name.TextValue;
-                var sheet=data.GetExcelSheet<EObjName>();
-                if(string.IsNullOrWhiteSpace(name) || name!=sheet.GetRow(2002737).Singular.ExtractText() &&
-                    name!=sheet.GetRow(2002739).Singular.ExtractText()) continue;
-            }
-            if(result!=null) throw new InvalidOperationException("Mehrere Haustüren am Ziel. Kein Eintritt.");
-            result=obj;
-        }
-        return result;
     }
 
     private static unsafe bool YesNoVisible()

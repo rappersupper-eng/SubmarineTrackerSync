@@ -19,11 +19,14 @@ public sealed partial class Plugin
     {
         internal long Deadline=now+45000;
         internal long NextRefresh,OpenBy;
-        internal string? Name;
+        internal string? Name,SecondName,DoorNote;
+        internal readonly long IndoorCheck=now+3000;
+        internal bool IndoorMoving,IndoorTried,ApproachOnly;
+        internal Vector3? Approach;
         internal nint Panel;
         internal bool Walking,Targeted,Entrance,DoorOpened;
         internal EstateDoor? Exterior;
-        internal readonly WalkProgress Progress=new();
+        internal WalkProgress Progress=new();
         internal LootGuard? Loot;
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
@@ -84,6 +87,8 @@ public sealed partial class Plugin
         try
         {
             run.Cancel?.Cancel();
+            if(run.IndoorMoving && IsTravelBusy())
+                pi.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
             if (run.Walking && automationRead.Flag("vnavmesh.Path.IsRunning"))
                 pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
         }
@@ -127,13 +132,26 @@ public sealed partial class Plugin
                 state is not { Pending:false, Incomplete:false, Rights.Secured:true } || health.Failures!=0 ||
                 !active || connecting || leaving || !config.AutomationChecksEnabled ||
                 config.AutomationCharacters.GetValueOrDefault(route.Fc)!=route.Target.CID ||
-                !state.Team.TryGetValue(route.Fc,out var group) || IsTravelBusy() ||
+                !state.Team.TryGetValue(route.Fc,out var group) || (!run.IndoorMoving && IsTravelBusy()) ||
                 automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
             { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
             if(run.Entrance)
             {
                 if(!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null) || run.Batch!=null || run.Chest!=null)
                 { EndPanel("Freigabe für Werkstatteingang verloren."); return; }
+                if(run.IndoorMoving)
+                {
+                    if(IsTravelBusy())
+                    {
+                        if(objects.LocalPlayer is {} actor && run.Progress.Stalled(now,actor.Position))
+                            EndPanel("Innenweg • acht Sekunden ohne Fortschritt.");
+                        return;
+                    }
+                    run.IndoorMoving=false;
+                    run.Approach=null;
+                    run.Progress=new();
+                    DoorState(run,"Innenweg beendet • Werkstatteingang erneut prüfen");
+                }
                 if(run.Exterior is {} house)
                 {
                     if(run.DoorOpened) { ConfirmFrontDoor(now,run,house); return; }
@@ -238,21 +256,36 @@ public sealed partial class Plugin
 
             if (objects.LocalPlayer is not {} player) return;
             bool toChest=chest!=null || visit?.AtChest==true;
-            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(run.Entrance?2004353u:toChest?2000470u:2005274u).Singular.ExtractText();
-            if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
-            var panel=run.Exterior is {} door ? FindFrontDoor(door) : objects.SingleOrDefault(x=>x.IsTargetable &&
-                x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
-                (!toChest || x.BaseId==2000470) &&
-                (run.Entrance?x.BaseId==2004353 || x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase):
-                    x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase)));
-            if (panel==null && run.Panel==0)
+            IGameObject? panel;
+            Vector3 destination;
+            if(run.Entrance)
             {
-                if(run.Exterior!=null) run.Status="Warte auf eindeutige Haustür am Gildengrundstück";
-                return;
+                panel=FindEntrance(run);
+                if(run.Panel!=0 && panel?.Address!=run.Panel)
+                { EndPanel("Anvisierter Eingang hat sich geändert."); return; }
+                var goal=DoorGuide.Destination(run.Exterior,panel?.Position);
+                if(!run.Approach.HasValue && goal.HasValue && !PanelReach.Close(Vector3.Distance(player.Position,goal.Value)))
+                {
+                    run.Approach=goal;
+                    run.ApproachOnly=panel==null;
+                    DoorState(run,panel==null ? "Haustür noch nicht geladen • zur Grundstücksmarkierung gehen" :
+                        $"Eingang erkannt • {panel.ObjectKind} {panel.BaseId} • {Vector3.Distance(player.Position,goal.Value):F1} m");
+                }
+                destination=run.Approach??goal??player.Position;
             }
-            if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
-            { EndPanel("Ziel nicht mehr verfügbar."); return; }
-            run.Panel=panel.Address;
+            else
+            {
+                var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(toChest?2000470u:2005274u).Singular.ExtractText();
+                if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
+                panel=objects.SingleOrDefault(x=>x.IsTargetable &&
+                    x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
+                    (!toChest || x.BaseId==2000470) && x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase));
+                if (panel==null && run.Panel==0) return;
+                if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
+                { EndPanel("Ziel nicht mehr verfügbar."); return; }
+                run.Panel=panel.Address;
+                destination=panel.Position;
+            }
             if (now>=run.NextRefresh)
             {
                 automationRead.Refresh();
@@ -262,7 +295,14 @@ public sealed partial class Plugin
             bool moving=nav && automationRead.Flag("vnavmesh.Path.IsRunning");
             if ((moving && !run.Walking) || (nav && automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
             { EndPanel("Andere Navigation aktiv."); return; }
-            float distance=Vector3.Distance(player.Position,panel.Position);
+            float distance=Vector3.Distance(player.Position,destination);
+            if(run.Entrance && !run.Walking && run.Path==null && run.Approach==null && panel==null)
+            {
+                DoorState(run,run.Exterior==null?"Werkstatteingang noch nicht sichtbar • suche nach Objekt und lokalisiertem Namen":
+                    "Grundstücksmarkierung erreicht • warte auf passende Haustür");
+                TryIndoorPath(now,run);
+                return;
+            }
             if (run.Walking)
             {
                 if (moving && distance>3.0f)
@@ -272,25 +312,42 @@ public sealed partial class Plugin
                 }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
-                if (!PanelReach.Close(distance)) EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen.");
+                if (!PanelReach.Close(distance)) { EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen."); return; }
+                if(run.Entrance)
+                {
+                    run.Approach=null;
+                    if(run.ApproachOnly)
+                    {
+                        run.ApproachOnly=false;
+                        run.Path=null;
+                        run.Progress=new();
+                        DoorState(run,"Grundstücksmarkierung erreicht • Haustür prüfen");
+                    }
+                }
                 return;
             }
             if (!PanelReach.Close(distance))
             {
+                if(run.Entrance && !run.Targeted && run.Path==null && (!nav || !automationRead.Flag("vnavmesh.Nav.IsReady")))
+                {
+                    DoorState(run,nav?"Eingang erkannt • vnavmesh lädt die Navigationsdaten":"Eingang erkannt • vnavmesh nicht geladen");
+                    TryIndoorPath(now,run);
+                    return;
+                }
                 if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder vnavmesh aktivieren."); return; }
                 run.Status="Weg zum Ziel berechnen";
-                if (!automationRead.Flag("vnavmesh.Nav.IsReady")) return;
+                if (!run.Entrance && !automationRead.Flag("vnavmesh.Nav.IsReady")) return;
                 if (run.Path==null)
                 {
                     if(!Permit(AutomationAction.Wegsuche)) return;
                     run.Cancel=new();
                     run.Path=pi.GetIpcSubscriber<Vector3,Vector3,bool,CancellationToken,Task<List<Vector3>>>(
-                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,panel.Position,false,run.Cancel.Token);
+                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,destination,false,run.Cancel.Token);
                     return;
                 }
                 if (!run.Path.IsCompleted) return;
                 if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
-                    !PanelReach.Close(Vector3.Distance(points[^1],panel.Position)) || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
+                    !PanelReach.Close(Vector3.Distance(points[^1],destination)) || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
                 { EndPanel("Kein bestätigter Weg zum Ziel."); return; }
                 if(!Permit(AutomationAction.Bewegung)) return;
                 run.Cancel?.Dispose();
@@ -300,6 +357,14 @@ public sealed partial class Plugin
                 pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
                 return;
             }
+            if(run.Entrance && !DoorGuide.CanSelect(panel!=null,panel?.IsTargetable==true,
+                panel==null?float.PositiveInfinity:Vector3.Distance(player.Position,panel.Position)))
+            {
+                DoorState(run,panel==null?"Am Ziel • Tür noch nicht sichtbar":"Am Eingang • noch nicht anklickbar oder außer Reichweite");
+                return;
+            }
+            if(panel==null) return;
+            if(run.Entrance) run.Panel=panel.Address;
             if (!run.Targeted)
             {
                 if(!Permit(AutomationAction.Zielwahl)) return;
