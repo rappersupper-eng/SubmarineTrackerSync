@@ -312,14 +312,9 @@ public sealed partial class Plugin
         if(ImGui.Checkbox("Simulation",ref simulate)) preview.Clear();
         if(simulate)
         {
-            Hint("Simulation aktiv. Der Live-Start ist gesperrt. Freie Plätze und tatsächliche Beute sind erst im Spiel bekannt.");
-            if(storage && mode==0 && config.ChestRules.GetValueOrDefault(fc)?.ValidLayout()!=true) { preview.Clear(); Hint("Bitte zuerst die Boxeneinteilung prüfen."); }
-            else if(cid!=0 && ready>0 && !InDuty)
-            {
-                if(ImGui.Button("Vorschau erstellen")) Preview(fc,cid,mode!=2,mode==0 && storage);
-            }
-            else { preview.Clear(); Hint("Vorschau braucht eine Zuordnung und ein bereites Boot außerhalb von Inhalten."); }
-            foreach(var line in preview) Hint(line);
+            Hint("Testlauf mit virtueller Rückkehr, auch wenn alle Boote unterwegs sind. Live-Start gesperrt.");
+            if(PrimaryButton("Einmal alles simulieren")) RunSimulation(fc);
+            DrawSimulationReport(fc);
         }
         else Hint("Nur ein Klick auf Start im Overlay löst diesen Auftrag aus.");
         ImGui.Separator();

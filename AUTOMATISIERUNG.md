@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.11.74
+# Automatisierungszentrale · Entwicklung 0.7.12
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -9,7 +9,7 @@ Unter **/sauto** findest du vier Bereiche.
 
 **Ein Klick startet genau eine Gilde.** Öffne das Overlay mit `/sus` oder `/stteam`. Unter dem Namen einer bereiten, eingerichteten FC erscheint die Schaltfläche **Start** mit der gewählten Aktion. Sie bleibt auch bei eingeklappter Bootstabelle sichtbar. Ein Hinweis zeigt an, ob ein Charakterwechsel nötig ist.
 
-Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise. Im Simulationsmodus zeigt **Vorschau** den Ablauf, der Live-Start ist gesperrt.
+Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
 
@@ -44,7 +44,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 
 ## Schutzfunktionen
 
-1. **Simulation** zeigt unter `/sauto` die geplanten Schritte der gewählten FC, Charakterwechsel und Einlagerungsregeln beim Klick auf einen Vorschauknopf. Die Vorschau startet keine Bewegung, Pultaktion oder Gildensperre. Sie berechnet keine tatsächlichen Beutemengen oder freien Zielplätze. Der normale Teamabgleich bleibt aktiv.
+1. **Simulation** führt unter **/sauto → Gilden** einen einmaligen Testlauf aus. Der normale Teamabgleich bleibt aktiv.
 2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg gibt der Client die FC frei. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.

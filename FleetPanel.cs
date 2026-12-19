@@ -40,10 +40,11 @@ public sealed partial class Plugin
                 var groups=state.Team.Values;
                 int readyCount=groups.Sum(g=>Voyages.Ready(g,utc));
                 Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");
-                ImGui.Checkbox("Nur bereit",ref readyOnly);
+                if(simulate) Tint(Accent,"Testmodus • alle Gilden");
+                else ImGui.Checkbox("Nur bereit",ref readyOnly);
                 if(ImGui.GetContentRegionAvail().X>24*Unit) ImGui.SameLine();
                 if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
-                if(readyOnly && readyCount==0) Hint("Keine Boote bereit. Deaktiviere den Filter, um alle Gilden zu sehen.");
+                if(!simulate && readyOnly && readyCount==0) Hint("Keine Boote bereit. Deaktiviere den Filter, um alle Gilden zu sehen.");
                 if(simulate) Hint("Simulation aktiv • unter Aufträge einrichten ausschalten");
                 StockWarnings();
                 FleetView(true);
@@ -67,14 +68,23 @@ public sealed partial class Plugin
         {
             var next=Voyages.Next(g,now);
             var ready=Voyages.Ready(g,now);
-            if(compact && readyOnly && ready==0) continue;
+            if(compact && !simulate && readyOnly && ready==0) continue;
             if(compact) ImGui.Spacing();
             var summary=next!=null && (!compact || config.ShowTime)?$"   ·   {Time(next.Return,now)}":"";
             bool focus=!compact && focusCompany==id;
             if (focus) ImGui.SetNextItemOpen(true,ImGuiCond.Always);
             bool expanded=ImGui.CollapsingHeader($"{Label(id,g)}    ·    {ready}/{g.Boats.Length} bereit{summary}###fleet{id}",ImGuiTreeNodeFlags.DefaultOpen);
             if (focus) { ImGui.SetScrollHereY(.1f); focusCompany=0; }
-            if (compact && ready>0) DrawGuildStart(id,ready);
+            if(compact && simulate)
+            {
+                if(!AutomationRunning && !safety.Locked && !InDuty && client.IsLoggedIn && config.AutomationChecksEnabled &&
+                    ImGui.Button($"Einmal simulieren##dry{id}"))
+                {
+                    AutomationLink(AutomationSection.Guilds,id);
+                    RunSimulation(id);
+                }
+            }
+            else if (compact && ready>0) DrawGuildStart(id,ready);
             if (expanded) BoatTable(id,g,now,compact);
         }
     }

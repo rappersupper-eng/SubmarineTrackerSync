@@ -41,7 +41,7 @@ public sealed partial class Plugin
         return s;
     }
 
-    private void CheckPanelOptions(VesselSnapshot s)
+    private void CheckPanelOptions(VesselSnapshot s,bool checkSpace=true)
     {
         if (!automationRead.Flag("AutoRetainer.GetConfig.SubsAutoResend2"))
             throw new InvalidOperationException("AutoRetainer • erneutes Entsenden beim Öffnen des Pults aktivieren.");
@@ -55,7 +55,7 @@ public sealed partial class Plugin
                 .SingleOrDefault(x=>x.GUID==s.InventoryCleanupPlan);
         if (plan==null || !plan.Safe(defaults))
             throw new InvalidOperationException("AutoRetainer • Inventarplan prüfen und Wegwerfliste leeren.");
-        if (pi.GetIpcSubscriber<int>("AutoRetainer.PluginState.GetInventoryFreeSlotCount").InvokeFunc()<config.MinimumFreeSlots)
+        if (checkSpace && pi.GetIpcSubscriber<int>("AutoRetainer.PluginState.GetInventoryFreeSlotCount").InvokeFunc()<config.MinimumFreeSlots)
             throw new InvalidOperationException($"Mindestens {config.MinimumFreeSlots} freie Inventarplätze erforderlich.");
     }
 
