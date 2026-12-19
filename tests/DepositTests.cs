@@ -74,6 +74,85 @@ internal static class DepositTests
         queue.Start(1,true,team,characters,settings,100);
         queue.Clear();
         Check(!queue.Take(out _),"cancel remaining FCs");
+        ComparePlans();
         Console.WriteLine("Deposit checks OK (8160 inventory combinations plus routing and confirmation)");
+    }
+
+    // Reference from the first 0.7.3 build, independent of the fast path.
+    private static DepositMove? Reference(Cell[] bags,SortedDictionary<int,Cell[]> pages,DepositRules rules,
+        IReadOnlyDictionary<uint,int> limits)
+    {
+        DepositMove? best=null;
+        int score=4;
+        for(int i=0;i<bags.Length;i++)
+        {
+            var item=bags[i];
+            if (!DepositPlan.Wanted(item,rules) || !limits.TryGetValue(item.Id,out int limit) ||
+                limit is <1 or >999 || item.Count>limit) continue;
+            int priority=rules.Tab(item.Id)==0?1:0;
+            foreach(var (page,slots) in pages)
+            {
+                if (!rules.Allows(item.Id,page)) continue;
+                for(int slot=0;slot<slots.Length;slot++)
+                {
+                    var dest=slots[slot];
+                    if(dest!=default && (dest.Id!=item.Id || dest.Hq!=item.Hq || dest.Count<1 || dest.Count>=limit)) continue;
+                    int candidate=priority+(dest==default?2:0);
+                    if(candidate>=score) continue;
+                    best=new(i,page,slot,item,dest,Math.Min(limit-dest.Count,item.Count));
+                    score=candidate;
+                    if(score==0) return best;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static void ComparePlans()
+    {
+        var random=new Random(731);
+        var ids=Catalog.Prices.Keys.ToArray();
+        var limits=ids.ToDictionary(id=>id,_=>99);
+        var rules=new DepositRules{Enabled=true};
+        var bags=new Cell[140];
+        var pages=new SortedDictionary<int,Cell[]>();
+        Cell RandomCell()=>new(ids[random.Next(ids.Length)],random.Next(1,100),random.Next(2)==1);
+        for(int pass=0;pass<1000;pass++)
+        {
+            foreach(var id in ids) rules.Tabs[id]=random.Next(-1,6);
+            for(int i=0;i<bags.Length;i++) bags[i]=random.Next(4)==0?default:RandomCell();
+            pages.Clear();
+            for(int page=1;page<=5;page++)
+            {
+                if(random.Next(5)==0) continue;
+                var slots=pages[page]=new Cell[50];
+                for(int j=0;j<slots.Length;j++)
+                    slots[j]=random.Next(8) switch {0=>default,1=>RandomCell(),_=>new(123,1)};
+            }
+            Check(Reference(bags,pages,rules,limits)==DepositPlan.Next(bags,pages,rules,limits),$"target selection {pass}");
+        }
+        Console.WriteLine("Deposit comparison OK (1000 seeded cases)");
+        rules.Tabs.Clear();
+        for(int i=0;i<bags.Length;i++) bags[i]=new(ids[i%8],20);
+        for(int i=1;i<=5;i++) pages[i]=Enumerable.Repeat(new Cell(123,1),50).ToArray();
+        pages[1][0]=default;
+        pages[5][49]=new(ids[^1],95);
+        void Sample(string label,Func<DepositMove?> read)
+        {
+            const int count=500;
+            for(int i=0;i<100;i++) read();
+            var start=System.Diagnostics.Stopwatch.GetTimestamp();
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<count;i++)
+                if(read() is not {Page:5,Slot:49,Quantity:4,BagIndex:7}) throw new Exception("Deposit load case");
+            long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            double us=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMicroseconds/count;
+            Console.WriteLine($"Deposit sample {label}: {us:F2} us, {bytes/(double)count:F1} B per plan");
+        }
+        for(int pass=1;pass<=3;pass++)
+        {
+            Sample($"original {pass}",()=>Reference(bags,pages,rules,limits));
+            Sample($"current {pass}",()=>DepositPlan.Next(bags,pages,rules,limits));
+        }
     }
 }

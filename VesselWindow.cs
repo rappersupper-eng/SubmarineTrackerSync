@@ -183,7 +183,7 @@ public sealed partial class Plugin
             if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
             var panel=objects.SingleOrDefault(x=>x.IsTargetable &&
                 x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
-                (chest==null || x.DataId==2000470) &&
+                (chest==null || x.BaseId==2000470) &&
                 x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase));
             if (panel==null && run.Panel==0) return;
             if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))

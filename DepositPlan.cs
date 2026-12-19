@@ -28,15 +28,23 @@ internal static class DepositPlan
     {
         DepositMove? best=null;
         int score=4;
+        // The first valid stack wins equal scores. Identical item + quality has the same destinations.
+        Span<(uint Id,bool Hq)> seen=stackalloc (uint,bool)[16];
+        int used=0;
         for(int i=0;i<bags.Length;i++)
         {
             var item=bags[i];
             if (!Wanted(item,rules) || !limits.TryGetValue(item.Id,out int limit) ||
                 limit is <1 or >999 || item.Count>limit) continue;
-            int priority=rules.Tab(item.Id)==0?1:0;
-            foreach(var (page,slots) in pages)
+            var key=(item.Id,item.Hq);
+            if(seen[..used].Contains(key)) continue;
+            if(used<seen.Length) seen[used++]=key;
+            int tab=rules.Tab(item.Id);
+            int priority=tab==0?1:0;
+            if(priority>=score) continue;
+            for(int page=tab==0?1:tab;page<=(tab==0?5:tab);page++)
             {
-                if (!rules.Allows(item.Id,page)) continue;
+                if(!pages.TryGetValue(page,out var slots)) continue;
                 for(int slot=0;slot<slots.Length;slot++)
                 {
                     var dest=slots[slot];
@@ -46,6 +54,7 @@ internal static class DepositPlan
                     best=new(i,page,slot,item,dest,Math.Min(limit-dest.Count,item.Count));
                     score=candidate;
                     if(score==0) return best;
+                    if(score==priority) break;
                 }
             }
         }
