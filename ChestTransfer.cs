@@ -217,6 +217,7 @@ public sealed partial class Plugin
             t.LastPage=move.Page;
             t.Total+=move.Quantity;
             DepositLog($"{route.Target.Name} • {move.Quantity} × {ItemName(move.Source.Id)} → Fach {move.Page}, Zeile {move.Slot/5+1}, Spalte {move.Slot%5+1}");
+            RememberTransfer(route,move);
             t.Guard.Confirm(move.BagIndex,t.Bags[move.BagIndex]);
             safety.TransferConfirmed(now);
             safety.Note("Einlagerung beidseitig bestätigt");

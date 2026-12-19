@@ -164,7 +164,8 @@ public sealed partial class Plugin
                 {
                     if(busy || CharacterOccupied()) return;
                     if(InventoryBusy() || !ReadBags(chest)) return;
-                    if(chest.Rules.OnlyNew && (chest.Loot==null || !chest.Loot.Capture(chest.Bags)))
+                    if(!chest.Rules.OnlyNew && chest.Rules.Keep.Count!=0) chest.Loot=new LootGuard([]);
+                    if((chest.Rules.OnlyNew || chest.Loot!=null) && (chest.Loot==null || !chest.Loot.Capture(chest.Bags,chest.Rules)))
                     { EndPanel("Beute nicht eindeutig bestimmbar. Inventar prüfen."); return; }
                     if(!chest.Guard.Matches(chest.Bags)) { EndPanel("Inventar verändert."); return; }
                     foreach(var id in Catalog.Prices.Keys)

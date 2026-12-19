@@ -31,7 +31,7 @@ internal sealed class LootGuard
     }
     internal LootGuard(Cell[] before)=>Count(before,original);
     private bool ready;
-    internal bool Capture(Cell[] after)
+    internal bool Capture(Cell[] after,DepositRules? rules=null)
     {
         if(ready) return false;
         remaining.Clear();
@@ -41,6 +41,13 @@ internal sealed class LootGuard
             if(remaining.GetValueOrDefault(key)<count) return false;
             remaining[key]-=count;
         }
+        if(rules!=null)
+            foreach(var (id,minimum) in rules.Keep)
+                foreach(bool hq in new[]{false,true})
+                {
+                    var key=(id,hq);
+                    remaining[key]=Math.Max(0,remaining.GetValueOrDefault(key)-Math.Max(0,minimum-original.GetValueOrDefault(key)));
+                }
         ready=true;
         return true;
     }

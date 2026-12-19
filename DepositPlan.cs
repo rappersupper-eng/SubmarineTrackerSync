@@ -4,6 +4,13 @@ public sealed class DepositRules
 {
     public bool Enabled;
     public bool OnlyNew;
+    public Dictionary<uint,int> Keep=new();
+    public int[] Boundaries=[2,4,7];
+    public int Overflow;
+    internal bool OverflowAllowed(uint id,int page)=>UseRows && Overflow>0 && page==Overflow &&
+        Tabs.GetValueOrDefault(id)==0 && Tab(id)>0 && page!=Tab(id);
+    internal bool ValidRows()=>Boundaries is {Length:3} && Boundaries[0]>=1 &&
+        Boundaries[0]<Boundaries[1] && Boundaries[1]<Boundaries[2] && Boundaries[2]<10;
     // 0 = automatic, 1..5 = fixed tab, -1 = leave in inventory.
     public Dictionary<uint,int> Tabs=new();
     // Existing FCs keep the free placement mode until they opt into rows.
@@ -14,7 +21,10 @@ public sealed class DepositRules
 
     internal bool ValidLayout()
     {
+        if(Keep==null) return false;
+        foreach(var n in Keep.Values) if(n is <0 or >9999) return false;
         if(!UseRows) return true;
+        if(!ValidRows() || Overflow is <0 or >5 || Overflow!=0 && (Overflow==FirstBox || Overflow==SecondBox)) return false;
         if(FirstBox is <1 or >5 || SecondBox is <0 or >5 || SecondBox==FirstBox || RowOrder is not {Length:4}) return false;
         int seen=0;
         foreach(uint id in RowOrder)
@@ -45,10 +55,10 @@ public sealed class DepositRules
         uint kind=id is >=22504 and <=22507?id-4:id;
         return Array.IndexOf(RowOrder,kind) switch
         {
-            0=>(0,10),1=>(10,20),2=>(20,35),3=>(35,50),_=>(0,0)
+            0=>(0,5*Boundaries[0]),1=>(5*Boundaries[0],5*Boundaries[1]),2=>(5*Boundaries[1],5*Boundaries[2]),3=>(5*Boundaries[2],50),_=>(0,0)
         };
     }
-    internal bool Allows(uint id,int page)=>page is >=1 and <=5 && (Tab(id)==0 || Tab(id)==page);
+    internal bool Allows(uint id,int page)=>page is >=1 and <=5 && (Tab(id)==0 || Tab(id)==page || OverflowAllowed(id,page));
 }
 
 internal readonly record struct Cell(uint Id,int Count,bool Hq=false);
@@ -84,9 +94,9 @@ internal static class DepositPlan
         IReadOnlyDictionary<uint,int> limits,LootGuard? loot=null)
     {
         if(rules.OnlyNew && loot==null) return null;
-        if(rules.UseRows && !rules.ValidLayout()) return null;
+        if(!rules.ValidLayout()) return null;
         DepositMove? best=null;
-        int score=4;
+        int score=8;
         // The first valid stack wins equal scores. Identical item + quality has the same destinations.
         Span<(uint Id,bool Hq)> seen=stackalloc (uint,bool)[16];
         int used=0;
@@ -98,13 +108,17 @@ internal static class DepositPlan
             var key=(item.Id,item.Hq);
             // The client moves a whole stack or fills the target. Never assume a quantity selector.
             if(loot!=null && loot.Available(item)<item.Count) continue;
+            if(rules.Keep.GetValueOrDefault(item.Id)>0 && loot==null) continue;
             if(loot==null && seen[..used].Contains(key)) continue;
             if(used<seen.Length) seen[used++]=key;
             int tab=rules.Tab(item.Id);
             int priority=tab==0?1:0;
             if(priority>=score) continue;
-            for(int page=tab==0?1:tab;page<=(tab==0?5:tab);page++)
+            for(int n=0;n<(tab==0?5:rules.OverflowAllowed(item.Id,rules.Overflow)?2:1);n++)
             {
+                int page=tab==0?n+1:n==0?tab:rules.Overflow;
+                int penalty=page==rules.Overflow && rules.UseRows?4:0;
+                if(penalty!=0 && !pages.ContainsKey(tab)) continue;
                 if(!pages.TryGetValue(page,out var slots)) continue;
                 if(rules.UseRows && slots.Length!=50) continue;
                 var (start,end)=rules.UseRows?rules.Range(item.Id):(0,slots.Length);
@@ -116,7 +130,7 @@ internal static class DepositPlan
                     if(rules.UseRows && dest.Id==item.Id && dest.Hq==item.Hq &&
                        slot+1<end && slots[slot+1]==default && adjacent<0) adjacent=slot+1;
                     if(dest!=default && (dest.Id!=item.Id || dest.Hq!=item.Hq || dest.Count<1 || dest.Count>=limit)) continue;
-                    int candidate=priority+(dest==default?2:0);
+                    int candidate=priority+penalty+(dest==default?2:0);
                     if(candidate>=score) continue;
                     best=new(i,page,slot,item,dest,Math.Min(limit-dest.Count,item.Count));
                     score=candidate;

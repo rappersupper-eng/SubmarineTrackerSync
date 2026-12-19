@@ -1,4 +1,13 @@
-# Automatisierungszentrale · Entwicklung 0.7.6
+# Automatisierungszentrale · Entwicklung 0.7.7
+
+## Einlagerung ab 0.7.7
+
+Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei Schmuckbereiche. Der letzte reicht bis Zeile 10. Die farbige Vorschau zeigt den Plan der Boxen. Während der Einlagerung zeigt die Truhenvorschau den zuletzt gelesenen Inhalt der geprüften Fächer. Die Maus über einer belegten Zelle zeigt das Item.
+
+**Überlauf** ist standardmäßig aus. Bei vollem Bereich im gelesenen Hauptfach dürfen Artikel mit **Auto** denselben Bereich eines ausdrücklich gewählten weiteren Fachs nutzen. Ein unzugängliches Hauptfach, feste Fächer und **Behalten** erlauben keinen Überlauf.
+
+**Behalten je Qualität** schützt den eingestellten Mindestbestand je Artikel getrennt für NQ und HQ. Zusammen mit **Nur neue Beute** gilt die höhere der beiden geschützten Mengen. Der Rest kann größer sein, wenn ein Stapel nicht sicher teilbar ist. Unter **Bestätigte Einlagerungen** bleiben bis zu 200 bestätigte Bewegungen lokal mit Datum, Charakter, Gilde, Menge und Platz sichtbar. Die Liste wird zum Rundenende gespeichert und kann lokal gelöscht werden.
+
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 

@@ -204,6 +204,8 @@ public sealed partial class Plugin
         if (panelRun is {} run)
         {
             Line(run.Status);
+            if(run.Chest is {} chest && chest.Pages.Count>0 && ImGui.CollapsingHeader("Truhenvorschau • gelesene Plätze"))
+                foreach(var (page,slots) in chest.Pages) DrawGrid(chest.Rules,slots,page);
             if(withDeposit) Hint($"{trip?.Target.Name} • weitere FCs in der Runde: {chestQueue.Count}");
             Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
             if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");

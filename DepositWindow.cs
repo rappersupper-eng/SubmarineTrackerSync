@@ -4,6 +4,7 @@ namespace SubmarineTrackerSync;
 
 public partial class Config
 {
+    public List<string> TransferHistory=new();
     public Dictionary<ulong,DepositRules> ChestRules=new();
 }
 
@@ -49,12 +50,35 @@ public sealed partial class Plugin
         if(ImGui.Button($"Standardreihenfolge##resetRows{fc}"))
         {
             rules.RowOrder=DepositRules.DefaultOrder();
+            rules.Boundaries=[2,4,7];
+            rules.Overflow=0;
             pi.SavePluginConfig(config);
         }
-        if(rules.RowOrder is not {Length:4}) return;
+        if(rules.RowOrder is not {Length:4} || !rules.ValidRows()) { Hint("Standardreihenfolge wiederherstellen."); return; }
+        for(int i=0;i<3;i++)
+        {
+            int min=i==0?1:rules.Boundaries[i-1]+1;
+            int max=i==2?9:rules.Boundaries[i+1]-1;
+            if(ImGui.SliderInt($"Endzeile Bereich {i+1}##end{fc}-{i}",ref rules.Boundaries[i],min,max))
+            {
+                rules.Boundaries[i]=Math.Clamp(rules.Boundaries[i],min,max);
+                pi.SavePluginConfig(config);
+            }
+        }
+        if(ImGui.BeginCombo($"Überlauf##extra{fc}",rules.Overflow==0?"Aus":$"Fach {rules.Overflow}"))
+        {
+            for(int n=0;n<=5;n++)
+                if((n==0 || n!=rules.FirstBox && n!=rules.SecondBox) && ImGui.Selectable(n==0?"Aus":$"Fach {n}",n==rules.Overflow))
+                { rules.Overflow=n; pi.SavePluginConfig(config); }
+            ImGui.EndCombo();
+        }
+        Hint("Überlauf nur für Auto bei vollem Bereich im zugänglichen Hauptfach.");
+        if(ImGui.CollapsingHeader($"Boxenvorschau##grid{fc}")) DrawGrid(rules,null,0);
+
         for(int i=0;i<4;i++)
         {
-            string rows=i switch {0=>"1–2",1=>"3–4",2=>"5–7",_=>"8–10"};
+            var range=rules.Range(rules.RowOrder[i]);
+            string rows=$"{range.Start/5+1}–{range.End/5}";
             string kind=rules.RowOrder[i] switch {22503=>"Halsketten",22500=>"Ringe",22501=>"Armreife",22502=>"Ohrringe",_=>"Unbekannt"};
             if(i>0)
             {
@@ -91,6 +115,14 @@ public sealed partial class Plugin
         foreach(var id in Catalog.Prices.Keys.Order())
         {
             if(!chestNames.TryGetValue(id,out var name)) chestNames[id]=name=ItemName(id);
+            int keep=rules.Keep.GetValueOrDefault(id);
+            ImGui.SetNextItemWidth(130);
+            if(ImGui.InputInt($"Behalten je Qualität • {name}##keep{fc}-{id}",ref keep))
+            {
+                if(keep<=0) rules.Keep.Remove(id);
+                else rules.Keep[id]=Math.Min(9999,keep);
+                pi.SavePluginConfig(config);
+            }
             int current=rules.Tabs.GetValueOrDefault(id);
             ImGui.SetNextItemWidth(130);
             if(!ImGui.BeginCombo($"{name}##chest{fc}-{id}",Choice(current))) continue;

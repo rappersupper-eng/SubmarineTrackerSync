@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.6** · [Schutzfunktionen und Simulation](AUTOMATISIERUNG.md#schutzfunktionen). Echte Automatisierungsaufträge setzen [Migration 007](Supabase/migrations/007_automation.sql) voraus.
+**Entwicklung 0.7.7** · [Schutzfunktionen und Simulation](AUTOMATISIERUNG.md#schutzfunktionen). Echte Automatisierungsaufträge setzen [Migration 007](Supabase/migrations/007_automation.sql) voraus.
 
 **Version 0.7.5.64** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Die automatisierten Tests wurden bestanden. Ein Praxistest in FFXIV steht noch aus.
 
