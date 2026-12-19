@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Testversion 0.7.1** · [Werkstattreise einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
+**Testversion 0.7.2** · [Werkstattreise und U-Boot-Auftrag einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.
 
@@ -60,6 +60,6 @@ Unter **/sm → Overlay → Beim Spielstart nach dem ersten Sync öffnen** legst
 
 Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder sehen den aktualisierten Stand nach ihrem nächsten erfolgreichen Abruf. Die Datenbank des Originaltrackers wird nur gelesen.
 
-**Im Spiel erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
+**In der stabilen Version erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
 
 Für Version 0.7.0.47 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50476590389) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.

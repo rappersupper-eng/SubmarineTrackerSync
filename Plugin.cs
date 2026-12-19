@@ -58,8 +58,11 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IClientState client,IChatGui chat,IDataManager data,IPlayerState playerState)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IClientState client,IChatGui chat,IDataManager data,IPlayerState playerState,
+        IObjectTable objects,ITargetManager targets)
     {
+        this.objects=objects;
+        this.targets=targets;
         automationPlayer=playerState;
         automationRead=new DalamudAutomationRead(pi);
         this.condition=condition;
@@ -81,7 +84,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
-        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop beendet die Reise"});
+        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop stoppt Reise oder Überwachung"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
@@ -300,14 +303,14 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private void Draw()
     {
-        if (!open && !noteOpen && !overlay && trip?.Running!=true) return;
+        if (!open && !noteOpen && !overlay && !AutomationRunning) return;
         PushTheme();
         try
         {
             if (open) DrawMainWindow();
-            if (trip?.Running==true && (!open || page!=Page.Automation || connecting || leaving))
+            if (AutomationRunning && (!open || page!=Page.Automation || connecting || leaving))
             {
-                if (ImGui.Begin("Werkstattreise###sts-travel",ImGuiWindowFlags.AlwaysAutoResize)) DrawTrip();
+                if (ImGui.Begin("Werkstatt und U-Boote###sts-travel",ImGuiWindowFlags.AlwaysAutoResize)) DrawTrip();
                 ImGui.End();
             }
             if (noteOpen)

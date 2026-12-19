@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Testversion 0.7.1
+# Automatisierungszentrale · Testversion 0.7.2
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -15,7 +15,7 @@ Die Quellen folgen den Installationshinweisen von [AutoRetainer](https://github.
 
 ## Was die Zentrale prüft
 
-Aktiviere **Schnittstellen prüfen**. Bei geöffneter Zentrale wird der Zustand alle zwei Sekunden abgefragt. **Jetzt prüfen** fordert eine neue Abfrage im nächsten Framework-Update an. Bei geschlossener Seite oder ausgeschalteter Option gibt es keine automatischen Abfragen der drei Zusatzplugins.
+Aktiviere **Schnittstellen prüfen**. Bei geöffneter Zentrale wird der Zustand alle zwei Sekunden abgefragt. **Jetzt prüfen** fordert eine neue Abfrage im nächsten Framework-Update an. Ohne laufenden Auftrag und bei geschlossener Seite oder ausgeschalteter Option gibt es keine automatischen Abfragen der drei Zusatzplugins.
 
 | Plugin | Abfrage | Möglicher Grund für eine Sperre |
 | --- | --- | --- |
@@ -38,9 +38,23 @@ Die Konfiguration speichert pro FC eine lokale Charakter-ID und die Einstellung 
 1. Stelle sicher, dass der Zielcharakter in AutoRetainer registriert ist und die lokale FC-Zuordnung stimmt. Schalte MultiMode aus und beende laufende Reisen. Der Charakter benötigt Werkstattzugang, einen erreichbaren FC-Hausätheryten und ausreichend Gil. Verwende die Heimatwelt.
 2. Richte in Lifestream beim **FC-Haus** den Weg vom Ätheryten zum Eingang ein. Bei Hindernissen im Haus hinterlege zusätzlich den Weg zum Werkstatteingang. Prüfe den Weg vor dem ersten Einsatz mit `/li workshop` auf dem Zielcharakter. Ohne funktionierenden Hauseingangspfad kann die Reise bereits nach dem Teleport enden.
 3. Öffne `/sauto` und aktiviere **Schnittstellen prüfen**. Wähle unter **Freigegebene Flotten** eine zugeordnete FC mit mindestens einem abholbereiten Boot. **Zur Werkstatt** startet die Reise direkt. **Charakter wechseln und zur Werkstatt** meldet dich vom aktuellen Charakter ab und startet den Wechsel. Der Teleport kann Gil kosten.
-4. AutoRetainer liefert Name und Heimatwelt zur gespeicherten Charakter-ID. Lifestream übernimmt den Charakterwechsel. Nach der Anmeldung werden Charakter-ID, FC und Teamstand erneut geprüft. Erst danach erhält Lifestream den Auftrag `workshop` für Teleport, Hauseingang und Werkstatt. Die Reise endet im Werkstattgebiet. Abholung, Reparatur, Neuaussendung und Einlagerung sind nicht Teil dieser Version.
+4. AutoRetainer liefert Name und Heimatwelt zur gespeicherten Charakter-ID. Lifestream übernimmt den Charakterwechsel. Nach der Anmeldung werden Charakter-ID, FC und Teamstand erneut geprüft. Erst danach erhält Lifestream den Auftrag `workshop` für Teleport, Hauseingang und Werkstatt. Die reine Reise endet im Werkstattgebiet.
+
+## U-Boote abholen, reparieren und entsenden
+
+Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren und entsenden** bei der gewünschten FC. Dieser Auftrag umfasst die Reise einschließlich eines gegebenenfalls nötigen Charakterwechsels. Prüfe vorab die Einstellungen auf dem Zielcharakter.
+
+1. Aktiviere in AutoRetainer die gewünschten U-Boote und das erneute Entsenden beim Öffnen des Werkstattpults (`SubsAutoResend2`). Für dieselbe Route wähle **Redeploy**. Auch Level-, Freischalt- und Routenpläne werden übernommen. Halte beim Öffnen keine Taste zum Unterdrücken oder reinen Abholen gedrückt.
+2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
+3. Sorge für FC-Berechtigungen, genügend freien Inventarplatz, Treibstoff und Reparaturmaterial. Die Zahl der benötigten Plätze und Materialien hängt von der Reise ab. AutoRetainer repariert Teile mit Haltbarkeit null vor dem erneuten Entsenden. Eine separate Bestätigung der Reparatur liefert die Schnittstelle nicht.
+4. Bei mehr als 4,25 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
+5. Die Zentrale vergleicht Namen und Rückkehrzeiten aller aktivierten U-Boote mit dem Teamstand. Mindestens eines muss fällig sein. Ein Boot ohne laufenden oder abgeschlossenen Timer, ein unklarer Name oder ein reiner Abholplan blockiert die Übergabe. Bei veralteten Daten zuerst die Angaben in AutoRetainer und SubmarineTracker aktualisieren.
+
+**Das Pult wird einmal geöffnet.** AutoRetainer entscheidet über die Reihenfolge und kann auch während des Ablaufs zurückkehrende, aktivierte Boote bearbeiten. Die Zentrale überwacht die zu Beginn fälligen aktivierten Boote maximal fünf Minuten. Erst neue zukünftige Rückkehrzeiten für alle diese Boote bestätigen die Entsendung. Ein fehlender Timer oder eine Abholung allein genügt nicht. Bei einer Störung prüfe die offenen Boote und AutoRetainer, bevor du erneut startest. Es gibt keine automatische Einlagerung oder manuell erzeugte Abholmeldung.
 
 ### Stopp und Fehlerfälle
+
+Auf dem Weg zum Pult stoppt `/sauto stop` die Wegsuche oder die eigene Bewegung. **Nach Öffnen des Pults beendet der Befehl nur die Überwachung. Stoppe laufende Aktionen direkt in AutoRetainer.** Dessen globale Abbruchfunktion würde auch andere Aufgaben abbrechen.
 
 Nutze **Reise stoppen** oder `/sauto stop`. Beim Verlassen der Seite bleibt die Reise aktiv und hat ein eigenes Statusfenster. Ein Stopp beendet die Ablaufsteuerung. Bei einem noch laufenden eigenen Auftrag fordert das Plugin Lifestream zum Abbruch auf. Ein bereits ausgelöster Logout oder Teleport kann dennoch abgeschlossen werden. Während der Reise keine weiteren Aufträge an Lifestream senden. Seine Abbruchfunktion wirkt auf die gesamte Warteschlange.
 
@@ -49,3 +63,5 @@ Vor dem Start sind 30 Sekunden für die Prüfung vorgesehen. Für den Wechsel un
 ### Testplan
 
 `dotnet run --project tests/TimerTests.csproj -c Release` prüft die Zustandsübergänge mit simulierten Eingaben. Im Spiel gesondert testen, ob der installierte Stand der Zusatzplugins die Daten korrekt übergibt und ob die gewählte Figur das richtige Haus und die Werkstatt erreicht. Je einen Lauf mit und ohne Wechsel, einen manuellen Stopp und einen fehlenden Hauspfad prüfen. Der Testzweig benötigt keine neue Datenbankmigration.
+
+Für den U-Boot-Auftrag zuerst mit einem aktivierten Boot testen. Prüfe Beute, Reparatur bei einem defekten Teil und neue Rückkehrzeit im Spiel. Danach mit mehreren fälligen Booten, deaktiviertem Pultstart, vollem Inventar und fehlendem Reparaturmaterial prüfen. Eine Teilabholung darf keinen vollständigen Erfolg anzeigen.

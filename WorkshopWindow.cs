@@ -34,9 +34,10 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(ulong fc,ulong cid)
+    private void BeginTrip(ulong fc,ulong cid,bool vessels=false)
     {
-        if (trip?.Running==true) return;
+        if (AutomationRunning) return;
+        withVessels=vessels;
         trip=null;
         travelNotice="";
         if (!RouteAllowed(fc,cid) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
@@ -58,6 +59,7 @@ public sealed partial class Plugin
 
     private void CancelTrip(string reason)
     {
+        EndPanel(reason);
         trip?.Stop(reason);
         if (!travelOwnsRequest) return;
         travelOwnsRequest=false;
@@ -70,7 +72,14 @@ public sealed partial class Plugin
 
     private void WorkshopTick(long now)
     {
-        if (trip is not { Running:true } route || now<nextTravelCheck) return;
+        if (trip is not {} route || now<nextTravelCheck) return;
+        if (panelRun is {} run)
+        {
+            nextTravelCheck=now+250;
+            PanelTick(now,route,run);
+            return;
+        }
+        if (!route.Running) return;
         nextTravelCheck=now+250;
         try
         {
@@ -101,7 +110,11 @@ public sealed partial class Plugin
             if (!route.Running)
             {
                 if (route.Phase==TravelPhase.Stopped) CancelTrip(route.Status);
-                else travelOwnsRequest=false;
+                else
+                {
+                    travelOwnsRequest=false;
+                    if (withVessels && route.Phase==TravelPhase.Done) panelRun=new(now);
+                }
                 return;
             }
             if (step==TravelStep.Wait) return;
@@ -145,7 +158,14 @@ public sealed partial class Plugin
 
     private void DrawTrip()
     {
-        if (trip is { } route)
+        if (panelRun is {} run)
+        {
+            Line(run.Status);
+            Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
+            if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
+            if (ImGui.Button(run.Batch==null?"Weg stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.");
+        }
+        else if (trip is { } route)
         {
             Line($"{route.Target.Name}@{route.Target.World} • {route.Status}");
             if (route.Running)

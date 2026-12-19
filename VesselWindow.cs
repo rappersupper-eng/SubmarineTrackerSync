@@ -1,0 +1,190 @@
+using System.Numerics;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using Lumina.Excel.Sheets;
+
+namespace SubmarineTrackerSync;
+
+public sealed partial class Plugin
+{
+    private readonly IObjectTable objects;
+    private readonly ITargetManager targets;
+    private bool withVessels;
+    private PanelRun? panelRun;
+    private bool AutomationRunning=>trip?.Running==true || panelRun!=null;
+    private sealed class PanelRun(long now)
+    {
+        internal long Deadline=now+45000;
+        internal long NextRefresh;
+        internal string? Name;
+        internal nint Panel;
+        internal bool Walking,Targeted;
+        internal Task<List<Vector3>>? Path;
+        internal CancellationTokenSource? Cancel;
+        internal VesselBatch? Batch;
+        internal string Status="Werkstattpult suchen";
+    }
+
+    private VesselSnapshot Snapshot(WorkshopTrip route)
+    {
+        var s=pi.GetIpcSubscriber<ulong,VesselSnapshot>("AutoRetainer.GetOfflineCharacterData").InvokeFunc(route.Target.CID);
+        if (s==null || s.CID!=route.Target.CID || s.FCID!=route.Fc)
+            throw new InvalidOperationException("AutoRetainer • Charakter oder FC nicht bestätigt.");
+        return s;
+    }
+
+    private void CheckPanelOptions(VesselSnapshot s)
+    {
+        if (!automationRead.Flag("AutoRetainer.GetConfig.SubsAutoResend2"))
+            throw new InvalidOperationException("AutoRetainer • erneutes Entsenden beim Öffnen des Pults aktivieren.");
+        if (automationRead.Flag("AutoRetainer.GetConfig.EnableAutomaticSubRegistration"))
+            throw new InvalidOperationException("AutoRetainer • automatische Registrierung neuer U-Boote ausschalten.");
+        if (automationRead.Flag("AutoRetainer.GetConfig.VendorItemAfterVoyage"))
+            throw new InvalidOperationException("AutoRetainer • automatischen Verkauf nach Reisen ausschalten.");
+        var defaults=pi.GetIpcSubscriber<CleanupPlan>("AutoRetainer.GetConfig.DefaultIMSettings").InvokeFunc();
+        var plan=s.InventoryCleanupPlan==Guid.Empty ? defaults :
+            pi.GetIpcSubscriber<List<CleanupPlan>>("AutoRetainer.GetConfig.AdditionalIMSettings").InvokeFunc()
+                .SingleOrDefault(x=>x.GUID==s.InventoryCleanupPlan);
+        if (plan==null || !plan.Safe(defaults))
+            throw new InvalidOperationException("AutoRetainer • Inventarplan prüfen und Wegwerfliste leeren.");
+        if (pi.GetIpcSubscriber<int>("AutoRetainer.PluginState.GetInventoryFreeSlotCount").InvokeFunc()<=0)
+            throw new InvalidOperationException("Kein freier Inventarplatz.");
+    }
+
+    private void EndPanel(string message)
+    {
+        if (panelRun is not {} run) return;
+        panelRun=null;
+        travelNotice=message;
+        try
+        {
+            run.Cancel?.Cancel();
+            if (run.Walking && automationRead.Flag("vnavmesh.Path.IsRunning"))
+                pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
+        }
+        catch { travelNotice+=" Bewegung in vnavmesh prüfen."; }
+        finally { run.Cancel?.Dispose(); }
+        if (run.Batch!=null)
+        {
+            changes.Signal(Environment.TickCount64-200);
+            if (message!="") travelNotice+=" AutoRetainer separat prüfen und ggf. stoppen.";
+        }
+    }
+
+    private static unsafe void OpenPanel(IGameObject obj)
+    {
+        var system=TargetSystem.Instance();
+        if (system==null || obj.Address==0) throw new InvalidOperationException("Pult nicht erreichbar.");
+        system->InteractWithObject((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)obj.Address,false);
+    }
+
+    private void PanelTick(long now,WorkshopTrip route,PanelRun run)
+    {
+        try
+        {
+            if (now>=run.Deadline) { EndPanel("Zeitlimit • "+run.Status); return; }
+            if (!client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId!=route.Target.CID ||
+                CurrentCompany()!=route.Fc || !WorkshopTrip.IsWorkshop(client.TerritoryType) ||
+                automationPlayer.HomeWorld.RowId!=automationPlayer.CurrentWorld.RowId || InDuty ||
+                condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51] ||
+                condition[ConditionFlag.InCombat] || condition[ConditionFlag.LoggingOut] ||
+                state is not { Pending:false, Incomplete:false, Rights.Secured:true } || health.Failures!=0 ||
+                !active || connecting || leaving || !config.AutomationChecksEnabled ||
+                config.AutomationCharacters.GetValueOrDefault(route.Fc)!=route.Target.CID ||
+                !state.Team.TryGetValue(route.Fc,out var group) || IsTravelBusy() ||
+                automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
+            { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
+            long utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (run.Batch is {} batch)
+            {
+                nextTravelCheck=now+1500;
+                var pending=batch.Pending(Snapshot(route),utc);
+                if (pending.Length==0)
+                {
+                    EndPanel("");
+                    travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
+                }
+                else run.Status=$"{batch.Count-pending.Length}/{batch.Count} entsandt • offen: "+string.Join(", ",pending);
+                return;
+            }
+            if (automationRead.Flag("AutoRetainer.PluginState.IsBusy") || condition[ConditionFlag.Occupied] ||
+                condition[ConditionFlag.OccupiedInEvent] || condition[ConditionFlag.OccupiedInQuestEvent] ||
+                condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
+                condition[ConditionFlag.OccupiedInCutSceneEvent])
+            { EndPanel("Charakter oder AutoRetainer bereits beschäftigt."); return; }
+
+            if (objects.LocalPlayer is not {} player) return;
+            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(2005274).Singular.ExtractText();
+            if (string.IsNullOrWhiteSpace(name)) { EndPanel("Pultname fehlt."); return; }
+            var panel=objects.SingleOrDefault(x=>x.IsTargetable &&
+                x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
+                x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase));
+            if (panel==null && run.Panel==0) return;
+            if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
+            { EndPanel("Werkstattpult nicht mehr verfügbar."); return; }
+            run.Panel=panel.Address;
+            if (now>=run.NextRefresh)
+            {
+                automationRead.Refresh();
+                run.NextRefresh=now+2000;
+            }
+            bool nav=automationRead.Loaded("vnavmesh")==true;
+            bool moving=nav && automationRead.Flag("vnavmesh.Path.IsRunning");
+            if ((moving && !run.Walking) || (nav && automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
+            { EndPanel("Andere Navigation aktiv."); return; }
+            float distance=Vector3.Distance(player.Position,panel.Position);
+            if (run.Walking)
+            {
+                if (moving && distance>3.5f) return;
+                if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
+                run.Walking=false;
+                if (distance>4.25f) EndPanel("Weg endete zu weit vom Pult.");
+                return;
+            }
+            if (distance>4.25f)
+            {
+                if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Pult gehen oder vnavmesh aktivieren."); return; }
+                run.Status="Weg zum Pult berechnen";
+                if (!automationRead.Flag("vnavmesh.Nav.IsReady")) return;
+                if (run.Path==null)
+                {
+                    run.Cancel=new();
+                    run.Path=pi.GetIpcSubscriber<Vector3,Vector3,bool,CancellationToken,Task<List<Vector3>>>(
+                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,panel.Position,false,run.Cancel.Token);
+                    return;
+                }
+                if (!run.Path.IsCompleted) return;
+                if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
+                    Vector3.Distance(points[^1],panel.Position)>4.25f || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
+                { EndPanel("Kein bestätigter Weg zum Pult."); return; }
+                run.Cancel?.Dispose();
+                run.Cancel=null;
+                run.Walking=true;
+                run.Status="Zum Werkstattpult gehen";
+                pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
+                return;
+            }
+            if (!run.Targeted)
+            {
+                targets.Target=panel;
+                run.Targeted=true;
+                run.NextRefresh=0;
+                run.Status="AutoRetainer und Flotte prüfen";
+                return;
+            }
+            if (targets.Target?.Address!=panel.Address) { EndPanel("Pult nicht mehr ausgewählt."); return; }
+            if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
+            var snapshot=Snapshot(route);
+            CheckPanelOptions(snapshot);
+            run.Batch=VesselBatch.Prepare(snapshot,group,utc);
+            run.Status="AutoRetainer • auf neue Rückkehrzeiten warten";
+            run.Deadline=now+300000;
+            OpenPanel(panel);
+        }
+        catch (InvalidOperationException ex) { EndPanel(ex.Message); }
+        catch (Exception) { EndPanel("Pult oder Schnittstelle nicht verfügbar. Einstellungen prüfen."); }
+    }
+}

@@ -158,10 +158,10 @@ public sealed partial class Plugin
 
     private void AutomationBody()
     {
-        Heading("Werkstattreise");
-        Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich. Keine Abholung.");
+        Heading("Werkstatt und U-Boote");
+        Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
         DrawTrip();
-        if (trip?.Running==true) return;
+        if (AutomationRunning) return;
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
             ResetAutomationView();
@@ -226,6 +226,8 @@ public sealed partial class Plugin
             ImGui.Spacing();
             Heading("Freigegebene Flotten");
             Hint("Reise mit AutoRetainer und Lifestream. Bei einem Wechsel wird der aktuelle Charakter abgemeldet. vnavmesh bleibt optional.");
+            Hint("U-Boot-Auftrag öffnet das Pult. AutoRetainer bearbeitet alle aktivierten fälligen Boote nach Plan und repariert defekte Teile.");
+            Hint("Zum Pult bei Bedarf mit vnavmesh. Laufende Pultaktionen in AutoRetainer stoppen.");
             foreach (var (id,g) in state.Team)
             {
                 var count=Voyages.Ready(g,utc);
@@ -236,6 +238,7 @@ public sealed partial class Plugin
                 if (target==0 || count==0 || InDuty) continue;
                 string action=target==checkedCharacter?"Zur Werkstatt":"Charakter wechseln und zur Werkstatt";
                 if (ImGui.Button($"{action}##travel{id}")) { BeginTrip(id,target); return; }
+                if (ImGui.Button($"Abholen, reparieren und entsenden##vessels{id}")) { BeginTrip(id,target,true); return; }
             }
         }
         LogAutomation(blocker??"Vorprüfung bestanden");
