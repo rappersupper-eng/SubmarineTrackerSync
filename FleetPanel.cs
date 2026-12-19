@@ -88,13 +88,33 @@ public sealed partial class Plugin
             if (focus) { ImGui.SetScrollHereY(.1f); focusCompany=0; }
             if(compact && simulate) DrawVisit(id);
             else if (compact && ready>0) DrawGuildStart(id,ready);
+            if(compact && !simulate && !AutomationRunning && !safety.Running && !safety.Locked &&
+                config.AutomationChecksEnabled && client.IsLoggedIn && automationPlayer.IsLoaded &&
+                WorkshopTrip.IsWorkshop(client.TerritoryType) && automationPlayer.ContentId!=0 &&
+                config.AutomationCharacters.GetValueOrDefault(id)==automationPlayer.ContentId && CurrentCompany()==id)
+                DrawInventoryStart(id,automationPlayer.ContentId);
             if (expanded) BoatTable(id,g,now,compact);
         }
     }
 
+    private void DrawInventoryStart(ulong fc,ulong cid)
+    {
+        var rules=config.ChestRules.GetValueOrDefault(fc);
+        if(rules is not {Enabled:true,OnlyNew:false} || !rules.ValidLayout())
+        {
+            if(ImGui.Button($"Einlagerung einrichten##storage-{fc}")) AutomationLink(AutomationSection.Guilds,fc);
+            Tip("Für vorhandene Beute Einlagerung freigeben, Nur neue Beute ausschalten und Boxen prüfen.");
+            return;
+        }
+        if(!ImGui.Button($"Vorhandene Beute einlagern##inventory-{fc}-{cid}")) return;
+        var order=OverlayOrder.InventoryClick(true,fc,cid,rules,LocalWorkshop(fc,cid),
+            AutomationRunning || safety.Running,safety.Locked,simulate);
+        if(order is {} inventory) BeginTrip(inventory);
+    }
+
     private static string ModeText(int mode,bool storage)=>mode switch
     {
-        0=>storage?"Abholen und einlagern":"Abholen nach FC-Regeln",
+        0=>storage?"Abholen und einlagern":"Abholen • Truhe nicht freigegeben",
         1=>"Abholen ohne Einlagerung",
         2=>"Nur zur Werkstatt",
         _=>"Einstellung prüfen"
@@ -137,6 +157,8 @@ public sealed partial class Plugin
         Tip(mode==2?"Nur Reise zur Werkstatt dieser FC.":"Nur diese FC. AutoRetainer übernimmt Abholung, Reparatur und Entsendung.");
         if(wide) ImGui.SameLine();
         if(ImGui.Button($"Auftrag ändern##edit{fc}") && !clicked) AutomationLink(AutomationSection.Guilds,fc);
+        if(mode!=2 && !(mode==0 && storage))
+            Hint(storage?"Truhe aus • Auftrag ohne Einlagerung":"Truhe aus • FC-Freigabe fehlt");
         if(change) Hint("Wechselt den Charakter vor der Reise.");
         if(!clicked) return;
         var order=OverlayOrder.FromClick(clicked,fc,cid,mode,storage,rules?.ValidLayout()??false,

@@ -214,6 +214,7 @@ public sealed partial class Plugin
                     {
                         if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
                         { EndPanel("Keine Einlagerungsfreigabe."); return; }
+                        safety.Note("Einlagerung • warte auf Abschluss der Pultaktionen");
                         changes.Signal(now-200);
                         run.Cancel?.Cancel();
                         run.Cancel?.Dispose();
@@ -258,10 +259,16 @@ public sealed partial class Plugin
                         chest.Limits[id]=(int)item.StackSize;
                     }
                     if(!chest.HasLoot())
-                    { StorageComplete(route,0); return; }
+                    {
+                        safety.Note(chest.Rules.OnlyNew?"Truhe • kein freigegebener Mengenzuwachs nach Reserven":
+                            "Truhe • keine passenden Verkaufsartikel nach Behalten und Reserven");
+                        StorageComplete(route,0);
+                        return;
+                    }
                     run.WaitingForPanel=false;
                     run.Deadline=now+45000;
                     run.Status="Gildentruhe in der Werkstatt suchen";
+                    safety.Note(run.Status);
                 }
                 if(chest.Opened)
                 {

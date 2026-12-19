@@ -294,7 +294,13 @@ public sealed partial class Plugin
         Hint(cid==0?"Charakter fehlt":cid==automationPlayer.ContentId?"Aktiver Charakter":"Charakterwechsel nötig");
         if(cid==0 && ImGui.Button("Zur Charakterzuordnung")) section=AutomationSection.Setup;
         int mode=config.OverlayModes.GetValueOrDefault(fc);
-        bool storage=config.ChestRules.GetValueOrDefault(fc)?.Enabled==true;
+        if(!config.ChestRules.TryGetValue(fc,out var depositRules)) config.ChestRules[fc]=depositRules=new();
+        if(ImGui.Checkbox($"Einlagerung für diese FC freigeben##enable{fc}",ref depositRules.Enabled))
+        {
+            preview.Clear();
+            SaveSafety();
+        }
+        bool storage=depositRules.Enabled;
         ImGui.SetNextItemWidth(Math.Min(22*Unit,ImGui.GetContentRegionAvail().X-10*Unit));
         if(ImGui.BeginCombo($"Overlay-Auftrag##mode{fc}",ModeText(mode,storage)))
         {
@@ -308,6 +314,10 @@ public sealed partial class Plugin
             ImGui.EndCombo();
         }
         Hint(mode==2?"Reise zur Werkstatt ohne Pultaktion.":"AutoRetainer holt aktivierte Boote ab, repariert und entsendet sie nach Plan. Ein Wechsel kann Teleportkosten verursachen.");
+        if(!storage) Tint(Accent,"Truhe aus • Die Sortierung allein aktiviert keine Einlagerung.");
+        else if(mode!=0) Hint("Für Einlagerung nach der Entsendung „Abholen und einlagern“ auswählen.");
+        else Hint(depositRules.OnlyNew?"Truhe an • nur neue Beute":"Truhe an • auch vorhandene Verkaufsartikel nach FC-Regeln");
+        if(storage && !depositRules.OnlyNew) Hint("In der Werkstatt im Overlay auch ohne fällige Boote möglich • Vorhandene Beute einlagern");
         if(ImGui.Button("Overlay anzeigen (/sus)")) overlay=true;
         ImGui.SameLine();
         if(ImGui.Checkbox("Simulation",ref simulate)) preview.Clear();

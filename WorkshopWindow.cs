@@ -12,11 +12,16 @@ public sealed partial class Plugin
     private string travelNotice="";
     private bool IsTravelBusy()=>automationRead.Flag("Lifestream.IsBusy");
 
-    private bool RouteAllowed(ulong fc,ulong cid,bool test=false) =>
+    private bool LocalWorkshop(ulong fc,ulong cid)=>client.IsLoggedIn && automationPlayer.IsLoaded &&
+        automationPlayer.ContentId==cid && WorkshopTrip.IsWorkshop(client.TerritoryType) && CurrentCompany()==fc &&
+        config.ChestRules.GetValueOrDefault(fc) is {Enabled:true,OnlyNew:false} rules && rules.ValidLayout();
+
+    private bool RouteAllowed(ulong fc,ulong cid,bool test=false,bool inventory=false) =>
         config.AutomationChecksEnabled && active && !connecting && !leaving &&
         state is { Pending:false, Incomplete:false, Rights.Secured:true } && health.Failures==0 &&
         config.AutomationCharacters.GetValueOrDefault(fc)==cid && cid!=0 &&
-        state.Team.TryGetValue(fc,out var g) && WorkshopVisit.Eligible(test,Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())>0);
+        state.Team.TryGetValue(fc,out var g) && (inventory ? !test && LocalWorkshop(fc,cid) :
+            WorkshopVisit.Eligible(test,Voyages.Ready(g,DateTimeOffset.UtcNow.ToUnixTimeSeconds())>0));
 
     private TravelCharacter ReadDestination(ulong fc,ulong cid)
     {
@@ -37,10 +42,14 @@ public sealed partial class Plugin
     private void BeginTrip(OverlayOrder order,bool test=false)
     {
         var (fc,cid,vessels,deposit)=order;
+        bool inventory=deposit && !vessels;
+        if(inventory && (arrivals.Pending || preLoginJob || !LocalWorkshop(fc,cid) ||
+            health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected))
+        { travelNotice="Einlagerung • Anmeldung, Werkstatt und Teamabgleich prüfen."; return; }
         if(test && !VisitReady()) return;
         if(AutomationRunning || safety.Running || safety.Locked || simulate!=test || !overlay ||
            test && (vessels || deposit || preLoginJob || arrivals.Pending) ||
-           !RouteAllowed(fc,cid,test) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
+           !RouteAllowed(fc,cid,test,inventory) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
                config.RoundLimit,config.GentleMode,config.GentleDelayMs))
         {
             travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
@@ -61,9 +70,13 @@ public sealed partial class Plugin
         reservation=new(fc);
         withVessels=vessels;
         withDeposit=deposit;
+        if(!test && (vessels || deposit))
+            safety.Note(inventory?"Nur Truhe • vorhandene Verkaufsartikel nach FC-Regeln":
+                deposit?"Boote und Truhe • Einlagerung nach Entsendung":
+                config.ChestRules.GetValueOrDefault(fc)?.Enabled==true?"Nur Boote • Auftrag ohne Einlagerung":"Nur Boote • Einlagerung für diese FC nicht freigegeben");
         trip=null;
         travelNotice="";
-        if (!RouteAllowed(fc,cid,test) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
+        if (!RouteAllowed(fc,cid,test,inventory) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
             automationPlayer.ContentId==0 || InDuty)
         {
             CancelTrip("Anmeldung, Teamrechte und Rückkehr prüfen.",fault:SafetyFault.Start);
@@ -118,7 +131,8 @@ public sealed partial class Plugin
         nextTravelCheck=now+250;
         try
         {
-            if (!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null))
+            bool inventory=withDeposit && !withVessels;
+            if (!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null,inventory))
             {
                 CancelTrip("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
                 return;
@@ -145,6 +159,9 @@ public sealed partial class Plugin
             if(route.CheckPlot && live && !busy && !frame.Loading && frame.Company==route.Fc &&
                 cid==route.Target.CID && WorkshopTrip.District(frame.Zone) && !frame.Inside)
                 frame=frame with { Plot=TravelDistance() };
+            if(inventory && (loading || !live || cid!=route.Target.CID || frame.Company!=route.Fc ||
+                !WorkshopTrip.IsWorkshop(frame.Zone) || busy || frame.Occupied))
+            { CancelTrip("Truhenauftrag • Werkstatt verlassen oder Charakter beschäftigt."); return; }
             var step=route.Tick(now,frame);
             if(step==TravelStep.Wait && route.Running)
                 route.ExplainWait(frame,travelRead.Ready,arrivals.Pending || preLoginJob,safety.Delay(now)>0);
@@ -157,7 +174,15 @@ public sealed partial class Plugin
                 {
                     travelOwnsRequest=false;
                     safety.Note("Werkstatt erreicht • FC bestätigt");
-                    if ((route.Visit!=null || withVessels) && route.Phase==TravelPhase.Done) panelRun=new(now);
+                    if(inventory)
+                    {
+                        if(!LocalWorkshop(route.Fc,route.Target.CID) || automationRead.Flag("AutoRetainer.PluginState.IsBusy") ||
+                            automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus") || SelectVisible() || ChestShown())
+                        { CancelTrip("Vor dem Einlagern AutoRetainer und offene Menüs prüfen."); return; }
+                        panelRun=new(now){Chest=new(config.ChestRules[route.Fc]),WaitingForPanel=true,
+                            Deadline=now+45000,Status="Vorhandene Verkaufsartikel prüfen"};
+                    }
+                    else if ((route.Visit!=null || withVessels) && route.Phase==TravelPhase.Done) panelRun=new(now);
                 }
                 return;
             }

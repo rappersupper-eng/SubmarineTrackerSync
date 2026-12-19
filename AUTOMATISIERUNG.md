@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.22.100
+# Automatisierungszentrale · Entwicklung 0.7.23
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -12,6 +12,12 @@ Unter **/sauto** findest du vier Bereiche.
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
 Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten keine Aufträge. Während eines Auftrags ist kein weiterer Start möglich. Nach Abschluss oder Abbruch wird keine andere FC aufgerufen. Ein gestarteter Auftrag läuft beim Ausblenden des Overlays weiter. Mit `/sauto stop` stoppst du die lokale Steuerung. Separat laufende AutoRetainer-Aufträge dort stoppen.
+
+## Vorhandene Beute einlagern
+
+Unter **/sauto → Gilden** steht die Freigabe **Einlagerung für diese FC freigeben** direkt beim Auftrag. Sie ist unabhängig von der Sortierung. Für künftige Fahrten wähle **Abholen und einlagern** und prüfe im Overlay die Aufschrift **Start • Abholen + einlagern**.
+
+Für eine bereits abgeschlossene Runde bleibe mit dem zugeordneten Charakter in der eigenen Werkstatt. Prüfe zuerst die Behalten-Regeln und die Fachzuordnung. Nur wenn **Nur neue Beute** ausgeschaltet ist, kann der Tracker vorhandene Verkaufsartikel übertragen. Das schließt ältere Bestände der acht konfigurierten Artikel ein. Öffne **/sus**, deaktiviere bei Bedarf **Nur bereit** und drücke bei der Gilde **Vorhandene Beute einlagern**. Das funktioniert auch mit null fälligen Booten. Es gibt keinen Charakterwechsel, Teleport oder Pultzugriff. Reservierung, Sicherheitsprüfung, Mengenreserven und Bestätigung jeder Verschiebung bleiben aktiv.
 
 ## Höhenprüfung
 
@@ -179,7 +185,7 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 
 ## Verkaufsgegenstände einlagern
 
-1. Öffne unter **Gilden** bei der gewünschten FC **Einlagerung einrichten**. Aktiviere die Freigabe und prüfe jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
+1. Aktiviere unter **Gilden** die Freigabe für die gewünschte FC und prüfe unter **Einlagerung einrichten** jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
 2. **Auto** sucht in den zugänglichen Fächern zuerst gleichartige Stapel und dann freie Plätze. **Fach 1** bis **Fach 5** binden das Item an genau ein Fach. **Behalten** schließt das Item aus. HQ und NQ bleiben getrennt. Bei Platzmangel in einem festen Fach bleibt der Rest im Inventar.
 3. Schalte in der FC die Einlagerung frei und wähle den ersten Overlay-Auftrag **Abholen und einlagern**. Im Overlay drückst du **Start • Abholen + einlagern**. Dieser Auftrag schließt Reparatur und erneutes Entsenden ein.
 4. Prüfe den Abschlussbericht. Für jede weitere FC ist ein eigener Klick im Overlay erforderlich.

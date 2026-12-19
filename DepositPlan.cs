@@ -149,6 +149,13 @@ internal static class DepositPlan
 // A start exists only on the frame in which the FC-specific overlay button was pressed.
 internal readonly record struct OverlayOrder(ulong Fc,ulong Character,bool Vessels,bool Deposit)
 {
+    internal static OverlayOrder? InventoryClick(bool clicked,ulong fc,ulong character,DepositRules? rules,
+        bool localWorkshop,bool busy,bool locked,bool simulation)
+    {
+        if(!clicked || fc==0 || character==0 || !localWorkshop || busy || locked || simulation ||
+            rules is not {Enabled:true,OnlyNew:false} || !rules.ValidLayout()) return null;
+        return new(fc,character,false,true);
+    }
     internal static OverlayOrder? FromClick(bool clicked,ulong fc,ulong character,int mode,
         bool storageEnabled,bool layoutValid,bool ready,bool busy,bool locked,bool simulation)
     {

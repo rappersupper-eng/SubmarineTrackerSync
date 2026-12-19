@@ -85,6 +85,27 @@ internal static class DepositTests
             Check(Click(fc,false)==null && Click(fc+1,false)==null,"no follow-up");
         }
         Console.WriteLine("Overlay start OK: 10 guilds, manual single selection, no follow-up");
+        var existing=new DepositRules{UseRows=true,FirstBox=4,SecondBox=5};
+        OverlayOrder? Inventory(bool click=true,bool here=true,bool active=false,bool locked=false,bool simulation=false)=>
+            OverlayOrder.InventoryClick(click,1,10,existing,here,active,locked,simulation);
+        Check(Inventory()==null,"explicit FC permission required");
+        existing.Enabled=true;
+        Check(Inventory()==new OverlayOrder(1,10,false,true),"chest only without ready vessels");
+        Check(Inventory(false)==null && Inventory(here:false)==null && Inventory(active:true)==null &&
+            Inventory(locked:true)==null && Inventory(simulation:true)==null,"manual local workshop guard");
+        var boxes=new SortedDictionary<int,Cell[]>{[4]=new Cell[50],[5]=new Cell[50]};
+        for(uint item=22500;item<=22507;item++)
+        {
+            var proposal=DepositPlan.Next([new Cell(item,3)],boxes,existing,limits);
+            Check(proposal is {} move && move.Page==(item<22504?4:5) &&
+                move.Slot==existing.Range(item).Start,"inventory box and row");
+        }
+        existing.OnlyNew=true;
+        Check(Inventory()==null,"no retrospective new loot");
+        existing.OnlyNew=false;
+        existing.SecondBox=4;
+        Check(Inventory()==null,"invalid chest layout");
+        Console.WriteLine("Inventory OK: manual chest only, own workshop, opt-in, no new-only, rows in tabs 4 and 5");
         ComparePlans();
         Console.WriteLine("Deposit checks OK (8160 inventory combinations plus routing and confirmation)");
     }
