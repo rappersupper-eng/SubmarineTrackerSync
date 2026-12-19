@@ -25,6 +25,7 @@ public sealed partial class Plugin
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
         internal VesselBatch? Batch;
+        internal string[]? LastPending;
         internal string Status="Werkstattpult suchen";
     }
 
@@ -107,7 +108,11 @@ public sealed partial class Plugin
                     EndPanel("");
                     travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
                 }
-                else run.Status=$"{batch.Count-pending.Length}/{batch.Count} entsandt • offen: "+string.Join(", ",pending);
+                else if (pending!=run.LastPending)
+                {
+                    run.LastPending=pending;
+                    run.Status=$"{batch.Count-pending.Length}/{batch.Count} entsandt • offen: "+string.Join(", ",pending);
+                }
                 return;
             }
             if (automationRead.Flag("AutoRetainer.PluginState.IsBusy") || condition[ConditionFlag.Occupied] ||

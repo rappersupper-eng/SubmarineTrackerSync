@@ -49,6 +49,63 @@ internal static class VesselTests
         var discard=new CleanupPlan{IMDiscardList=[1]};
         if(!clean.Safe(clean) || clean.Safe(discard) || discard.Safe(clean) || new CleanupPlan().Safe(clean))
             throw new Exception("Discard plan");
+        Measure();
         Console.WriteLine("Voyage checks passed");
+    }
+
+    private static void Measure()
+    {
+        var due=new Dictionary<string,uint>{{"A",80},{"B",85},{"C",90},{"D",95}};
+        var fleet=new Group(1,[new(1,1,80),new(2,1,85),new(3,1,90),new(4,1,95)],
+            new(){[1]="A",[2]="B",[3]="C",[4]="D"});
+        var rows=due.Select(p=>new VesselTimer{Name=p.Key,ReturnTime=p.Value}).ToList();
+        var input=new VesselSnapshot
+        {
+            EnabledAirships=[], EnabledSubs=[..due.Keys], OfflineSubmarineData=rows,
+            AdditionalSubmarineData=due.ToDictionary(p=>p.Key,p=>new VesselPlan{VesselBehavior=1})
+        };
+        var batch=VesselBatch.Prepare(input,fleet,100);
+        string[] Reference()=>due.Where(pair=>input.OfflineSubmarineData?.Count(v=>v.Name==pair.Key)!=1 ||
+            !input.OfflineSubmarineData.Any(v=>v.Name==pair.Key && v.ReturnTime>100 && v.ReturnTime>pair.Value))
+            .Select(pair=>pair.Key).ToArray();
+        void Compare()
+        {
+            if(!batch.Pending(input,100).Order().SequenceEqual(Reference().Order()))
+                throw new Exception("Inconsistent pending voyages");
+        }
+        // Every combination of unchanged, collected, redeployed and expired timers.
+        for(int code=0; code<256; code++)
+        {
+            for(int i=0;i<4;i++) rows[i].ReturnTime=((code>>(2*i))&3) switch
+                {0=>due[rows[i].Name],1=>0u,2=>500u,_=>100u};
+            Compare();
+        }
+        input.OfflineSubmarineData=null;
+        Compare();
+        input.OfflineSubmarineData=rows;
+        rows.Reverse();
+        rows[0].ReturnTime=rows[1].ReturnTime=500;
+        rows.Add(rows[0]);
+        Compare();
+        rows.RemoveAt(4);
+        Compare();
+        void Sample(string label,Func<string[]> read)
+        {
+            const int count=20000;
+            for(int i=0;i<2000;i++) read();
+            long start=System.Diagnostics.Stopwatch.GetTimestamp();
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            int sum=0;
+            for(int i=0;i<count;i++) sum+=read().Length;
+            long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            double ns=System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalNanoseconds/count;
+            if(sum!=count*2) throw new Exception("Partial deployment benchmark");
+            Console.WriteLine($"Voyage sample {label}: {ns:F1} ns, {bytes/(double)count:F1} B per check");
+        }
+        for(int i=1;i<=3;i++)
+        {
+            Sample($"original {i}",Reference);
+            Sample($"current {i}",()=>batch.Pending(input,100));
+        }
     }
 }

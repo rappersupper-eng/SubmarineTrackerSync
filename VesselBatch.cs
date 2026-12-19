@@ -49,10 +49,36 @@ internal sealed class VesselBatch
         return batch;
     }
 
-    internal string[] Pending(VesselSnapshot s,long utc) =>
-        due.Where(pair=>s.OfflineSubmarineData?.Count(v=>v.Name==pair.Key)!=1 ||
-            !s.OfflineSubmarineData.Any(v=>v.Name==pair.Key && v.ReturnTime>utc && v.ReturnTime>pair.Value))
-            .Select(pair=>pair.Key).ToArray();
+    // Up to four boats. Reuse the last result while the same boats are outstanding.
+    private int previousMask=-1;
+    private string[] outstanding=[];
+    internal string[] Pending(VesselSnapshot s,long utc)
+    {
+        int mask=0, bit=1;
+        foreach (var (name,oldTimer) in due)
+        {
+            int matches=0;
+            uint timer=0;
+            if (s.OfflineSubmarineData is {} rows)
+                foreach (var row in rows)
+                    if (row.Name==name) { matches++; timer=row.ReturnTime; }
+            if (matches!=1 || timer<=utc || timer<=oldTimer) mask|=bit;
+            bit<<=1;
+        }
+        if (previousMask!=mask)
+        {
+            previousMask=mask;
+            outstanding=new string[System.Numerics.BitOperations.PopCount((uint)mask)];
+            bit=1;
+            int index=0;
+            foreach (var name in due.Keys)
+            {
+                if ((mask&bit)!=0) outstanding[index++]=name;
+                bit<<=1;
+            }
+        }
+        return outstanding;
+    }
 }
 
 internal sealed class CleanupPlan
