@@ -12,17 +12,32 @@ internal sealed class ChestReader
     private ulong current;
     private long next,stableSince;
     private string previous="",sent="";
+    private readonly PageChecks checks=new();
+    private Dictionary<int,Dictionary<string,int>> candidates=new();
+    private bool automatic;
+    internal ulong Current=>current;
+    internal IReadOnlyDictionary<int,Dictionary<string,int>> Candidates=>candidates;
+    internal bool NeedsCheck(int index)=>candidates.TryGetValue(index,out var items) && checks.Evidence(index,items.Count>0,automatic)==null;
+    internal void Confirm(int index) { if (NeedsCheck(index)) checks.Confirm(index); }
+    private void ClearVisit()
+    {
+        previous=sent="";
+        checks.Clear();
+        candidates=new();
+    }
     internal string Status {get;private set;}="";
     internal void Reset()
     {
         current=0;
-        previous=sent=Status="";
+        ClearVisit();
+        Status="";
         next=0;
     }
 
     // Only copy values on the framework thread. Never retain client pointers.
-    internal unsafe StockCommand? Scan(long now,long utc,Dictionary<ulong,Group> allowed,Dictionary<ulong,Stock> stock)
+    internal unsafe StockCommand? Scan(long now,long utc,Dictionary<ulong,Group> allowed,Dictionary<ulong,Stock> stock,bool automaticPages)
     {
+        if (automatic!=automaticPages) { ClearVisit(); automatic=automaticPages; }
         if (now<next) return null;
         if (now-next>800) previous="";
         next=now+400;
@@ -30,7 +45,8 @@ internal sealed class ChestReader
         if (agent==null || !agent->IsAgentActive() || !agent->IsAddonShown() || !agent->IsAddonReady())
         {
             current=0;
-            previous=sent=Status="";
+            ClearVisit();
+            Status="";
             return null;
         }
         var company=InfoProxyFreeCompany.Instance();
@@ -39,14 +55,16 @@ internal sealed class ChestReader
         {
             Status="Keine Freigabe für diese Truhe.";
             current=0;
+            ClearVisit();
             return null;
         }
         if (current!=company->Id)
         {
             current=company->Id;
-            previous=sent="";
+            ClearVisit();
         }
         var pages=new Dictionary<int,Dictionary<string,int>>();
+        var signatures=new Dictionary<int,string>();
         for (var index=0;index<Tabs.Length;index++)
         {
             var container=inventory->GetInventoryContainer(Tabs[index]);
@@ -54,6 +72,7 @@ internal sealed class ChestReader
                 container->Type!=Tabs[index]) continue;
             var items=new Dictionary<string,int>();
             var valid=true;
+            var contents=new System.Text.StringBuilder();
             for (int slot=0;slot<50;slot++)
             {
                 var item=container->GetInventorySlot(slot);
@@ -62,17 +81,34 @@ internal sealed class ChestReader
                 if (item->ItemId==0 || item->Quantity is <1 or >999 || item->Slot!=slot || item->Container!=Tabs[index])
                 { valid=false; break; }
                 var id=item->GetBaseItemId();
+                contents.Append(slot).Append('/').Append(id).Append('/').Append(item->Quantity).Append('/').Append((int)item->Flags).Append(';');
                 if (!Catalog.Tracked(id)) continue;
                 var key=Catalog.Key(id,(item->Flags & InventoryItem.ItemFlags.HighQuality)!=0);
                 items[key]=items.GetValueOrDefault(key)+item->Quantity;
             }
-            if (valid) pages[index+1]=items;
+            if (valid) { pages[index+1]=items; signatures[index+1]=contents.ToString(); }
         }
-        Status=$"Truhe geöffnet • {pages.Count}/5 Fächer geladen";
-        var signature=JsonSerializer.Serialize(pages);
-        if (previous!=signature) { previous=signature; stableSince=now; return null; }
-        if (pages.Count==0 || now-stableSince<1600 || signature==sent) return null;
-        sent=signature;
-        return new("capture",current,stock.GetValueOrDefault(current)?.Revision??0,new Capture(utc,pages));
+        for (var i=1;i<=5;i++) checks.Observe(i,signatures.GetValueOrDefault(i));
+        var signature=JsonSerializer.Serialize(signatures);
+        if (previous!=signature)
+        {
+            previous=signature;
+            stableSince=now;
+            candidates=new();
+            Status="Truhe wird geprüft …";
+            return null;
+        }
+        if (pages.Count==0 || now-stableSince<1600) return null;
+        candidates=pages;
+        var evidence=new Dictionary<int,string>();
+        foreach (var (index,items) in pages)
+            if (checks.Evidence(index,items.Count>0,automatic) is string proof) evidence[index]=proof;
+        Status=$"Truhe geöffnet • {evidence.Count}/5 Fächer bestätigt";
+        if (evidence.Count==0) return null;
+        var verified=pages.Where(x=>evidence.ContainsKey(x.Key)).ToDictionary();
+        var key=JsonSerializer.Serialize(verified);
+        if (key==sent) return null;
+        sent=key;
+        return new("capture_checked",current,stock.GetValueOrDefault(current)?.Revision??0,new Capture(utc,verified,evidence));
     }
 }

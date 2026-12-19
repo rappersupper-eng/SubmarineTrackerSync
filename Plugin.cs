@@ -282,7 +282,7 @@ public sealed partial class Plugin : IDalamudPlugin
             var changed=(health.Failures==0 || due) && changes.Take(now);
             if (changed || due || (open && payRefresh)) Start(changed:changed);
             else if (health.Failures==0 && state is { Rights.Secured:true, Inventory: { } stocks } &&
-                reader.Scan(now,utc,state.Team,stocks) is { } scan) Start(stock:scan);
+                reader.Scan(now,utc,state.Team,stocks,config.AutoStockPages) is { } scan) Start(stock:scan);
         }
     }
     private void Draw()

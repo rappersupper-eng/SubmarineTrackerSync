@@ -7,7 +7,7 @@ declare
  y text:=encode(sha256(convert_to(s||b,'UTF8')),'hex');
  z text:=encode(sha256(convert_to(s||c,'UTF8')),'hex');
  now_sec bigint:=floor(extract(epoch from clock_timestamp()));
- req jsonb:=jsonb_build_object('At',now_sec-10,'Pages','{"1":{"22500":1,"10155":500},"2":{},"3":{},"4":{},"5":{}}'::jsonb);
+ req jsonb:=jsonb_build_object('Evidence','{"1":"manual","2":"manual","3":"manual","4":"manual","5":"manual"}'::jsonb,'At',now_sec-10,'Pages','{"1":{"22500":1,"10155":500},"2":{},"3":{},"4":{},"5":{}}'::jsonb);
  v jsonb:='[{"Id":2,"Rank":4,"Return":100}]';
  r jsonb; p jsonb; actions jsonb; row_id text; t text; expected bigint;
 begin
@@ -24,7 +24,7 @@ begin
  perform public.stracker_v2(s,a,'promote','',0,jsonb_build_object('Target',y));
  perform public.stracker_v2(s,a,'revoke','3',0,jsonb_build_object('Target',x));
  foreach row_id in array array['2','3'] loop
-   perform public.stracker_chest(s,b,'capture',row_id,0,req);
+   perform public.stracker_chest(s,b,'capture_checked',row_id,0,req);
    r:=public.stracker_pay(s,b,'pay_cost',row_id,0,jsonb_build_object('Mode','fixed','Value',case when row_id='2' then 7000 else 7400 end));
    p:=r#>array['Ledger','Books',row_id,'Preview'];
    actions:=p||'{"Confirm":"yes"}'::jsonb;
@@ -55,16 +55,16 @@ begin
  if public.stracker_pay(s,b,'pay_paid','3',1,jsonb_build_object('Target',z,'Confirm','yes'))->>'Status'<>'changed' then raise exception 'repeat payment'; end if;
  begin perform public.stracker_v2(s,a,'delete','',0,'{"Confirm":"yes"}'); raise exception 'lost debt';
  exception when raise_exception then if sqlerrm<>'unsettled claims' then raise; end if; end;
- perform public.stracker_chest(s,b,'capture','2',1,jsonb_build_object('At',now_sec+1,'Pages','{"1":{}}'::jsonb));
+ perform public.stracker_chest(s,b,'capture_checked','2',1,jsonb_build_object('Evidence','{"1":"manual","2":"manual","3":"manual","4":"manual","5":"manual"}'::jsonb,'At',now_sec+1,'Pages','{"1":{}}'::jsonb));
  r:=public.stracker_pay(s,b,'pay_read','',0,null);
  if r#>>'{Ledger,Books,2,Held}' is distinct from '1' or r#>>'{Ledger,Books,2,Preview,Error}' is distinct from 'incomplete' then raise exception 'partial'; end if;
- perform public.stracker_chest(s,b,'capture','2',2,req||jsonb_build_object('At',now_sec+2));
+ perform public.stracker_chest(s,b,'capture_checked','2',2,req||jsonb_build_object('Evidence','{"1":"manual","2":"manual","3":"manual","4":"manual","5":"manual"}'::jsonb,'At',now_sec+2));
  actions:='{"Held":1,"Reason":"Old sale verified","Confirm":"yes"}';
  begin perform public.stracker_pay(s,b,'pay_resolve','2',3,actions); raise exception 'officer override';
  exception when raise_exception then if sqlerrm<>'access denied' then raise; end if; end;
  r:=public.stracker_pay(s,a,'pay_resolve','2',3,actions);
  if r->>'Status' is distinct from 'resolved' or r#>>'{Ledger,Books,2,History,0,Reason}' is distinct from 'Old sale verified' then raise exception 'resolve'; end if;
- perform public.stracker_chest(s,b,'capture','3',1,jsonb_build_object('At',now_sec+2,'Pages','{"1":{"10155":5},"2":{},"3":{},"4":{},"5":{}}'::jsonb));
+ perform public.stracker_chest(s,b,'capture_checked','3',1,jsonb_build_object('Evidence','{"1":"manual","2":"manual","3":"manual","4":"manual","5":"manual"}'::jsonb,'At',now_sec+2,'Pages','{"1":{"10155":5},"2":{},"3":{},"4":{},"5":{}}'::jsonb));
  r:=public.stracker_pay(s,b,'pay_read','',0,null);
  if r#>>'{Ledger,Books,3,Held}' is not null or r#>>'{Ledger,Books,3,History,0,ClearedBy}' is distinct from y or
     r#>'{Ledger,Mine,0,Payment}' is distinct from 'null'::jsonb then raise exception 'clear'; end if;
