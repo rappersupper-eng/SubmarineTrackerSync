@@ -3,6 +3,7 @@ namespace SubmarineTrackerSync;
 public sealed class DepositRules
 {
     public bool Enabled;
+    public bool OnlyNew;
     // 0 = automatic, 1..5 = fixed tab, -1 = leave in inventory.
     public Dictionary<uint,int> Tabs=new();
     // Existing FCs keep the free placement mode until they opt into rows.
@@ -80,8 +81,9 @@ internal static class DepositPlan
     // Consider partial stacks across all allowed tabs before consuming an empty slot.
     // For equal choices, reserve scarce space for fixed-tab items first.
     internal static DepositMove? Next(Cell[] bags,SortedDictionary<int,Cell[]> pages,DepositRules rules,
-        IReadOnlyDictionary<uint,int> limits)
+        IReadOnlyDictionary<uint,int> limits,LootGuard? loot=null)
     {
+        if(rules.OnlyNew && loot==null) return null;
         if(rules.UseRows && !rules.ValidLayout()) return null;
         DepositMove? best=null;
         int score=4;
@@ -94,7 +96,9 @@ internal static class DepositPlan
             if (!Wanted(item,rules) || !limits.TryGetValue(item.Id,out int limit) ||
                 limit is <1 or >999 || item.Count>limit) continue;
             var key=(item.Id,item.Hq);
-            if(seen[..used].Contains(key)) continue;
+            // The client moves a whole stack or fills the target. Never assume a quantity selector.
+            if(loot!=null && loot.Available(item)<item.Count) continue;
+            if(loot==null && seen[..used].Contains(key)) continue;
             if(used<seen.Length) seen[used++]=key;
             int tab=rules.Tab(item.Id);
             int priority=tab==0?1:0;

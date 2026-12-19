@@ -162,6 +162,7 @@ public sealed partial class Plugin
         Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
         DrawTrip();
         if (AutomationRunning || safety.Locked) return;
+        DrawProtection();
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
             ResetAutomationView();
@@ -229,7 +230,7 @@ public sealed partial class Plugin
             Hint("U-Boot-Auftrag öffnet das Pult. AutoRetainer bearbeitet alle aktivierten fälligen Boote nach Plan und repariert defekte Teile.");
             Hint("Zum Pult bei Bedarf mit vnavmesh. Laufende Pultaktionen in AutoRetainer stoppen.");
             ImGui.Checkbox("Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten",ref allReady);
-            Hint("Nur mit dem Einlagerungsknopf. Die Runde wechselt ggf. Charaktere und nimmt auch vorhandene Verkaufsitems mit.");
+            Hint("Nur mit dem Einlagerungsknopf. Die Runde nutzt je FC die gewählte Beuteregel.");
             if(chestLog.Count>0 && ImGui.CollapsingHeader("Einlagerungsprotokoll"))
                 foreach(var entry in chestLog.Reverse()) Hint(entry);
             foreach (var (id,g) in state.Team)
@@ -241,11 +242,12 @@ public sealed partial class Plugin
                     (id==fc?"aktive FC":target!=0?"zugeordnet":"offen"));
                 DrawChestRules(id);
                 if (target==0 || count==0 || InDuty) continue;
+                string prefix=simulate?"Vorschau • ":"";
                 string action=target==checkedCharacter?"Zur Werkstatt":"Charakter wechseln und zur Werkstatt";
-                if (ImGui.Button($"{action}##travel{id}")) { BeginTrip(id,target); return; }
-                if (ImGui.Button($"Abholen, reparieren und entsenden##vessels{id}")) { BeginTrip(id,target,true); return; }
+                if (ImGui.Button($"{prefix}{action}##travel{id}")) { BeginTrip(id,target); return; }
+                if (ImGui.Button($"{prefix}Abholen, reparieren und entsenden##vessels{id}")) { BeginTrip(id,target,true); return; }
                 if(config.ChestRules.GetValueOrDefault(id)?.Enabled==true &&
-                    ImGui.Button($"Abholen, reparieren, entsenden und einlagern##storage{id}"))
+                    ImGui.Button($"{prefix}Abholen, reparieren, entsenden und einlagern##storage{id}"))
                 { StartStorageRoute(id,target); return; }
             }
         }

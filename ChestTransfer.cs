@@ -24,6 +24,14 @@ public sealed partial class Plugin
         internal bool WaitingForInventory;
         internal readonly BagGuard Guard=new();
         internal string? Blocked;
+        internal LootGuard? Loot;
+        internal bool HasLoot(int page=0)
+        {
+            foreach(var item in Bags)
+                if(DepositPlan.Wanted(item,Rules) && (Loot==null || Loot.Available(item)>0) &&
+                   (page==0 || Rules.Allows(item.Id,page))) return true;
+            return false;
+        }
     }
 
     private static InventoryType ChestTab(int page)=>page switch
@@ -55,10 +63,11 @@ public sealed partial class Plugin
         return true;
     }
 
-    private static bool ReadBags(Transfer t)
+    private static bool ReadBags(Transfer t)=>ReadInventory(t.Bags);
+    private static bool ReadInventory(Cell[] bags)
     {
         for(int i=0;i<4;i++)
-            if(!ReadCells((InventoryType)i,t.Bags.AsSpan(i*35,35))) return false;
+            if(!ReadCells((InventoryType)i,bags.AsSpan(i*35,35))) return false;
         return true;
     }
 
@@ -98,6 +107,26 @@ public sealed partial class Plugin
         foreach(var operation in inv->PendingOperations)
             if(!operation.IsEmpty) return true;
         return false;
+    }
+
+    internal static unsafe int VisibleChestPage(AgentFreeCompanyChest* agent)
+    {
+        if(InventoryBusy()) return 0;
+        var ui=RaptureAtkUnitManager.Instance();
+        if(ui==null) return 0;
+        var addon=ui->GetAddonByName("FreeCompanyChest");
+        if(addon==null || !addon->IsVisible || !addon->IsReady || addon->Id==0 ||
+           addon->Id!=agent->GetAddonId() || addon->AtkValues==null || addon->AtkValuesCount<=10 ||
+           addon->AtkValues[10].UInt!=0) return 0;
+        int selected=0;
+        for(int page=1;page<=5;page++)
+        {
+            var button=ChestButton(addon,page);
+            if(button==null || !button->IsSelected) continue;
+            if(selected!=0) return 0;
+            selected=page;
+        }
+        return selected;
     }
 
     private static unsafe bool ChestShown()
@@ -153,7 +182,7 @@ public sealed partial class Plugin
         if(t.Settling)
         {
             if(!ReadBags(t)) return;
-            if(t.Blocked==null && t.Bags.Any(x=>DepositPlan.Wanted(x,t.Rules)))
+            if(t.Blocked==null && t.HasLoot())
             { EndPanel("Verkaufsartikel wieder im Inventar. Keine weitere FC gestartet."); return; }
             if(t.LastPage!=0)
             {
@@ -182,6 +211,8 @@ public sealed partial class Plugin
             for(int i=0;i<t.Scratch.Length;i++)
                 if(i!=move.Slot && t.Scratch[i]!=t.Pages[move.Page][i])
                 { EndPanel("Parallele Änderung im Zielfach. Beide Bestände prüfen."); return; }
+            if(t.Loot!=null && !t.Loot.Confirm(move))
+            { EndPanel("Beutemenge widersprüchlich."); return; }
             t.Scratch.CopyTo(t.Pages[move.Page],0);
             t.LastPage=move.Page;
             t.Total+=move.Quantity;
@@ -198,7 +229,7 @@ public sealed partial class Plugin
         if(t.Scan<=5)
         {
             int page=t.Scan;
-            if(!t.Bags.Any(x=>DepositPlan.Wanted(x,t.Rules) && t.Rules.Allows(x.Id,page)) ||
+            if(!t.HasLoot(page) ||
                 ChestButton(addon,page)==null)
             {
                 if(t.Requested!=0) { EndPanel("Fachwechsel nicht bestätigt."); return; }
@@ -218,11 +249,11 @@ public sealed partial class Plugin
             t.Timeout=now+15000;
             return;
         }
-        var plan=DepositPlan.Next(t.Bags,t.Pages,t.Rules,t.Limits);
+        var plan=DepositPlan.Next(t.Bags,t.Pages,t.Rules,t.Limits,t.Loot);
         if(plan is not {} next)
         {
-            if(t.Bags.Any(x=>DepositPlan.Wanted(x,t.Rules)))
-                t.Blocked=t.Rules.UseRows
+            if(t.HasLoot())
+                t.Blocked=t.Loot!=null ? $"{t.Total} Stück bestätigt. Rest im Inventar. Mischstapel, Zielplatz und Rechte prüfen." : t.Rules.UseRows
                     ? $"{t.Total} Stück bestätigt. Rest im Inventar • Platz im zugewiesenen Zeilenbereich und Fachrechte prüfen."
                     : $"{t.Total} Stück bestätigt. Rest im Inventar • Platz, Fach oder Freigabe prüfen.";
 

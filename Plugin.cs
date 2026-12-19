@@ -78,7 +78,9 @@ public sealed partial class Plugin : IDalamudPlugin
         config.GentleDelayMs=ServerPacing.Fixed(true,config.GentleDelayMs);
         config.ActionSeconds=Math.Clamp(config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds);
         config.RoundLimit=Math.Clamp(config.RoundLimit,1,AutomationSafety.MaxActions);
-        if(config.AutomationLocked) safety.Lock("Gespeicherte Sicherheitssperre aktiv.");
+        config.MinimumFreeSlots=Math.Clamp(config.MinimumFreeSlots,1,140);
+        if(config.UnfinishedRound) safety.Lock("Unterbrochene Runde. Charakter, AutoRetainer und Truhenbestände kontrollieren.");
+        else if(config.AutomationLocked) safety.Lock("Gespeicherte Sicherheitssperre aktiv.");
         if (config.MemberToken.Length!=64)
         {
             config.MemberToken=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -312,6 +314,7 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private void Draw()
     {
+        DetectInput();
         if (!open && !noteOpen && !overlay && !AutomationRunning) return;
         PushTheme();
         try

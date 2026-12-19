@@ -10,6 +10,7 @@
     <Compile Include="../VesselBatch.cs" Link="VesselBatch.cs"/>
     <Compile Include="../DepositPlan.cs" Link="DepositPlan.cs"/>
     <Compile Include="../WorkshopTrip.cs" Link="WorkshopTrip.cs"/>
+    <Compile Include="../Protection.cs" Link="Protection.cs"/>
     <Compile Include="../ServerPacing.cs" Link="ServerPacing.cs"/>
     <Compile Include="../AutomationSafety.cs" Link="AutomationSafety.cs"/>
     <Compile Include="../AutomationChecks.cs" Link="AutomationChecks.cs"/>

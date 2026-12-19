@@ -39,11 +39,12 @@ public sealed partial class Plugin
             CancelTrip(safety.Locked?safety.Reason:"Abgleich fehlgeschlagen oder veraltet.");
             return;
         }
+        if(!CheckReservation(now)) return;
         WorkshopTick(now);
         // Keep longer travel holds intact, but wake at the end of a short safety delay.
         long wait=safety.Delay(now);
         if(wait>0 && wait<250 && nextTravelCheck==now+250) nextTravelCheck=now+wait;
-        if(!AutomationRunning && safety.Running) safety.Finish(true);
+        CloseRound();
     }
 
     private bool Permit(AutomationAction action)
@@ -51,6 +52,8 @@ public sealed partial class Plugin
         long now=Environment.TickCount64;
         bool fresh=health.State(now,config.PollSeconds)==SyncState.Connected &&
             !arrivals.Pending && !preLoginJob && active && !connecting && !leaving;
+        if(reservation==null || !reservation.Window.Valid(now))
+        { CancelTrip("Keine gültige Gildenreservierung."); return false; }
         var verdict=safety.Reserve(now,action,fresh);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;
@@ -73,6 +76,7 @@ public sealed partial class Plugin
             if(!AutomationRunning && ImGui.Button("Geprüft • manuell entsperren"))
             {
                 safety.Unlock();
+                config.UnfinishedRound=false;
                 SaveSafety();
                 travelNotice="Freigegeben. Keine automatische Fortsetzung.";
             }

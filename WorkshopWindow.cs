@@ -37,6 +37,7 @@ public sealed partial class Plugin
     private void BeginTrip(ulong fc,ulong cid,bool vessels=false,bool deposit=false,bool continuation=false)
     {
         if (AutomationRunning) return;
+        if(simulate) { Preview(fc,cid,vessels,deposit); return; }
         if(continuation ? !safety.Running || safety.Locked :
             !safety.Begin(Environment.TickCount64,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs))
         {
@@ -44,6 +45,19 @@ public sealed partial class Plugin
             travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
             return;
         }
+        if(!continuation)
+        {
+            config.UnfinishedRound=true;
+            SaveSafety();
+            if(safetySaveFailed)
+            {
+                safety.Lock("Start abgebrochen. Absturzschutz konnte nicht gespeichert werden.");
+                chestQueue.Clear();
+                return;
+            }
+        }
+        else EndReservation(true);
+        reservation=new(fc);
         if(continuation) safety.Note("Nächste FC prüfen");
         withVessels=vessels;
         withDeposit=deposit;
@@ -76,6 +90,7 @@ public sealed partial class Plugin
         else safety.Fail(fault);
         if(safety.Locked!=config.AutomationLocked) SaveSafety();
         trip?.Stop(reason);
+        CloseRound();
         if (!travelOwnsRequest) return;
         travelOwnsRequest=false;
         try
@@ -183,6 +198,7 @@ public sealed partial class Plugin
     private void DrawTrip()
     {
         DrawSafety();
+        if(reservation is {} r && r.Window.Deadline==0) Hint("Warte auf Gildenreservierung …");
         if(safety.Running)
             Line($"Aktionen {safety.Count}/{safety.Limit} • Mindestpause noch {safety.Delay(Environment.TickCount64)/1000d:F1} s");
         if (panelRun is {} run)

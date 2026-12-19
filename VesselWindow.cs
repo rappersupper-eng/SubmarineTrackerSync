@@ -22,6 +22,8 @@ public sealed partial class Plugin
         internal string? Name;
         internal nint Panel;
         internal bool Walking,Targeted;
+        internal readonly WalkProgress Progress=new();
+        internal LootGuard? Loot;
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
         internal VesselBatch? Batch;
@@ -53,8 +55,8 @@ public sealed partial class Plugin
                 .SingleOrDefault(x=>x.GUID==s.InventoryCleanupPlan);
         if (plan==null || !plan.Safe(defaults))
             throw new InvalidOperationException("AutoRetainer • Inventarplan prüfen und Wegwerfliste leeren.");
-        if (pi.GetIpcSubscriber<int>("AutoRetainer.PluginState.GetInventoryFreeSlotCount").InvokeFunc()<=0)
-            throw new InvalidOperationException("Kein freier Inventarplatz.");
+        if (pi.GetIpcSubscriber<int>("AutoRetainer.PluginState.GetInventoryFreeSlotCount").InvokeFunc()<config.MinimumFreeSlots)
+            throw new InvalidOperationException($"Mindestens {config.MinimumFreeSlots} freie Inventarplätze erforderlich.");
     }
 
     private void EndPanel(string message,bool manual=false)
@@ -137,7 +139,7 @@ public sealed partial class Plugin
                         run.Cancel?.Dispose();
                         panelRun=new(now)
                         {
-                            Chest=new(rules),WaitingForPanel=true,Deadline=now+120000,
+                            Chest=new(rules) { Loot=run.Loot },WaitingForPanel=true,Deadline=now+120000,
                             Status="Entsendung bestätigt • auf Ende der Pultaktionen warten"
                         };
                         return;
@@ -161,7 +163,10 @@ public sealed partial class Plugin
                 if(run.WaitingForPanel)
                 {
                     if(busy || CharacterOccupied()) return;
-                    if(!ReadBags(chest)) return;
+                    if(InventoryBusy() || !ReadBags(chest)) return;
+                    if(chest.Rules.OnlyNew && (chest.Loot==null || !chest.Loot.Capture(chest.Bags)))
+                    { EndPanel("Beute nicht eindeutig bestimmbar. Inventar prüfen."); return; }
+                    if(!chest.Guard.Matches(chest.Bags)) { EndPanel("Inventar verändert."); return; }
                     foreach(var id in Catalog.Prices.Keys)
                     {
                         if(chest.Rules.Tab(id) is <-1 or >5) { EndPanel("Ungültige Fachzuordnung."); return; }
@@ -171,7 +176,7 @@ public sealed partial class Plugin
                         { EndPanel("Verkaufsartikel oder Stapelgröße unbekannt."); return; }
                         chest.Limits[id]=(int)item.StackSize;
                     }
-                    if(!chest.Bags.Any(x=>DepositPlan.Wanted(x,chest.Rules)))
+                    if(!chest.HasLoot())
                     { StorageComplete(route,0); return; }
                     run.WaitingForPanel=false;
                     run.Deadline=now+45000;
@@ -211,7 +216,11 @@ public sealed partial class Plugin
             float distance=Vector3.Distance(player.Position,panel.Position);
             if (run.Walking)
             {
-                if (moving && distance>3.5f) return;
+                if (moving && distance>3.5f)
+                {
+                    if(run.Progress.Stalled(now,player.Position)) EndPanel("Acht Sekunden ohne Bewegung. Weg prüfen.");
+                    return;
+                }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
                 if (distance>4.25f) EndPanel("Weg endete zu weit vom Ziel.");
@@ -269,6 +278,14 @@ public sealed partial class Plugin
             var snapshot=Snapshot(route);
             CheckPanelOptions(snapshot);
             var prepared=VesselBatch.Prepare(snapshot,group,utc);
+            if(withDeposit && config.ChestRules.GetValueOrDefault(route.Fc)?.OnlyNew==true)
+            {
+                var bags=new Cell[140];
+                if(!ReadInventory(bags)) return;
+                if(bags.Count(c=>c==default)<config.MinimumFreeSlots)
+                { EndPanel("Zu wenige freie Plätze im Inventar."); return; }
+                run.Loot=new(bags);
+            }
             if(!Permit(AutomationAction.Werkstattpult)) return;
             run.Batch=prepared;
             run.Status="AutoRetainer • auf neue Rückkehrzeiten warten";

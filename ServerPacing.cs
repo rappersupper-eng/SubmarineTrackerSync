@@ -14,22 +14,23 @@ internal static class ServerPacing
     }
 }
 
-// One writer in the sequential TeamApi worker. UI only reads the latest measurements.
+// All HTTP responses are serialized. Settings may be updated from the framework thread.
 internal sealed class TeamPacing
 {
     private volatile int extra,last;
     private long blockedUntil;
-    internal int FixedMs {get;private set;}
+    private volatile int fixedMs;
+    internal int FixedMs=>fixedMs;
     internal int ExtraMs=>extra;
     internal int LastMs=>last;
     internal long BlockedFor(long now)=>Math.Max(0,Interlocked.Read(ref blockedUntil)-now);
 
     internal void Configure(bool enabled,int ms)
     {
-        FixedMs=ServerPacing.Fixed(enabled,ms);
+        fixedMs=ServerPacing.Fixed(enabled,ms);
         if(!enabled) extra=0;
     }
-    internal int DelayMs=>FixedMs+extra;
+    internal int DelayMs=>FixedMs==0?0:FixedMs+extra;
     internal void Observe(long elapsed)
     {
         last=(int)Math.Clamp(elapsed,0L,int.MaxValue);

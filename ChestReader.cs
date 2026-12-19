@@ -10,8 +10,10 @@ internal sealed class ChestReader
     private static readonly InventoryType[] Tabs=[InventoryType.FreeCompanyPage1,InventoryType.FreeCompanyPage2,
         InventoryType.FreeCompanyPage3,InventoryType.FreeCompanyPage4,InventoryType.FreeCompanyPage5];
     private ulong current;
+    private ulong visitAddon;
     private long next,stableSince;
     private string previous="",sent="";
+    private readonly VisitEvidence visit=new();
     private readonly PageChecks checks=new();
     private Dictionary<int,Dictionary<string,int>> candidates=new();
     private bool automatic;
@@ -21,6 +23,7 @@ internal sealed class ChestReader
     internal void Confirm(int index) { if (NeedsCheck(index)) checks.Confirm(index); }
     private void ClearVisit()
     {
+        visit.Clear();
         previous=sent="";
         checks.Clear();
         candidates.Clear();
@@ -38,7 +41,9 @@ internal sealed class ChestReader
     {
         if (current==0) return;
         var agent=AgentFreeCompanyChest.Instance();
-        if (agent==null || !agent->IsAgentActive() || !agent->IsAddonShown()) Reset();
+        var company=InfoProxyFreeCompany.Instance();
+        if (company==null || company->Id!=current || agent==null || !agent->IsAgentActive() ||
+            !agent->IsAddonShown() || visitAddon!=agent->GetAddonId()) Reset();
     }
 
     // Only copy values on the framework thread. Never retain client pointers.
@@ -65,10 +70,20 @@ internal sealed class ChestReader
             ClearVisit();
             return null;
         }
-        if (current!=company->Id)
+        if (current!=company->Id || visitAddon!=agent->GetAddonId())
         {
             current=company->Id;
+            visitAddon=agent->GetAddonId();
             ClearVisit();
+        }
+        int activePage=Plugin.VisibleChestPage(agent);
+        if(activePage==0)
+        {
+            visit.Interrupt();
+            previous="";
+            candidates.Clear();
+            Status="Auf eindeutige Fachauswahl warten";
+            return null;
         }
         var pages=new Dictionary<int,Dictionary<string,int>>();
         var signatures=new Dictionary<int,string>();
@@ -87,7 +102,9 @@ internal sealed class ChestReader
                 if (item->ItemId==0 && item->Quantity==0) continue;
                 if (item->ItemId==0 || item->Quantity is <1 or >999 || item->Slot!=slot || item->Container!=Tabs[index])
                 { valid=false; break; }
+                if(item->IsSymbolic) { valid=false; break; }
                 var id=item->GetBaseItemId();
+                if(id==0) { valid=false; break; }
                 contents.Append(slot).Append('/').Append(id).Append('/').Append(item->Quantity).Append('/').Append((int)item->Flags).Append(';');
                 if (!Catalog.Tracked(id)) continue;
                 var key=Catalog.Key(id,(item->Flags & InventoryItem.ItemFlags.HighQuality)!=0);
@@ -95,7 +112,13 @@ internal sealed class ChestReader
             }
             if (valid) { pages[index+1]=items; signatures[index+1]=contents.ToString(); }
         }
-        for (var i=1;i<=5;i++) checks.Observe(i,signatures.GetValueOrDefault(i));
+        for(int i=1;i<=5;i++)
+        {
+            var observed=signatures.GetValueOrDefault(i);
+            visit.Observe(i,observed,activePage,now);
+            if(!visit.Trusted(i)) pages.Remove(i);
+            checks.Observe(i,visit.Trusted(i)?observed:null);
+        }
         var signature=JsonSerializer.Serialize(signatures);
         if (previous!=signature)
         {
@@ -105,7 +128,12 @@ internal sealed class ChestReader
             Status="Truhe wird geprüft …";
             return null;
         }
-        if (pages.Count==0 || now-stableSince<1600) return null;
+        if (pages.Count==0 || now-stableSince<1600)
+        {
+            candidates.Clear();
+            Status="Aktives Fach für die Bestätigung geöffnet lassen";
+            return null;
+        }
         candidates=pages;
         var evidence=new Dictionary<int,string>();
         foreach (var (index,items) in pages)

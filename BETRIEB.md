@@ -1,6 +1,6 @@
 # Datenbank, Updates und Teamumstellung
 
-[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Stand 0.7.4.60
+[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Entwicklung 0.7.6
 
 Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Projekt betreibt. Mitglieder mit einer Einladung können direkt [dem Team beitreten](ANLEITUNG.md#beitreten).
 
@@ -13,6 +13,10 @@ Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Pro
 | Gerät der Leitung verloren | [Wiederherstellung](#wiederherstellung) |
 
 <a id="neu"></a>
+
+## Reservierung ab 0.7.6
+
+Nach 006 ergänzt [007_automation.sql](Supabase/migrations/007_automation.sql) die private Reservierungstabelle und die Funktion `public.stracker_lease`. Die Migration ist für echte Automatisierungsaufträge erforderlich. Für alle Teammitglieder denselben Stand verwenden. Die Windows-App benötigt keine Änderung. Die Migration ändert keine bestehenden Bestände oder Abrechnungen. Bei der Rückkehr zur vorherigen Version kann die Tabelle stehen bleiben. Ältere Clients beachten die Sperren jedoch nicht.
 
 ## Neues Projekt einrichten
 
@@ -28,6 +32,7 @@ Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Pro
 | 4 | [004_chest.sql](Supabase/migrations/004_chest.sql) | Gildentruhen und Mindestbestände |
 | 5 | [005_pay.sql](Supabase/migrations/005_pay.sql) | Kosten, Abrechnungen und Auszahlungen |
 | 6 | [006_checked_pages.sql](Supabase/migrations/006_checked_pages.sql) | Geprüfte Truhenfächer und letzter vollständiger Bestand |
+| 7 | [007_automation.sql](Supabase/migrations/007_automation.sql) | FC-Reservierungen ab 0.7.6 |
 
 Die Basisdatei enthält bereits die Voraussetzung für Migration 002. Für ein neues Projekt entfällt deshalb die historische Migration 001. Die Dateien mit `test_` im Namen gehören ausschließlich in eine getrennte Testdatenbank.
 

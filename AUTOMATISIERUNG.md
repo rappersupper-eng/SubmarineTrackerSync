@@ -1,6 +1,15 @@
-# Automatisierungszentrale · Version 0.7.5.64
+# Automatisierungszentrale · Entwicklung 0.7.6
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
+
+## Schutzfunktionen
+
+1. **Simulation** zeigt unter `/sauto` die geplante Reihenfolge, Charakterwechsel und Einlagerungsregeln beim Klick auf einen Vorschauknopf. Die Vorschau startet keine Bewegung, Pultaktion oder Gildensperre. Sie berechnet keine tatsächlichen Beutemengen oder freien Zielplätze. Der normale Teamabgleich bleibt aktiv.
+2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg gibt der Client die FC frei. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
+3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
+4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
+5. **Inventarreserve** verlangt vor Pultöffnung mindestens fünf freie Plätze, einstellbar von 1 bis 140. Der tatsächliche Platzbedarf der Fahrt kann höher sein.
+6. **Neustart** nach einer unterbrochenen Runde sperrt neue Aufträge. Erst aktive Zusatzplugins und Bestände kontrollieren, dann manuell freigeben. Wenn der Startvermerk nicht gespeichert werden kann, beginnt keine Fahrt.
 
 ## Fehlende Plugins installieren
 
@@ -59,7 +68,9 @@ Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren 
 3. Wähle **Abholen, reparieren, entsenden und einlagern**. Die beiden bisherigen Reiseknöpfe und der bisherige U-Boot-Auftrag öffnen keine Truhe.
 4. Für eine Runde über mehrere FCs aktiviere vor dem Start **Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten**. Die Start-FC kommt zuerst. Weitere bereits fällige, zugeordnete und für die Einlagerung freigegebene FCs werden jeweils höchstens einmal berücksichtigt. Die Checkbox setzt sich beim Start zurück. Neue Rückkehrer starten keine weitere Runde. Nach einer Störung wird die Runde abgebrochen.
 
-**Auch vorher vorhandene Beute wird übertragen.** Es gilt der vollständige Bestand in den vier normalen Inventartaschen des jeweils eingeloggten Zielcharakters. Maßgeblich sind die acht Verkaufsartikel im Preiskatalog mit den IDs 22500 bis 22507. Die Herkunft lässt sich dabei nicht unterscheiden. Treibstoff, Reparaturmaterial, alle anderen Items, Gil, Kristalle, Satteltaschen und Gehilfen bleiben unangetastet.
+**Nur neue Beute** ist je FC zuschaltbar. Vor dem Öffnen des Pults und nach Abschluss der Pultaktionen vergleicht der Tracker die Mengen pro Artikel und Qualität. Er überträgt höchstens den Zuwachs. Bei 20 vorhandenen und 5 neuen Stücken in einem gemeinsamen Stapel mit 25 bleibt der Stapel liegen. Bei sinkendem Bestand bricht die Runde ab. Andere Zugänge im selben Zeitraum lassen sich nicht von Reisebeute unterscheiden. Währenddessen keine anderen Inventaraktionen ausführen.
+
+**Ohne die Option wird auch vorher vorhandene Beute übertragen.** Es gilt der vollständige Bestand in den vier normalen Inventartaschen des jeweils eingeloggten Zielcharakters. Maßgeblich sind die acht Verkaufsartikel im Preiskatalog mit den IDs 22500 bis 22507. Die Herkunft lässt sich dabei nicht unterscheiden. Treibstoff, Reparaturmaterial, alle anderen Items, Gil, Kristalle, Satteltaschen und Gehilfen bleiben unangetastet.
 
 Nach bestätigter Entsendung wartet das Plugin auf das Ende der Pultaktionen. Gibt es nichts einzulagern, ist dieser Auftrag erledigt. Sonst sucht es die Gildentruhe in der Werkstatt und verwendet bei Bedarf vnavmesh. Ohne erreichbare Werkstatttruhe stoppt der Auftrag. Die Figur benötigt die entsprechenden Einlagerungsrechte. Die Spieloberfläche bestimmt die zugänglichen Fächer und das Spiel entscheidet über die Berechtigung zum Verschieben.
 

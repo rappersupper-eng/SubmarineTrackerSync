@@ -9,9 +9,16 @@ internal sealed class TeamApi(string project,string key,string code,string token
     private readonly CancellationTokenSource stop=new();
     private readonly HttpClient client = new(new HttpClientHandler { AllowAutoRedirect=false })
         { Timeout=TimeSpan.FromSeconds(12) };
-    internal async Task<Reply> Send(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null,int? revision=null)
+    private readonly SemaphoreSlim serial=new(1,1);
+    internal async Task<Reply> Send(string action,ulong id=0,Group? group=null,string? name=null,object? payload=null,int? revision=null)
     {
-        var endpoint=action.StartsWith("pay_",StringComparison.Ordinal)?"stracker_pay":action is "limits" or "inventory" or "capture_checked" ? "stracker_chest" : action=="condition"?"stracker_condition":"stracker_v2";
+        await serial.WaitAsync(stop.Token).ConfigureAwait(false);
+        try { return await Dispatch(action,id,group,name,payload,revision).ConfigureAwait(false); }
+        finally { serial.Release(); }
+    }
+    private async Task<Reply> Dispatch(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null,int? revision=null)
+    {
+        var endpoint=action is "lease_start" or "lease_extend" or "lease_finish"?"stracker_lease":action.StartsWith("pay_",StringComparison.Ordinal)?"stracker_pay":action is "limits" or "inventory" or "capture_checked" ? "stracker_chest" : action=="condition"?"stracker_condition":"stracker_v2";
         using var req = new HttpRequestMessage(HttpMethod.Post,
             $"https://{project}.supabase.co/rest/v1/rpc/{endpoint}");
         req.Headers.Add("apikey",key);

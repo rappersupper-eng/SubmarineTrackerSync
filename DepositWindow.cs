@@ -74,7 +74,8 @@ public sealed partial class Plugin
     {
         if(!ImGui.CollapsingHeader($"Einlagerung einrichten##chest{fc}")) return;
         if(!config.ChestRules.TryGetValue(fc,out var rules)) config.ChestRules[fc]=rules=new();
-        Hint("Der gesamte Bestand dieser Verkaufsgegenstände wird eingelagert, auch ältere Beute.");
+        if(ImGui.Checkbox($"Nur neue Beute##new{fc}",ref rules.OnlyNew)) pi.SavePluginConfig(config);
+        Hint(rules.OnlyNew?"Nur Mengenzuwachs seit Pultöffnung. Unsichere Mischstapel bleiben im Inventar.":"Auch ältere Beute wird eingelagert.");
         if(ImGui.Checkbox($"Nach Schmuckart in Reihen sortieren##rows{fc}",ref rules.UseRows))
             pi.SavePluginConfig(config);
         if(rules.UseRows)
@@ -107,6 +108,7 @@ public sealed partial class Plugin
     {
         if(AutomationRunning || state==null || config.ChestRules.GetValueOrDefault(fc) is not { Enabled:true } rules) return;
         if(!rules.ValidLayout()) { travelNotice="Einlagerung einrichten • Boxen und feste Fächer prüfen."; return; }
+        if(simulate) { Preview(fc,cid,true,true); return; }
         chestQueue.Start(fc,allReady,state.Team,config.AutomationCharacters,config.ChestRules,DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         allReady=false;
         BeginTrip(fc,cid,true,true);

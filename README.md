@@ -1,10 +1,12 @@
 # Submarine Tracker Sync
 
+**Entwicklung 0.7.6** · [Schutzfunktionen und Simulation](AUTOMATISIERUNG.md#schutzfunktionen). Echte Automatisierungsaufträge setzen [Migration 007](Supabase/migrations/007_automation.sql) voraus.
+
 **Version 0.7.5.64** · [Sicherheitssteuerung und Diagnose](AUTOMATISIERUNG.md#sicherheitssteuerung-und-diagnose) mit [Server-Schonmodus](AUTOMATISIERUNG.md#server-schonmodus). Die automatisierten Tests wurden bestanden. Ein Praxistest in FFXIV steht noch aus.
 
 **Version 0.7.4.60** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Aktiviere die Option für jede gewünschte FC unter **/sauto → Einlagerung einrichten**.
 
-Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst auch bereits vorhandene Verkaufsgegenstände.
+Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst standardmäßig auch bereits vorhandene Verkaufsgegenstände. Mit **Nur neue Beute** lässt sie sich pro FC auf den Mengenzuwachs begrenzen.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.
 
