@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.0
+# Automatisierungszentrale · Testversion 0.7.1
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -23,7 +23,7 @@ Aktiviere **Schnittstellen prüfen**. Bei geöffneter Zentrale wird der Zustand 
 | Lifestream | Reiseaktivität | Reise läuft |
 | vnavmesh | Navigationsdaten, laufender Pfad und Wegsuche über SimpleMove | Daten fehlen oder Bewegung läuft |
 
-Alle drei Erweiterungen sind optional. Ein fehlender oder fehlerhafter Anbieter blockiert die gemeinsame Vorprüfung. Die anderen Anzeigen und der normale Tracker bleiben nutzbar. Es werden ausschließlich lesende Schnittstellen verwendet.
+Alle drei Erweiterungen sind optional. Ein fehlender oder fehlerhafter Anbieter blockiert die gemeinsame Vorprüfung. Die anderen Anzeigen und der normale Tracker bleiben nutzbar. Die reine Zustandsprüfung löst keine Spielaktion aus. Für die Werkstattreise sind AutoRetainer und Lifestream erforderlich. vnavmesh ist optional. Wenn es geladen ist, darf keine andere Wegsuche oder Bewegung laufen.
 
 ## Lokale Zuordnung
 
@@ -33,12 +33,19 @@ Alle drei Erweiterungen sind optional. Ein fehlender oder fehlerhafter Anbieter 
 
 Die Konfiguration speichert pro FC eine lokale Charakter-ID und die Einstellung für die Prüfung. Keine Charakterlisten oder Zuordnungen gehen an Supabase. Das Ausschalten löscht die Zuordnungen nicht. Die Zuordnung ersetzt keine Rechteprüfung im Spiel.
 
-## Grenzen dieser Version
+## Zur Werkstatt reisen
 
-Eine erfolgreiche Vorprüfung bestätigt die abgefragten Zustände und mindestens ein laut Teamstand abholbereites Boot. Sie bestätigt weder Werkstattzugang noch Gegenstände, Routen, Reparaturmaterial oder Truhenrechte. Es gibt keinen Charakterwechsel, Teleport, Bewegungsbefehl, Abholvorgang oder Inventartransfer. Für den Test ist keine neue Datenbankmigration erforderlich.
+1. Stelle sicher, dass der Zielcharakter in AutoRetainer registriert ist und die lokale FC-Zuordnung stimmt. Schalte MultiMode aus und beende laufende Reisen. Der Charakter benötigt Werkstattzugang, einen erreichbaren FC-Hausätheryten und ausreichend Gil. Verwende die Heimatwelt.
+2. Richte in Lifestream beim **FC-Haus** den Weg vom Ätheryten zum Eingang ein. Bei Hindernissen im Haus hinterlege zusätzlich den Weg zum Werkstatteingang. Prüfe den Weg vor dem ersten Einsatz mit `/li workshop` auf dem Zielcharakter. Ohne funktionierenden Hauseingangspfad kann die Reise bereits nach dem Teleport enden.
+3. Öffne `/sauto` und aktiviere **Schnittstellen prüfen**. Wähle unter **Freigegebene Flotten** eine zugeordnete FC mit mindestens einem abholbereiten Boot. **Zur Werkstatt** startet die Reise direkt. **Charakter wechseln und zur Werkstatt** meldet dich vom aktuellen Charakter ab und startet den Wechsel. Der Teleport kann Gil kosten.
+4. AutoRetainer liefert Name und Heimatwelt zur gespeicherten Charakter-ID. Lifestream übernimmt den Charakterwechsel. Nach der Anmeldung werden Charakter-ID, FC und Teamstand erneut geprüft. Erst danach erhält Lifestream den Auftrag `workshop` für Teleport, Hauseingang und Werkstatt. Die Reise endet im Werkstattgebiet. Abholung, Reparatur, Neuaussendung und Einlagerung sind nicht Teil dieser Version.
 
-## Testplan
+### Stopp und Fehlerfälle
 
-Die Testanwendung unter `tests/TimerTests.csproj` nutzt nachgebildete IPC-Antworten. Sie prüft Anmeldung, Registrierung, Busy-Zustände, MultiMode, fehlende oder abgeschaltete Plugins, einzelne ausgefallene Kanäle, Erholung, FC-Zuordnung, Rechte, Datenalter und Rückkehrstatus. Aufruf mit .NET 10 über `dotnet run --project tests/TimerTests.csproj -c Release`.
+Nutze **Reise stoppen** oder `/sauto stop`. Beim Verlassen der Seite bleibt die Reise aktiv und hat ein eigenes Statusfenster. Ein Stopp beendet die Ablaufsteuerung. Bei einem noch laufenden eigenen Auftrag fordert das Plugin Lifestream zum Abbruch auf. Ein bereits ausgelöster Logout oder Teleport kann dennoch abgeschlossen werden. Während der Reise keine weiteren Aufträge an Lifestream senden. Seine Abbruchfunktion wirkt auf die gesamte Warteschlange.
 
-Im Spiel gesondert prüfen, ob der Kurzbefehl und die Menüseite funktionieren, die Anzeige bei Plugin-Neuladen aktualisiert wird, ein Charakterwechsel alte Anzeigen verwirft und die lokale Zuordnung einen Neustart übersteht. Bei einem Fehler darf keine Spielaktion ausgelöst werden.
+Vor dem Start sind 30 Sekunden für die Prüfung vorgesehen. Für den Wechsel und die Reise gelten jeweils 180 Sekunden, für die Prüfung nach der Anmeldung 45 Sekunden. Ein ohne Ankunft beendeter Weg erhält 12 Sekunden für den Zonenwechsel. Es gibt keinen automatischen Wiederholungsversuch und keine Fortsetzung nach einem Plugin-Neustart. Bei einer falschen FC, entzogenen Rechten, ungeklärtem Ziel oder paralleler Bewegung die Voraussetzungen prüfen und neu starten.
+
+### Testplan
+
+`dotnet run --project tests/TimerTests.csproj -c Release` prüft die Zustandsübergänge mit simulierten Eingaben. Im Spiel gesondert testen, ob der installierte Stand der Zusatzplugins die Daten korrekt übergibt und ob die gewählte Figur das richtige Haus und die Werkstatt erreicht. Je einen Lauf mit und ohne Wechsel, einen manuellen Stopp und einen fehlenden Hauspfad prüfen. Der Testzweig benötigt keine neue Datenbankmigration.

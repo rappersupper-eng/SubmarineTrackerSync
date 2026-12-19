@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Neu in 0.7.0** · Öffne die [Automatisierungszentrale](AUTOMATISIERUNG.md) mit `/sauto`. Sie zeigt an, welche Zusatzplugins installiert sind und öffnet bei Bedarf die passende Suche in Dalamud. Die optionale Vorprüfung startet keine Spielaktionen. Für das Update von 0.6.1 ist keine Datenbankänderung nötig.
+**Testversion 0.7.1** · [Werkstattreise einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.
 
@@ -46,7 +46,8 @@ Für die neue Erfassung ist [Migration 006](BETRIEB.md#migration) erforderlich. 
 | Befehl | Funktion |
 | --- | --- |
 | `/sm` oder `/stsync` | Hauptfenster öffnen |
-| `/sauto` | Installation von AutoRetainer, Lifestream und vnavmesh prüfen und Charakter lokal zuordnen |
+| `/sauto` | Zusatzplugins prüfen, Charakter zuordnen und Werkstattreise starten |
+| `/sauto stop` | Laufende Reise stoppen, sofern der Kurzbefehl registriert wurde |
 | `/sadmin` | Verwaltung im Hauptfenster öffnen, abhängig von deinen Rechten |
 | `/slager` | Lager und Mindestbestände anzeigen |
 | `/spay` | Eigene Auszahlungen und verfügbare Abrechnungen öffnen |

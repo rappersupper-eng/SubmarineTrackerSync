@@ -12,6 +12,16 @@ internal sealed class TravelCharacter
         !string.IsNullOrWhiteSpace(Name) && Name!="Unknown" && !string.IsNullOrWhiteSpace(World);
 }
 
+// Only a complete team read that began after the latest request may open the gate.
+internal sealed class TravelReadGate
+{
+    private long requested,started=-1,completed=-1;
+    internal void Request()=>requested++;
+    internal void Begin(bool full)=>started=full?requested:-1;
+    internal void Finish(bool valid) { if (valid && started>=0) completed=started; }
+    internal bool Ready=>requested>0 && completed==requested;
+}
+
 internal enum TravelPhase { Check, Login, Recheck, Workshop, Done, Stopped }
 internal enum TravelStep { Wait, Switch, Refresh, Travel }
 internal readonly record struct TravelState(ulong Character,ulong Company,uint Zone,bool Loading,
@@ -57,6 +67,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
             Status="Zielcharakter angemeldet • FC und Team erneut prüfen";
             return TravelStep.Refresh;
         }
+        if (Phase==TravelPhase.Workshop && s.Loading) { idleSince=-1; return TravelStep.Wait; }
         if (s.Character==0 || s.Character!=(Phase==TravelPhase.Check?origin:Target.CID))
             return Stop("Anmeldung geändert.");
         if (s.Loading || s.Zone==0) { idleSince=-1; return TravelStep.Wait; }

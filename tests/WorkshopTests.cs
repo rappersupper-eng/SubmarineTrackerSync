@@ -8,6 +8,17 @@ internal static class WorkshopTests
         {
             if (!value) throw new Exception("Workshop: "+label);
         }
+        var gate=new TravelReadGate();
+        gate.Begin(true); gate.Request(); gate.Finish(true);
+        Check(!gate.Ready,"in-flight read cannot release travel");
+        gate.Begin(false); gate.Finish(true);
+        Check(!gate.Ready,"inventory is not a full read");
+        gate.Begin(true); gate.Finish(false);
+        Check(!gate.Ready,"invalid login snapshot");
+        gate.Begin(true); gate.Finish(true);
+        Check(gate.Ready,"fresh read");
+        gate.Request();
+        Check(!gate.Ready,"recheck after login");
         var target=new TravelCharacter{CID=12,FCID=7,Name="Test Player",World="Shiva"};
         WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
         var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
@@ -47,6 +58,17 @@ internal static class WorkshopTests
         same.Tick(2,at with {Zone=340,Busy=true});
         same.Tick(3,at with {Zone=1280,Busy=true});
         Check(!same.Running,"unexpected zone");
+        var load=New();
+        load.Tick(0,at);
+        load.Tick(10,at with {Loading=true,Character=0,Company=0});
+        Check(load.Running,"temporary missing player during loading");
+        load.Tick(11,at with {Authorized=false});
+        Check(!load.Running,"permission revoked in transit");
+        var denied=New(99);
+        denied.Tick(0,before);
+        denied.Tick(1,at);
+        denied.Tick(2,at with {Company=8});
+        Check(!denied.Running,"wrong FC after switch");
         var declined=New();
         declined.Tick(1,at); declined.Tick(2,at); declined.Tick(12003,at);
         Check(!declined.Running,"no path");

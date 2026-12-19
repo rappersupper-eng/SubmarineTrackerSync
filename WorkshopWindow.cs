@@ -8,9 +8,7 @@ public sealed partial class Plugin
     private WorkshopTrip? trip;
     private long nextTravelCheck;
     private bool travelOwnsRequest;
-    private long travelSync;
-    private long requiredTravelSync;
-    private bool travelFullRead;
+    private readonly TravelReadGate travelRead=new();
     private string travelNotice="";
     private bool IsTravelBusy()=>automationRead.Flag("Lifestream.IsBusy");
 
@@ -32,7 +30,7 @@ public sealed partial class Plugin
     private void RequestTravelRead()
     {
         // Ignore an already running job. Require a full poll started after this request.
-        requiredTravelSync=travelSync+(job!=null && travelFullRead?2:1);
+        travelRead.Request();
         changes.Signal(Environment.TickCount64-200);
     }
 
@@ -86,7 +84,12 @@ public sealed partial class Plugin
             bool live=cid!=0 && !loading;
             bool busy=IsTravelBusy();
             if (!busy) travelOwnsRequest=false;
-            bool ready=travelSync>=requiredTravelSync && !arrivals.Pending && !preLoginJob &&
+            else if (!travelOwnsRequest && route.Phase==TravelPhase.Workshop)
+            {
+                CancelTrip("Anderer Auftrag in Lifestream erkannt.");
+                return;
+            }
+            bool ready=travelRead.Ready && !arrivals.Pending && !preLoginJob &&
                 health.State(now,config.PollSeconds)==SyncState.Connected;
             var frame=new TravelState(cid,live?CurrentCompany():0,client.TerritoryType,loading,
                 InDuty || condition[ConditionFlag.InCombat],busy,ready,true,
@@ -135,14 +138,14 @@ public sealed partial class Plugin
                 // One owner for teleport, movement, entrance interaction and workshop selection.
                 pi.GetIpcSubscriber<string,object>("Lifestream.ExecuteCommand").InvokeAction("workshop");
             }
-            travelOwnsRequest=true;
+            travelOwnsRequest=IsTravelBusy();
         }
         catch (Exception) { CancelTrip("Reiseschnittstelle nicht verfügbar. Einstellungen und Charakter prüfen."); }
     }
 
     private void DrawTrip()
     {
-        if (trip is {} route)
+        if (trip is { } route)
         {
             Line($"{route.Target.Name}@{route.Target.World} • {route.Status}");
             if (route.Running)

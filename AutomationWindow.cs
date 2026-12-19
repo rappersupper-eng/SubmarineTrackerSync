@@ -188,7 +188,7 @@ public sealed partial class Plugin
         var assigned=config.AutomationCharacters.GetValueOrDefault(fc);
         var blocker=AutomationChecks.Blocker(report,checkedCharacter,fc,assigned,online,InDuty,fresh,group!=null,ready);
         var attention=new Vector4(1,.74f,.35f,1);
-        Tint(blocker==null?Accent:attention,blocker??"Vorprüfung für die aktive FC bestanden");
+        Tint(blocker==null?Accent:attention,blocker==null?"Vorprüfung für die aktive FC bestanden":$"Prüfung der aktiven FC • {blocker}");
         ImGui.Spacing();
         Heading("Charakter und FC");
         if (online) Line(automationPlayer.CharacterName);

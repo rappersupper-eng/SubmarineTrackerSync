@@ -152,7 +152,7 @@ public sealed partial class Plugin : IDalamudPlugin
         savingNote=note!=null;
         var accounting=open && page is Page.Home or Page.Pay;
         if (accounting) payRefresh=false;
-        travelFullRead=stock==null && command==null && !leave;
+        travelRead.Begin(stock==null && command==null && !leave);
         preLoginJob=!arrivals.Online;
         job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
     }
@@ -231,7 +231,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDirty=false;
                 }
                 var complete=!state.Incomplete && !state.Pending;
-                if (travelFullRead && complete && !preLoginJob) travelSync++;
+                travelRead.Finish(complete && !preLoginJob);
                 if (startup.TryOpen(complete,InDuty,config.AutoOpenOnStartup))
                     overlay=true;
                 // Do not announce a return twice if it was already shown before login.
