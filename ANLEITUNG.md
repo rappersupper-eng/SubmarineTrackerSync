@@ -1,6 +1,6 @@
 # Submarine Tracker Sync im Spiel verwenden
 
-[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.6.1.45
+[Zur README und Installation](README.md#installation) · [Datenbank und Updates](BETRIEB.md) · Stand 0.7.0.47
 
 | Erste Einrichtung | Im Alltag | Verwaltung |
 | --- | --- | --- |

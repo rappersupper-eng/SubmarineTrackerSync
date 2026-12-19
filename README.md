@@ -6,7 +6,7 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 
 [Ausführliche Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB.md) · [Releases](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases)
 
-**Stand der Anleitung** · [0.6.1.45](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.6.1.45) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
+**Stand der Anleitung** · [0.7.0.47](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.7.0.47) · Dalamud API 15 · Originaltracker SubmarineTracker 2.0.6.3
 
 ## Installation
 
@@ -61,4 +61,4 @@ Der Abgleich reagiert auf Änderungen im Originaltracker. Andere Teammitglieder 
 
 **Im Spiel erledigt ihr selbst** die Abholung, das Versenden der Boote, die Entnahme und den Verkauf der Beute sowie die Gil-Übergabe. Bestätigt die Auszahlung erst nach der Übergabe.
 
-Für Version 0.6.1.45 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50474156349) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
+Für Version 0.7.0.47 wurden [Build und technische Tests](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50476590389) erfolgreich abgeschlossen. Die Prüfung in FFXIV steht noch aus.
