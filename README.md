@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**Testversion 0.7.4** · [Reihensortierung für eine oder zwei Boxen](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) pro FC. Dieser Zweig veröffentlicht keine Updates.
+
 Mit **/sauto** kannst du die [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Die optionale Einlagerung umfasst auch bereits vorhandene Verkaufsgegenstände.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.

@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.3.55
+# Automatisierungszentrale · Testversion 0.7.4
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -64,6 +64,25 @@ Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren 
 Nach bestätigter Entsendung wartet das Plugin auf das Ende der Pultaktionen. Gibt es nichts einzulagern, ist dieser Auftrag erledigt. Sonst sucht es die Gildentruhe in der Werkstatt und verwendet bei Bedarf vnavmesh. Ohne erreichbare Werkstatttruhe stoppt der Auftrag. Die Figur benötigt die entsprechenden Einlagerungsrechte. Die Spieloberfläche bestimmt die zugänglichen Fächer und das Spiel entscheidet über die Berechtigung zum Verschieben.
 
 Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung geht aus dem Inventar in die Truhe. Die nächste Bewegung wartet auf zwei übereinstimmende Prüfungen von Quelle und Ziel im Abstand von mindestens 450 Millisekunden. Vor dem Schließen werden Inventar und zuletzt verwendetes Zielfach erneut geprüft. Bei einer Rücknahme stoppt die Runde ohne automatischen Wiederholungsversuch. **Einlagerungsprotokoll** zeigt die letzten 50 lokalen Meldungen dieser Pluginsitzung. Bei einem Fehler prüfe beide Bestände im Spiel. Bereits abgeschlossene Transfers bleiben bestehen. Die bestehende Lagererfassung läuft weiter und ihre Bestätigungsregeln bleiben aktiv. Eine lokale Transferbestätigung gilt nicht als vollständiger Lagerabgleich oder Auszahlung.
+
+### Nach Schmuckart in Reihen sortieren
+
+Öffne unter `/sauto` die **Einlagerung einrichten** der gewünschten FC. Aktiviere **Nach Schmuckart in Reihen sortieren**. Ohne diese Option bleibt die bisherige Platzwahl aktiv.
+
+- **Eine Box** – Wähle die erste Box und lasse die zweite auf **Gemeinsam**. Beide Varianten einer Schmuckart verwenden denselben Bereich mit getrennten Stapeln.
+- **Zwei Boxen** – Wähle ein zweites Fach. Bei **Auto** kommt die gewöhnliche Variante in die erste Box und die teurere in die zweite. Beide verwenden dieselben Zeilen.
+- **Ausnahmen** – **Behalten** gilt weiterhin. Ein fest gewähltes Fach muss zur Auswahl gehören. Andernfalls ist der Start für diese FC gesperrt. Ändere das betroffene Item auf **Auto** oder eines der ausgewählten Fächer.
+
+| Schmuckart | Startzeile | Reserve | Plätze je Box |
+|---|---:|---|---:|
+| Halsketten | 1 | 2 | 10 |
+| Ringe | 3 | 4 | 10 |
+| Armreife | 5 | 6 und 7 | 15 |
+| Ohrringe | 8 | 9 und 10 | 15 |
+
+Mit **Hoch** verschiebst du eine Schmuckart in den vorherigen Bereich. **Standardreihenfolge** stellt die Tabelle wieder her. Die Reihenfolge gilt für beide Boxen der jeweiligen FC.
+
+Das Plugin füllt passende Stapel innerhalb des Bereichs zuerst auf. Anschließend nutzt es freie Plätze von links nach rechts und dann die nächste Zeile. Nach fünf vollen Armreifstapeln in Zeile 5 füllt es beispielsweise den angebrochenen Stapel in Zeile 6. Sind alle Plätze im Bereich belegt, bleibt der Rest im Inventar. Das Plugin verschiebt keine vorhandenen Truhenbestände. Die Anzeige und das Protokoll nennen Fach, Zeile und Spalte. Die Zuordnung setzt die Standardansicht mit fünf Spalten ohne zusätzliche Anzeigesortierung voraus.
 
 ### Stopp und Fehlerfälle
 

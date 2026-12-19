@@ -149,7 +149,7 @@ public sealed partial class Plugin
             t.Scratch.CopyTo(t.Pages[move.Page],0);
             t.LastPage=move.Page;
             t.Total+=move.Quantity;
-            DepositLog($"{route.Target.Name} • {move.Quantity} × {ItemName(move.Source.Id)} → Fach {move.Page}");
+            DepositLog($"{route.Target.Name} • {move.Quantity} × {ItemName(move.Source.Id)} → Fach {move.Page}, Zeile {move.Slot/5+1}, Spalte {move.Slot%5+1}");
             t.Pending=null;
             t.Timeout=now+15000;
             return;
@@ -182,7 +182,9 @@ public sealed partial class Plugin
         if(plan is not {} next)
         {
             if(t.Bags.Any(x=>DepositPlan.Wanted(x,t.Rules)))
-                t.Blocked=$"{t.Total} Stück bestätigt. Rest im Inventar • Platz, Fach oder Freigabe prüfen.";
+                t.Blocked=t.Rules.UseRows
+                    ? $"{t.Total} Stück bestätigt. Rest im Inventar • Platz im zugewiesenen Zeilenbereich und Fachrechte prüfen."
+                    : $"{t.Total} Stück bestätigt. Rest im Inventar • Platz, Fach oder Freigabe prüfen.";
 
             t.Timeout=now+15000;
             run.Status="Lagerbestand aktualisieren und Truhe schließen";
@@ -191,7 +193,7 @@ public sealed partial class Plugin
             t.Settling=true;
             return;
         }
-        run.Status=$"Einlagern • {next.Quantity} × {ItemName(next.Source.Id)} → Fach {next.Page}";
+        run.Status=$"Einlagern • {next.Quantity} × {ItemName(next.Source.Id)} → Fach {next.Page}, Zeile {next.Slot/5+1}, Spalte {next.Slot%5+1}";
         if(t.Requested!=0 && t.Requested!=next.Page)
         { EndPanel("Ziel während des Fachwechsels geändert."); return; }
         if(!SelectPage(t,addon,next.Page,now) || !ReadCells(ChestTab(next.Page),t.Scratch)) return;

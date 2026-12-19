@@ -5,7 +5,48 @@ public sealed class DepositRules
     public bool Enabled;
     // 0 = automatic, 1..5 = fixed tab, -1 = leave in inventory.
     public Dictionary<uint,int> Tabs=new();
-    internal int Tab(uint id)=>Enabled && Catalog.Prices.ContainsKey(id) ? Tabs.GetValueOrDefault(id) : -1;
+    // Existing FCs keep the free placement mode until they opt into rows.
+    public bool UseRows;
+    public int FirstBox=1, SecondBox; // 0 = shared box
+    public uint[] RowOrder=DefaultOrder();
+    internal static uint[] DefaultOrder()=>[22503,22500,22501,22502];
+
+    internal bool ValidLayout()
+    {
+        if(!UseRows) return true;
+        if(FirstBox is <1 or >5 || SecondBox is <0 or >5 || SecondBox==FirstBox || RowOrder is not {Length:4}) return false;
+        int seen=0;
+        foreach(uint id in RowOrder)
+        {
+            if(id is <22500 or >22503) return false;
+            seen|=1<<(int)(id-22500);
+        }
+        if(seen!=15) return false;
+        foreach(uint id in Catalog.Prices.Keys)
+        {
+            int tab=Tabs.GetValueOrDefault(id);
+            if(tab!=-1 && tab!=0 && tab!=FirstBox && tab!=SecondBox) return false;
+        }
+        return true;
+    }
+
+    internal int Tab(uint id)
+    {
+        if(!Enabled || !Catalog.Prices.ContainsKey(id)) return -1;
+        int tab=Tabs.GetValueOrDefault(id);
+        if(!UseRows || tab!=0) return tab;
+        return id>=22504 && SecondBox!=0?SecondBox:FirstBox;
+    }
+
+    // Half-open, zero-based slot ranges for a 5-column, 10-row chest page.
+    internal (int Start,int End) Range(uint id)
+    {
+        uint kind=id is >=22504 and <=22507?id-4:id;
+        return Array.IndexOf(RowOrder,kind) switch
+        {
+            0=>(0,10),1=>(10,20),2=>(20,35),3=>(35,50),_=>(0,0)
+        };
+    }
     internal bool Allows(uint id,int page)=>page is >=1 and <=5 && (Tab(id)==0 || Tab(id)==page);
 }
 
@@ -41,6 +82,7 @@ internal static class DepositPlan
     internal static DepositMove? Next(Cell[] bags,SortedDictionary<int,Cell[]> pages,DepositRules rules,
         IReadOnlyDictionary<uint,int> limits)
     {
+        if(rules.UseRows && !rules.ValidLayout()) return null;
         DepositMove? best=null;
         int score=4;
         // The first valid stack wins equal scores. Identical item + quality has the same destinations.
@@ -60,9 +102,15 @@ internal static class DepositPlan
             for(int page=tab==0?1:tab;page<=(tab==0?5:tab);page++)
             {
                 if(!pages.TryGetValue(page,out var slots)) continue;
-                for(int slot=0;slot<slots.Length;slot++)
+                if(rules.UseRows && slots.Length!=50) continue;
+                var (start,end)=rules.UseRows?rules.Range(item.Id):(0,slots.Length);
+                int adjacent=-1;
+                // Keep a run of identical stacks together when both variants share a box.
+                for(int slot=start;slot<end;slot++)
                 {
                     var dest=slots[slot];
+                    if(rules.UseRows && dest.Id==item.Id && dest.Hq==item.Hq &&
+                       slot+1<end && slots[slot+1]==default && adjacent<0) adjacent=slot+1;
                     if(dest!=default && (dest.Id!=item.Id || dest.Hq!=item.Hq || dest.Count<1 || dest.Count>=limit)) continue;
                     int candidate=priority+(dest==default?2:0);
                     if(candidate>=score) continue;
@@ -71,6 +119,9 @@ internal static class DepositPlan
                     if(score==0) return best;
                     if(score==priority) break;
                 }
+                if(adjacent>=0 && best is {Target.Count:0} empty && empty.BagIndex==i && empty.Page==page &&
+                   adjacent/5==empty.Slot/5)
+                    best=empty with {Slot=adjacent};
             }
         }
         return best;
@@ -89,7 +140,7 @@ internal sealed class DepositQueue
         if(!multiple) return;
         foreach(var (fc,group) in team)
             if(fc!=first && assignments.TryGetValue(fc,out ulong cid) && cid!=0 &&
-               rules.GetValueOrDefault(fc)?.Enabled==true && Voyages.Ready(group,utc)>0)
+               rules.GetValueOrDefault(fc) is {Enabled:true} layout && layout.ValidLayout() && Voyages.Ready(group,utc)>0)
                 remaining.Enqueue((fc,cid));
     }
     internal bool Take(out (ulong Fc,ulong Cid) next)=>remaining.TryDequeue(out next);
