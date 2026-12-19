@@ -158,7 +158,10 @@ public sealed partial class Plugin
 
     private void AutomationBody()
     {
-        Hint("0.7.0 • Vorprüfung ohne Spielaktionen. Keine Reise, Abholung oder Einlagerung.");
+        Heading("Werkstattreise");
+        Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich. Keine Abholung.");
+        DrawTrip();
+        if (trip?.Running==true) return;
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
             ResetAutomationView();
@@ -185,7 +188,7 @@ public sealed partial class Plugin
         var assigned=config.AutomationCharacters.GetValueOrDefault(fc);
         var blocker=AutomationChecks.Blocker(report,checkedCharacter,fc,assigned,online,InDuty,fresh,group!=null,ready);
         var attention=new Vector4(1,.74f,.35f,1);
-        Tint(blocker==null?Accent:attention,blocker??"Vorprüfung bestanden • keine Aktion gestartet");
+        Tint(blocker==null?Accent:attention,blocker??"Vorprüfung für die aktive FC bestanden");
         ImGui.Spacing();
         Heading("Charakter und FC");
         if (online) Line(automationPlayer.CharacterName);
@@ -222,9 +225,18 @@ public sealed partial class Plugin
         {
             ImGui.Spacing();
             Heading("Freigegebene Flotten");
+            Hint("Reise mit AutoRetainer und Lifestream. Bei einem Wechsel wird der aktuelle Charakter abgemeldet. vnavmesh bleibt optional.");
             foreach (var (id,g) in state.Team)
-                Line($"{Label(id,g)}   •   {Voyages.Ready(g,utc)}/{g.Boats.Length} bereit   •   "+
-                    (id==fc && online?"aktive FC":config.AutomationCharacters.ContainsKey(id)?"zugeordnet":"offen"));
+            {
+                var count=Voyages.Ready(g,utc);
+                var target=config.AutomationCharacters.GetValueOrDefault(id);
+                ImGui.Separator();
+                Line($"{Label(id,g)}   •   {count}/{g.Boats.Length} bereit   •   "+
+                    (id==fc?"aktive FC":target!=0?"zugeordnet":"offen"));
+                if (target==0 || count==0 || InDuty) continue;
+                string action=target==checkedCharacter?"Zur Werkstatt":"Charakter wechseln und zur Werkstatt";
+                if (ImGui.Button($"{action}##travel{id}")) { BeginTrip(id,target); return; }
+            }
         }
         LogAutomation(blocker??"Vorprüfung bestanden");
         if (ImGui.CollapsingHeader("Prüfverlauf"))

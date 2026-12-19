@@ -1,0 +1,101 @@
+namespace SubmarineTrackerSync;
+
+// Only this small projection of AutoRetainer's offline data is needed. Never persist it.
+internal sealed class TravelCharacter
+{
+    public ulong CID { get; set; }
+    public ulong FCID { get; set; }
+    public string Name { get; set; }="";
+    public string World { get; set; }="";
+    internal bool ValidFor(ulong character,ulong company) =>
+        character!=0 && company!=0 && CID==character && (FCID==0 || FCID==company) &&
+        !string.IsNullOrWhiteSpace(Name) && Name!="Unknown" && !string.IsNullOrWhiteSpace(World);
+}
+
+internal enum TravelPhase { Check, Login, Recheck, Workshop, Done, Stopped }
+internal enum TravelStep { Wait, Switch, Refresh, Travel }
+internal readonly record struct TravelState(ulong Character,ulong Company,uint Zone,bool Loading,
+    bool Restricted,bool Busy,bool Verified,bool Authorized,bool Home,bool Occupied);
+
+internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,long start)
+{
+    internal ulong Fc { get; }=fc;
+    internal TravelCharacter Target { get; }=target;
+    internal TravelPhase Phase {get;private set;}=TravelPhase.Check;
+    internal long Deadline {get;private set;}=start+30000;
+    internal bool Running=>Phase is not (TravelPhase.Stopped or TravelPhase.Done);
+    internal string Status {get;private set;}="Teamfreigabe und Rückkehr prüfen";
+    private bool loggedOut;
+    private uint departure;
+    private long idleSince=-1;
+    internal static bool IsWorkshop(uint zone)=>zone is 423 or 424 or 425 or 653 or 984;
+    private static bool IsHouse(uint zone)=>zone is >=282 and <=284 or >=342 and <=347 or >=649 and <=651 or >=980 and <=982;
+    private static bool District(uint zone)=>zone is 339 or 340 or 341 or 641 or 979;
+    internal TravelStep Stop(string reason)
+    {
+        if (Running) { Phase=TravelPhase.Stopped; Status=reason; }
+        return TravelStep.Wait;
+    }
+
+    internal TravelStep Tick(long now,TravelState s)
+    {
+        if (!Running) return TravelStep.Wait;
+        if (now>=Deadline) return Stop("Zeitlimit erreicht. Reise und Hauspfade prüfen.");
+        if (!s.Authorized) return Stop("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
+        if (s.Restricted) return Stop("Kampf oder Inhalt aktiv.");
+        if (Phase==TravelPhase.Login)
+        {
+            if (s.Character==0) { loggedOut=true; return TravelStep.Wait; }
+            if (s.Character!=Target.CID)
+            {
+                if (!loggedOut && s.Character==origin) return TravelStep.Wait;
+                return Stop("Anderer Charakter angemeldet.");
+            }
+            if (s.Loading || s.Busy) return TravelStep.Wait;
+            Phase=TravelPhase.Recheck;
+            Deadline=now+45000;
+            Status="Zielcharakter angemeldet • FC und Team erneut prüfen";
+            return TravelStep.Refresh;
+        }
+        if (s.Character==0 || s.Character!=(Phase==TravelPhase.Check?origin:Target.CID))
+            return Stop("Anmeldung geändert.");
+        if (s.Loading || s.Zone==0) { idleSince=-1; return TravelStep.Wait; }
+        if (Phase==TravelPhase.Check && origin!=Target.CID)
+        {
+            if (!s.Verified) return TravelStep.Wait;
+            if (s.Busy || s.Occupied) return Stop("Charakter oder Reisedienst belegt.");
+            Phase=TravelPhase.Login;
+            Status="Charakterwechsel • auf Zielcharakter warten";
+            Deadline=now+180000;
+            return TravelStep.Switch;
+        }
+        if (s.Company==0 && Phase!=TravelPhase.Workshop) return TravelStep.Wait;
+        if (s.Company!=0 && s.Company!=Fc) return Stop("Aktive FC stimmt nicht mit der Auswahl überein.");
+        if (!s.Home) return Stop("Bitte zuerst auf die Heimatwelt zurückkehren.");
+        if (IsWorkshop(s.Zone))
+        {
+            if (s.Company!=Fc || s.Busy || !s.Verified) return TravelStep.Wait;
+            Phase=TravelPhase.Done;
+            Status="Werkstatt erreicht • Reise beendet";
+            return TravelStep.Wait;
+        }
+        if (Phase!=TravelPhase.Workshop)
+        {
+            if (!s.Verified || s.Occupied) return TravelStep.Wait;
+            if (s.Busy) return Stop("Lifestream ist bereits belegt.");
+            Phase=TravelPhase.Workshop;
+            Status="Teleport zum FC-Haus und Weg zur Werkstatt";
+            departure=s.Zone;
+            Deadline=now+180000;
+            return TravelStep.Travel;
+        }
+        if (s.Zone!=departure && !District(s.Zone) && !IsHouse(s.Zone))
+            return Stop("Unerwartetes Gebiet betreten.");
+        if (IsHouse(s.Zone)) Status="Im Haus • Werkstatteingang suchen";
+        else if (District(s.Zone)) Status="Im Wohngebiet • zum Hauseingang";
+        if (s.Busy) idleSince=-1;
+        else if (idleSince<0) idleSince=now;
+        else if (now-idleSince>=12000) return Stop("Werkstatt nicht erreicht. Hauszugang und Lifestream-Pfade prüfen.");
+        return TravelStep.Wait;
+    }
+}

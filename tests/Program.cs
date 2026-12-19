@@ -228,6 +228,7 @@ Check(mixed.Confirmed(86500) && !mixed.Confirmed(86501),"limit edit preserves sn
 Check(Catalog.Key(22500,true)=="22500:HQ" && Catalog.Key(99)=="99","cached and unknown item keys");
 
 AutomationTests.Run();
+WorkshopTests.Run();
 
 // Exercise the dashboard calculations at the supported fleet limit, without rendering.
 var fullFleet=Enumerable.Range(1,10).ToDictionary(i=>(ulong)i,i=>new Group(1,

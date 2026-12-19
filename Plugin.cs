@@ -81,7 +81,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
-        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,_)=>Navigate(Page.Automation)){HelpMessage="Automatisierungszentrale und Schnittstellen prüfen"});
+        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop beendet die Reise"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
@@ -100,6 +100,8 @@ public sealed partial class Plugin : IDalamudPlugin
     private void Show()=>Navigate(config.Code=="" || !HasName(config.Alias)?Page.Settings:page);
     private void Stop()
     {
+        CancelTrip("Verbindung beendet.");
+        trip=null;
         ResetAutomationView();
         lastSync=null;
         pendingAction=null;
@@ -150,6 +152,7 @@ public sealed partial class Plugin : IDalamudPlugin
         savingNote=note!=null;
         var accounting=open && page is Page.Home or Page.Pay;
         if (accounting) payRefresh=false;
+        travelFullRead=stock==null && command==null && !leave;
         preLoginJob=!arrivals.Online;
         job=Task.Run(()=>worker.Poll(create,share,name,alias,leave,note,manual || changed,join,command,stock,accounting));
     }
@@ -191,6 +194,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         AutomationTick(now);
         if (!active) return;
+        WorkshopTick(now);
         reader.CheckVisit();
         // Consume all simultaneous arrivals once, independently of network activity.
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -227,6 +231,7 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDirty=false;
                 }
                 var complete=!state.Incomplete && !state.Pending;
+                if (travelFullRead && complete && !preLoginJob) travelSync++;
                 if (startup.TryOpen(complete,InDuty,config.AutoOpenOnStartup))
                     overlay=true;
                 // Do not announce a return twice if it was already shown before login.
@@ -295,11 +300,16 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private void Draw()
     {
-        if (!open && !noteOpen && !overlay) return;
+        if (!open && !noteOpen && !overlay && trip?.Running!=true) return;
         PushTheme();
         try
         {
             if (open) DrawMainWindow();
+            if (trip?.Running==true && (!open || page!=Page.Automation || connecting || leaving))
+            {
+                if (ImGui.Begin("Werkstattreise###sts-travel",ImGuiWindowFlags.AlwaysAutoResize)) DrawTrip();
+                ImGui.End();
+            }
             if (noteOpen)
             {
                 ImGui.SetNextWindowSize(new Vector2(430,245),ImGuiCond.FirstUseEver);

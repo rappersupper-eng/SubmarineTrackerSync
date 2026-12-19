@@ -1,0 +1,61 @@
+using SubmarineTrackerSync;
+
+internal static class WorkshopTests
+{
+    internal static void Run()
+    {
+        static void Check(bool value,string label)
+        {
+            if (!value) throw new Exception("Workshop: "+label);
+        }
+        var target=new TravelCharacter{CID=12,FCID=7,Name="Test Player",World="Shiva"};
+        WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
+        var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
+        var before=at with { Character=99,Company=9 };
+        Check(target.ValidFor(12,7) && !target.ValidFor(12,9) && !target.ValidFor(99,7),"identity");
+        var change=New(99);
+        Check(change.Tick(1,before with { Verified=false })==TravelStep.Wait,"fresh read required");
+        Check(change.Tick(2,before)==TravelStep.Switch,"one change");
+        Check(change.Tick(3,before)==TravelStep.Wait,"no duplicate change");
+        Check(change.Tick(4,before with {Character=0})==TravelStep.Wait,"logout");
+        Check(change.Tick(5,at with {Busy=true})==TravelStep.Wait,"login not settled");
+        Check(change.Tick(6,at)==TravelStep.Refresh,"force post-login sync");
+        Check(change.Tick(7,at with {Verified=false})==TravelStep.Wait,"wait for refresh");
+        Check(change.Tick(8,at)==TravelStep.Travel,"start route");
+        Check(change.Tick(9,at with {Busy=true,Zone=339})==TravelStep.Wait,"district");
+        Check(change.Tick(10,at with {Busy=true,Zone=282})==TravelStep.Wait,"house");
+        Check(change.Tick(11,at with {Zone=423})==TravelStep.Wait && change.Phase==TravelPhase.Done,"workshop");
+        Check(change.Tick(12,at)==TravelStep.Wait,"finished");
+        foreach (uint zone in new uint[]{423,424,425,653,984})
+        {
+            var present=New();
+            Check(present.Tick(1,at with { Zone=zone })==TravelStep.Wait && present.Phase==TravelPhase.Done,"already there");
+        }
+        foreach (var bad in new[]{at with {Authorized=false},at with {Restricted=true},at with {Character=42},
+            at with {Company=8},at with {Home=false},at with {Busy=true}})
+        {
+            var trip=New();
+            Check(trip.Tick(1,bad)==TravelStep.Wait && !trip.Running,"blocked");
+        }
+        var wrong=New(99);
+        wrong.Tick(0,before);
+        wrong.Tick(1,at with {Character=0});
+        wrong.Tick(2,before);
+        Check(!wrong.Running,"wrong login after logout");
+        var same=New();
+        Check(same.Tick(1,at)==TravelStep.Travel,"no unnecessary switch");
+        same.Tick(2,at with {Zone=340,Busy=true});
+        same.Tick(3,at with {Zone=1280,Busy=true});
+        Check(!same.Running,"unexpected zone");
+        var declined=New();
+        declined.Tick(1,at); declined.Tick(2,at); declined.Tick(12003,at);
+        Check(!declined.Running,"no path");
+        var timeout=New(99);
+        timeout.Tick(0,before); timeout.Tick(180000,before);
+        Check(!timeout.Running,"timeout");
+        var stopped=New(99);
+        stopped.Tick(0,before); stopped.Stop("manual");
+        Check(stopped.Tick(10,at)==TravelStep.Wait && !stopped.Running,"manual stop");
+        Console.WriteLine("Workshop travel checks OK");
+    }
+}
