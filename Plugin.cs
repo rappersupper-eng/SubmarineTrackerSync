@@ -58,8 +58,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private bool noteDirty, savingNote;
     private string teamDraft="";
 
-    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IClientState client,IChatGui chat,IDataManager data)
+    public Plugin(IDalamudPluginInterface pi, ICommandManager commands, IFramework framework, ICondition condition,IClientState client,IChatGui chat,IDataManager data,IPlayerState playerState)
     {
+        automationPlayer=playerState;
+        automationRead=new DalamudAutomationRead(pi);
         this.condition=condition;
         this.client=client;
         this.chat=chat;
@@ -79,6 +81,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
+        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,_)=>Navigate(Page.Automation)){HelpMessage="Automatisierungszentrale und Schnittstellen prüfen"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
@@ -97,6 +100,7 @@ public sealed partial class Plugin : IDalamudPlugin
     private void Show()=>Navigate(config.Code=="" || !HasName(config.Alias)?Page.Settings:page);
     private void Stop()
     {
+        ResetAutomationView();
         lastSync=null;
         pendingAction=null;
         service?.Dispose();
@@ -124,6 +128,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw-=Draw;
         pi.UiBuilder.OpenConfigUi-=Show;
         pi.UiBuilder.OpenMainUi-=Show;
+        if (automationRegistered) commands.RemoveHandler("/sauto");
         if (payRegistered) commands.RemoveHandler("/spay");
         if (storageRegistered) commands.RemoveHandler("/slager");
         if (adminRegistered) commands.RemoveHandler("/sadmin");
@@ -172,8 +177,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if (now>=check)
         {
             check=now+1000;
+            var wasActive=active;
             active=pi.InstalledPlugins.Any(p=>p.InternalName=="SubmarineTracker" && p.IsLoaded);
-            if (!active) { Stop(); return; }
+            if (!active) { if (wasActive) Stop(); AutomationTick(now); return; }
             if (watcher==null && config.Code!="" && Directory.Exists(Path.GetDirectoryName(path)))
             {
                 try { watcher=changes.Watch(path); }
@@ -183,6 +189,7 @@ public sealed partial class Plugin : IDalamudPlugin
                 }
             }
         }
+        AutomationTick(now);
         if (!active) return;
         reader.CheckVisit();
         // Consume all simultaneous arrivals once, independently of network activity.

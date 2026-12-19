@@ -8,7 +8,7 @@ public sealed partial class Plugin
     private Page page;
     private DateTime? lastSync;
     private ulong focusCompany;
-    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen"];
+    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung"];
     private static readonly string VersionLabel="v"+typeof(Plugin).Assembly.GetName().Version;
     private void Navigate(Page target)
     {
@@ -43,7 +43,7 @@ public sealed partial class Plugin
         if (ImGui.Begin("Submarine Tracker Sync    /sm###sts-main",ref open))
         {
             if (page==Page.Admin && state is not null && state.Rights?.Admin!=true) Navigate(Page.Team);
-            if (ImGui.BeginChild("##nav",new Vector2(Math.Max(12.5f*u,ImGui.CalcTextSize(Titles[7]).X+3.1f*u),0)))
+            if (ImGui.BeginChild("##nav",new Vector2(Math.Max(12.5f*u,Math.Max(ImGui.CalcTextSize(Titles[7]).X,ImGui.CalcTextSize(Titles[(int)Page.Automation]).X)+3.1f*u),0)))
             {
                 foreach (var target in Enum.GetValues<Page>())
                 {
@@ -82,7 +82,7 @@ public sealed partial class Plugin
                     ImGui.PushTextWrapPos(0);
                     if (current!=Page.Home) Heading(Titles[(int)current]);
                     if (warning!="" && current!=Page.Storage) Tint(new(1,.74f,.35f,1),warning);
-                    if (!active && current is not (Page.Overlay or Page.Alerts)) Hint("SubmarineTracker ist inaktiv.");
+                    if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation)) Hint("SubmarineTracker ist inaktiv.");
                     else if (connecting || leaving) Line("Verbindung wird aktualisiert …");
                     else switch (current)
                     {
@@ -95,6 +95,7 @@ public sealed partial class Plugin
                         case Page.Overlay: OverlaySettings(); break;
                         case Page.Alerts: Notifications(); break;
                         case Page.Settings: SettingsPage(); break;
+                        case Page.Automation: AutomationBody(); break;
                     }
                     ImGui.PopTextWrapPos();
                 }

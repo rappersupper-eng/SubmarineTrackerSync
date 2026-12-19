@@ -140,6 +140,8 @@ public sealed partial class Plugin
             case Page.Alerts:
                 L(3,15,17,15); L(3,15,5,11); L(17,15,15,11); L(5,11,5,7); L(15,11,15,7);
                 L(5,7,7,4); L(7,4,13,4); L(13,4,15,7); L(10,4,10,2); L(8,18,12,18); break;
+            case Page.Automation:
+                O(10,10,9); L(8,6,14,10); L(14,10,8,14); L(8,14,8,6); break;
             case Page.Settings:
                 for(int i=0;i<3;i++){var x=i==1?13:7;var y=4+6*i; L(1,y,x-2,y); O(x,y,2); L(x+2,y,19,y);} break;
         }

@@ -227,6 +227,8 @@ mixed.Revision++;
 Check(mixed.Confirmed(86500) && !mixed.Confirmed(86501),"limit edit preserves snapshot and 24h cutoff");
 Check(Catalog.Key(22500,true)=="22500:HQ" && Catalog.Key(99)=="99","cached and unknown item keys");
 
+AutomationTests.Run();
+
 // Exercise the dashboard calculations at the supported fleet limit, without rendering.
 var fullFleet=Enumerable.Range(1,10).ToDictionary(i=>(ulong)i,i=>new Group(1,
     [new(1,90,90),new(2,90,100),new(3,90,200),new(4,90,300)]));
