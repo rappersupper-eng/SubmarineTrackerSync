@@ -34,10 +34,12 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(ulong fc,ulong cid,bool vessels=false)
+    private void BeginTrip(ulong fc,ulong cid,bool vessels=false,bool deposit=false)
     {
         if (AutomationRunning) return;
         withVessels=vessels;
+        withDeposit=deposit;
+        if(!deposit) chestQueue.Clear();
         trip=null;
         travelNotice="";
         if (!RouteAllowed(fc,cid) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
@@ -59,6 +61,7 @@ public sealed partial class Plugin
 
     private void CancelTrip(string reason)
     {
+        chestQueue.Clear();
         EndPanel(reason);
         trip?.Stop(reason);
         if (!travelOwnsRequest) return;
@@ -161,9 +164,10 @@ public sealed partial class Plugin
         if (panelRun is {} run)
         {
             Line(run.Status);
+            if(withDeposit) Hint($"{trip?.Target.Name} • weitere FCs in der Runde: {chestQueue.Count}");
             Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
             if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
-            if (ImGui.Button(run.Batch==null?"Weg stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.");
+            if (ImGui.Button(run.Batch==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.");
         }
         else if (trip is { } route)
         {

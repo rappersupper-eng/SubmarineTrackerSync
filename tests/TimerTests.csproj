@@ -8,6 +8,7 @@
   <ItemGroup><Compile Include="../VoyageView.cs" Link="VoyageView.cs"/><Compile Include="../Ledger.cs" Link="Ledger.cs"/><Compile Include="../Stock.cs" Link="Stock.cs"/><Compile Include="../FleetEvents.cs" Link="FleetEvents.cs"/><Compile Include="../Access.cs" Link="Access.cs"/><Compile Include="../TrackerChanges.cs" Link="TrackerChanges.cs"/><Compile Include="../TimerMerge.cs" Link="TimerMerge.cs"/><Compile Include="../SyncHealth.cs" Link="SyncHealth.cs"/></ItemGroup>
   <ItemGroup>
     <Compile Include="../VesselBatch.cs" Link="VesselBatch.cs"/>
+    <Compile Include="../DepositPlan.cs" Link="DepositPlan.cs"/>
     <Compile Include="../WorkshopTrip.cs" Link="WorkshopTrip.cs"/>
     <Compile Include="../AutomationChecks.cs" Link="AutomationChecks.cs"/>
   </ItemGroup>

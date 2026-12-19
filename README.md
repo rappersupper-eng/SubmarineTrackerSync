@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Testversion 0.7.2** · [Werkstattreise und U-Boot-Auftrag einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
+**Testversion 0.7.3** · [Werkstattreise, U-Boote und Gildentruhe einrichten](AUTOMATISIERUNG.md). Der Testzweig veröffentlicht keine Updates. Die Installationsanleitung unten bezieht sich auf die stabile Version.
 
 Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gesellschaften (FCs) mit je vier Booten** im Blick. Ihr seht, welches Boot als Nächstes zurückkehrt, wer eine Abholung gemeldet hat und welche Materialien knapp werden. Über die Abrechnung könnt ihr den Beutewert auf die Beteiligten aufteilen und Auszahlungen dokumentieren.
 

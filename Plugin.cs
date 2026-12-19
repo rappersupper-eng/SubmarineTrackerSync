@@ -84,7 +84,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pollDraft = config.PollSeconds = Math.Clamp(config.PollSeconds, 5, 600);
         retryDraft = config.RetrySeconds = Math.Clamp(config.RetrySeconds, 5, 600);
         path=Path.Combine(pi.ConfigDirectory.Parent!.FullName,"SubmarineTracker","submarine-sqlite.db");
-        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop stoppt Reise oder Überwachung"});
+        automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) CancelTrip("Manuell gestoppt."); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop stoppt die lokale Automatisierung"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
@@ -310,7 +310,7 @@ public sealed partial class Plugin : IDalamudPlugin
             if (open) DrawMainWindow();
             if (AutomationRunning && (!open || page!=Page.Automation || connecting || leaving))
             {
-                if (ImGui.Begin("Werkstatt und U-Boote###sts-travel",ImGuiWindowFlags.AlwaysAutoResize)) DrawTrip();
+                if (ImGui.Begin("Werkstatt und Gildentruhe###sts-travel",ImGuiWindowFlags.AlwaysAutoResize)) DrawTrip();
                 ImGui.End();
             }
             if (noteOpen)

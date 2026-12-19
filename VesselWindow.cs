@@ -25,6 +25,8 @@ public sealed partial class Plugin
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
         internal VesselBatch? Batch;
+        internal Transfer? Chest;
+        internal bool WaitingForPanel;
         internal string[]? LastPending;
         internal string Status="Werkstattpult suchen";
     }
@@ -60,6 +62,12 @@ public sealed partial class Plugin
         if (panelRun is not {} run) return;
         panelRun=null;
         travelNotice=message;
+        if(message!="")
+        {
+            chestQueue.Clear();
+            if(run.Chest?.Pending!=null) travelNotice+=" Letzte Bewegung unbestätigt, beide Bestände prüfen.";
+            if(run.Chest!=null) DepositLog($"{trip?.Target.Name} • {travelNotice}");
+        }
         try
         {
             run.Cancel?.Cancel();
@@ -78,9 +86,14 @@ public sealed partial class Plugin
     private static unsafe void OpenPanel(IGameObject obj)
     {
         var system=TargetSystem.Instance();
-        if (system==null || obj.Address==0) throw new InvalidOperationException("Pult nicht erreichbar.");
+        if (system==null || obj.Address==0) throw new InvalidOperationException("Ziel nicht erreichbar.");
         system->InteractWithObject((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)obj.Address,false);
     }
+
+    private bool CharacterOccupied()=>condition[ConditionFlag.Occupied] ||
+        condition[ConditionFlag.OccupiedInEvent] || condition[ConditionFlag.OccupiedInQuestEvent] ||
+        condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
+        condition[ConditionFlag.OccupiedInCutSceneEvent];
 
     private void PanelTick(long now,WorkshopTrip route,PanelRun run)
     {
@@ -105,6 +118,20 @@ public sealed partial class Plugin
                 var pending=batch.Pending(Snapshot(route),utc);
                 if (pending.Length==0)
                 {
+                    if(withDeposit)
+                    {
+                        if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
+                        { EndPanel("Keine Einlagerungsfreigabe."); return; }
+                        changes.Signal(now-200);
+                        run.Cancel?.Cancel();
+                        run.Cancel?.Dispose();
+                        panelRun=new(now)
+                        {
+                            Chest=new(rules),WaitingForPanel=true,Deadline=now+120000,
+                            Status="Entsendung bestätigt • auf Ende der Pultaktionen warten"
+                        };
+                        return;
+                    }
                     EndPanel("");
                     travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
                 }
@@ -115,21 +142,52 @@ public sealed partial class Plugin
                 }
                 return;
             }
-            if (automationRead.Flag("AutoRetainer.PluginState.IsBusy") || condition[ConditionFlag.Occupied] ||
-                condition[ConditionFlag.OccupiedInEvent] || condition[ConditionFlag.OccupiedInQuestEvent] ||
-                condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
-                condition[ConditionFlag.OccupiedInCutSceneEvent])
+            bool busy=automationRead.Flag("AutoRetainer.PluginState.IsBusy");
+            var chest=run.Chest;
+            if(chest!=null)
+            {
+                if(!chest.Rules.Enabled || config.ChestRules.GetValueOrDefault(route.Fc)!=chest.Rules)
+                { EndPanel("FC-Freigabe geändert."); return; }
+                if(run.WaitingForPanel)
+                {
+                    if(busy || CharacterOccupied()) return;
+                    if(!ReadBags(chest)) return;
+                    foreach(var id in Catalog.Prices.Keys)
+                    {
+                        if(chest.Rules.Tab(id) is <-1 or >5) { EndPanel("Ungültige Fachzuordnung."); return; }
+                        if(chest.Rules.Tab(id)<0) continue;
+                        var item=data.GetExcelSheet<Item>().GetRow(id);
+                        if(Price(id)==null || item.StackSize is <1 or >999)
+                        { EndPanel("Verkaufsartikel oder Stapelgröße unbekannt."); return; }
+                        chest.Limits[id]=(int)item.StackSize;
+                    }
+                    if(!chest.Bags.Any(x=>DepositPlan.Wanted(x,chest.Rules)))
+                    { StorageComplete(route,0); return; }
+                    run.WaitingForPanel=false;
+                    run.Deadline=now+45000;
+                    run.Status="Gildentruhe in der Werkstatt suchen";
+                }
+                if(chest.Opened)
+                {
+                    if(busy) { EndPanel("AutoRetainer erneut aktiv."); return; }
+                    TransferTick(now,route,run,chest);
+                    return;
+                }
+                if(ChestShown()) { EndPanel("Bitte die bereits geöffnete Truhe prüfen."); return; }
+            }
+            if (busy || CharacterOccupied())
             { EndPanel("Charakter oder AutoRetainer bereits beschäftigt."); return; }
 
             if (objects.LocalPlayer is not {} player) return;
-            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(2005274).Singular.ExtractText();
-            if (string.IsNullOrWhiteSpace(name)) { EndPanel("Pultname fehlt."); return; }
+            var name=run.Name??=data.GetExcelSheet<EObjName>().GetRow(chest==null?2005274u:2000470u).Singular.ExtractText();
+            if (string.IsNullOrWhiteSpace(name)) { EndPanel("Zielname fehlt."); return; }
             var panel=objects.SingleOrDefault(x=>x.IsTargetable &&
                 x.ObjectKind is ObjectKind.EventObj or ObjectKind.HousingEventObject &&
+                (chest==null || x.DataId==2000470) &&
                 x.Name.TextValue.Equals(name,StringComparison.OrdinalIgnoreCase));
             if (panel==null && run.Panel==0) return;
             if (panel==null || (run.Panel!=0 && panel.Address!=run.Panel))
-            { EndPanel("Werkstattpult nicht mehr verfügbar."); return; }
+            { EndPanel("Ziel nicht mehr verfügbar."); return; }
             run.Panel=panel.Address;
             if (now>=run.NextRefresh)
             {
@@ -146,13 +204,13 @@ public sealed partial class Plugin
                 if (moving && distance>3.5f) return;
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
-                if (distance>4.25f) EndPanel("Weg endete zu weit vom Pult.");
+                if (distance>4.25f) EndPanel("Weg endete zu weit vom Ziel.");
                 return;
             }
             if (distance>4.25f)
             {
-                if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Pult gehen oder vnavmesh aktivieren."); return; }
-                run.Status="Weg zum Pult berechnen";
+                if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder vnavmesh aktivieren."); return; }
+                run.Status="Weg zum Ziel berechnen";
                 if (!automationRead.Flag("vnavmesh.Nav.IsReady")) return;
                 if (run.Path==null)
                 {
@@ -164,11 +222,11 @@ public sealed partial class Plugin
                 if (!run.Path.IsCompleted) return;
                 if (!run.Path.IsCompletedSuccessfully || run.Path.Result is not {Count:>0} points ||
                     Vector3.Distance(points[^1],panel.Position)>4.25f || !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
-                { EndPanel("Kein bestätigter Weg zum Pult."); return; }
+                { EndPanel("Kein bestätigter Weg zum Ziel."); return; }
                 run.Cancel?.Dispose();
                 run.Cancel=null;
                 run.Walking=true;
-                run.Status="Zum Werkstattpult gehen";
+                run.Status=chest==null?"Zum Werkstattpult gehen":"Zur Gildentruhe gehen";
                 pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
                 return;
             }
@@ -177,11 +235,20 @@ public sealed partial class Plugin
                 targets.Target=panel;
                 run.Targeted=true;
                 run.NextRefresh=0;
-                run.Status="AutoRetainer und Flotte prüfen";
+                run.Status=chest==null?"AutoRetainer und Flotte prüfen":"Gildentruhe prüfen";
                 return;
             }
-            if (targets.Target?.Address!=panel.Address) { EndPanel("Pult nicht mehr ausgewählt."); return; }
+            if (targets.Target?.Address!=panel.Address) { EndPanel("Ziel nicht mehr ausgewählt."); return; }
             if (health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
+            if(chest!=null)
+            {
+                chest.Opened=true;
+                chest.Timeout=now+15000;
+                run.Deadline=now+300000;
+                run.Status="Gildentruhe öffnen";
+                OpenPanel(panel);
+                return;
+            }
             var snapshot=Snapshot(route);
             CheckPanelOptions(snapshot);
             run.Batch=VesselBatch.Prepare(snapshot,group,utc);
@@ -190,6 +257,6 @@ public sealed partial class Plugin
             OpenPanel(panel);
         }
         catch (InvalidOperationException ex) { EndPanel(ex.Message); }
-        catch (Exception) { EndPanel("Pult oder Schnittstelle nicht verfügbar. Einstellungen prüfen."); }
+        catch (Exception) { EndPanel("Ziel oder Schnittstelle nicht verfügbar. Einstellungen prüfen."); }
     }
 }

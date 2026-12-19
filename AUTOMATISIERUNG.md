@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Testversion 0.7.2
+# Automatisierungszentrale · Testversion 0.7.3
 
 Öffne im Spiel `/sm` und wähle **Automatisierung**. Der Kurzbefehl `/sauto` führt direkt zur Seite, falls der Befehl frei ist. Die bisherige Bedienung und die Windows-App bleiben unverändert.
 
@@ -50,11 +50,26 @@ Wähle unter **Freigegebene Flotten** den separaten Knopf **Abholen, reparieren 
 4. Bei mehr als 4,25 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
 5. Die Zentrale vergleicht Namen und Rückkehrzeiten aller aktivierten U-Boote mit dem Teamstand. Mindestens eines muss fällig sein. Ein Boot ohne laufenden oder abgeschlossenen Timer, ein unklarer Name oder ein reiner Abholplan blockiert die Übergabe. Bei veralteten Daten zuerst die Angaben in AutoRetainer und SubmarineTracker aktualisieren.
 
-**Das Pult wird einmal geöffnet.** AutoRetainer entscheidet über die Reihenfolge und kann auch während des Ablaufs zurückkehrende, aktivierte Boote bearbeiten. Die Zentrale überwacht die zu Beginn fälligen aktivierten Boote maximal fünf Minuten. Erst neue zukünftige Rückkehrzeiten für alle diese Boote bestätigen die Entsendung. Ein fehlender Timer oder eine Abholung allein genügt nicht. Bei einer Störung prüfe die offenen Boote und AutoRetainer, bevor du erneut startest. Es gibt keine automatische Einlagerung oder manuell erzeugte Abholmeldung.
+**Das Pult wird einmal geöffnet.** AutoRetainer entscheidet über die Reihenfolge und kann auch während des Ablaufs zurückkehrende, aktivierte Boote bearbeiten. Die Zentrale überwacht die zu Beginn fälligen aktivierten Boote maximal fünf Minuten. Erst neue zukünftige Rückkehrzeiten für alle diese Boote bestätigen die Entsendung. Ein fehlender Timer oder eine Abholung allein genügt nicht. Bei einer Störung prüfe die offenen Boote und AutoRetainer, bevor du erneut startest. Der bisherige Knopf endet nach der Überwachung. Für die Einlagerung steht ein eigener Knopf bereit.
+
+## Verkaufsgegenstände einlagern
+
+1. Öffne unter **Freigegebene Flotten** bei der gewünschten FC **Einlagerung einrichten**. Aktiviere die Freigabe und prüfe jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
+2. **Auto** sucht in den zugänglichen Fächern zuerst gleichartige Stapel und dann freie Plätze. **Fach 1** bis **Fach 5** binden das Item an genau ein Fach. **Behalten** schließt das Item aus. HQ und NQ bleiben getrennt. Bei Platzmangel in einem festen Fach bleibt der Rest im Inventar.
+3. Wähle **Abholen, reparieren, entsenden und einlagern**. Die beiden bisherigen Reiseknöpfe und der bisherige U-Boot-Auftrag öffnen keine Truhe.
+4. Für eine Runde über mehrere FCs aktiviere vor dem Start **Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten**. Die Start-FC kommt zuerst. Weitere bereits fällige, zugeordnete und für die Einlagerung freigegebene FCs werden jeweils höchstens einmal berücksichtigt. Die Checkbox setzt sich beim Start zurück. Neue Rückkehrer starten keine weitere Runde. Nach einer Störung wird die Runde abgebrochen.
+
+**Auch vorher vorhandene Beute wird übertragen.** Es gilt der vollständige Bestand in den vier normalen Inventartaschen des jeweils eingeloggten Zielcharakters. Maßgeblich sind die acht Verkaufsartikel im Preiskatalog mit den IDs 22500 bis 22507. Die Herkunft lässt sich dabei nicht unterscheiden. Treibstoff, Reparaturmaterial, alle anderen Items, Gil, Kristalle, Satteltaschen und Gehilfen bleiben unangetastet.
+
+Nach bestätigter Entsendung wartet das Plugin auf das Ende der Pultaktionen. Gibt es nichts einzulagern, ist dieser Auftrag erledigt. Sonst sucht es die Gildentruhe in der Werkstatt und verwendet bei Bedarf vnavmesh. Ohne erreichbare Werkstatttruhe stoppt der Auftrag. Die Figur benötigt die entsprechenden Einlagerungsrechte. Die Spieloberfläche bestimmt die zugänglichen Fächer und das Spiel entscheidet über die Berechtigung zum Verschieben.
+
+Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung geht aus dem Inventar in die Truhe. Der nächste Auftrag wartet, bis der Quellplatz und der Zielplatz die erwarteten Mengen zeigen. **Einlagerungsprotokoll** zeigt die letzten 50 lokalen Meldungen dieser Pluginsitzung. Bei einem Fehler prüfe beide Bestände im Spiel. Bereits abgeschlossene Transfers bleiben bestehen. Die bestehende Lagererfassung läuft weiter und ihre Bestätigungsregeln bleiben aktiv. Eine lokale Transferbestätigung gilt nicht als vollständiger Lagerabgleich oder Auszahlung.
 
 ### Stopp und Fehlerfälle
 
-Auf dem Weg zum Pult stoppt `/sauto stop` die Wegsuche oder die eigene Bewegung. **Nach Öffnen des Pults beendet der Befehl nur die Überwachung. Stoppe laufende Aktionen direkt in AutoRetainer.** Dessen globale Abbruchfunktion würde auch andere Aufgaben abbrechen.
+Auf dem Weg zum Pult stoppt `/sauto stop` die Wegsuche oder die eigene Bewegung. **Während der Pultaktionen beendet der Befehl die Überwachung und verwirft die Folgeschritte. Stoppe laufende Aktionen direkt in AutoRetainer.** Dessen globale Abbruchfunktion würde auch andere Aufgaben abbrechen.
+
+Bei der Einlagerung stoppt `/sauto stop` weitere Bewegungen und FC-Wechsel. Eine bereits übermittelte Verschiebung kann noch abgeschlossen werden.
 
 Nutze **Reise stoppen** oder `/sauto stop`. Beim Verlassen der Seite bleibt die Reise aktiv und hat ein eigenes Statusfenster. Ein Stopp beendet die Ablaufsteuerung. Bei einem noch laufenden eigenen Auftrag fordert das Plugin Lifestream zum Abbruch auf. Ein bereits ausgelöster Logout oder Teleport kann dennoch abgeschlossen werden. Während der Reise keine weiteren Aufträge an Lifestream senden. Seine Abbruchfunktion wirkt auf die gesamte Warteschlange.
 
@@ -65,3 +80,5 @@ Vor dem Start sind 30 Sekunden für die Prüfung vorgesehen. Für den Wechsel un
 `dotnet run --project tests/TimerTests.csproj -c Release` prüft die Zustandsübergänge mit simulierten Eingaben. Im Spiel gesondert testen, ob der installierte Stand der Zusatzplugins die Daten korrekt übergibt und ob die gewählte Figur das richtige Haus und die Werkstatt erreicht. Je einen Lauf mit und ohne Wechsel, einen manuellen Stopp und einen fehlenden Hauspfad prüfen. Der Testzweig benötigt keine neue Datenbankmigration.
 
 Für den U-Boot-Auftrag zuerst mit einem aktivierten Boot testen. Prüfe Beute, Reparatur bei einem defekten Teil und neue Rückkehrzeit im Spiel. Danach mit mehreren fälligen Booten, deaktiviertem Pultstart, vollem Inventar und fehlendem Reparaturmaterial prüfen. Eine Teilabholung darf keinen vollständigen Erfolg anzeigen.
+
+Die Tests in `tests/DepositTests.cs` vergleichen Mengen und Ziele für 8.160 Kombinationen aus Artikel, Qualität und Stapelgrößen. Für den Praxistest zunächst nur eine FC und einen Verkaufsartikel mit kleiner Menge freigeben. Vorhandenen Stapel, leeres Fach, volles Fach, fehlende Rechte, manuellen Stopp und die beiden Bestände nach dem Transfer prüfen. Erst danach die Mehrfachrunde mit zwei FCs prüfen.

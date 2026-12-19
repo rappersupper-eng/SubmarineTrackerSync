@@ -158,7 +158,7 @@ public sealed partial class Plugin
 
     private void AutomationBody()
     {
-        Heading("Werkstatt und U-Boote");
+        Heading("Werkstatt, U-Boote und Gildentruhe");
         Hint("Start pro FC • wechselt bei Bedarf den Charakter. Teleportkosten möglich.");
         DrawTrip();
         if (AutomationRunning) return;
@@ -228,6 +228,10 @@ public sealed partial class Plugin
             Hint("Reise mit AutoRetainer und Lifestream. Bei einem Wechsel wird der aktuelle Charakter abgemeldet. vnavmesh bleibt optional.");
             Hint("U-Boot-Auftrag öffnet das Pult. AutoRetainer bearbeitet alle aktivierten fälligen Boote nach Plan und repariert defekte Teile.");
             Hint("Zum Pult bei Bedarf mit vnavmesh. Laufende Pultaktionen in AutoRetainer stoppen.");
+            ImGui.Checkbox("Nach Einlagerung weitere freigegebene, bereite FCs abarbeiten",ref allReady);
+            Hint("Nur mit dem Einlagerungsknopf. Die Runde wechselt ggf. Charaktere und nimmt auch vorhandene Verkaufsitems mit.");
+            if(chestLog.Count>0 && ImGui.CollapsingHeader("Einlagerungsprotokoll"))
+                foreach(var entry in chestLog.Reverse()) Hint(entry);
             foreach (var (id,g) in state.Team)
             {
                 var count=Voyages.Ready(g,utc);
@@ -235,10 +239,14 @@ public sealed partial class Plugin
                 ImGui.Separator();
                 Line($"{Label(id,g)}   •   {count}/{g.Boats.Length} bereit   •   "+
                     (id==fc?"aktive FC":target!=0?"zugeordnet":"offen"));
+                DrawChestRules(id);
                 if (target==0 || count==0 || InDuty) continue;
                 string action=target==checkedCharacter?"Zur Werkstatt":"Charakter wechseln und zur Werkstatt";
                 if (ImGui.Button($"{action}##travel{id}")) { BeginTrip(id,target); return; }
                 if (ImGui.Button($"Abholen, reparieren und entsenden##vessels{id}")) { BeginTrip(id,target,true); return; }
+                if(config.ChestRules.GetValueOrDefault(id)?.Enabled==true &&
+                    ImGui.Button($"Abholen, reparieren, entsenden und einlagern##storage{id}"))
+                { StartStorageRoute(id,target); return; }
             }
         }
         LogAutomation(blocker??"Vorprüfung bestanden");

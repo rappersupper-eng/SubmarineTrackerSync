@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [test/voyages-0.7.2]
+    branches: [test/chest-0.7.3]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
-  group: plugin-check-072
+  group: plugin-check-073
   cancel-in-progress: false
 permissions:
   contents: read
