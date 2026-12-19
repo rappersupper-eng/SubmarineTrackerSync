@@ -18,7 +18,7 @@ public sealed partial class Plugin
     private sealed class PanelRun(long now)
     {
         internal long Deadline=now+45000;
-        internal long NextRefresh,OpenBy;
+        internal long NextRefresh,OpenBy,EvidenceBy;
         internal string? Name,SecondName,DoorNote;
         internal readonly long IndoorCheck=now+3000;
         internal bool StreamMoving,IndoorTried,ApproachOnly;
@@ -189,8 +189,23 @@ public sealed partial class Plugin
                     }
                     else if(now<run.OpenBy) return;
                 }
+                if(run.OpenBy!=0)
+                { EndPanel("Pult nur anvisiert • kein Menü und keine AutoRetainer-Aktivität bestätigt. Abstand und freie Sicht prüfen. Kein zweiter Klick."); return; }
+                var observed=Snapshot(route);
+                if(batch.NeedsEvidence)
+                {
+                    if(run.EvidenceBy==0) run.EvidenceBy=now+20000;
+                    batch.ObservePanel(observed,ReadWorkshopFleet());
+                    if(batch.NeedsEvidence)
+                    {
+                        if(now>=run.EvidenceBy)
+                            EndPanel($"Pult • fällige Fahrt nicht bestätigt für {batch.Unverified}. AutoRetainer prüfen • keine Einlagerung.");
+                        return;
+                    }
+                    safety.Note("Pult • fällige Teamzeiten bestätigt • warte auf neue Rückkehrzeiten");
+                }
                 nextTravelCheck=now+1500;
-                var pending=batch.Pending(Snapshot(route),utc);
+                var pending=batch.Pending(observed,utc);
                 if (pending.Length==0)
                 {
                     roundBoats+=batch.Count;
@@ -211,10 +226,6 @@ public sealed partial class Plugin
                     }
                     EndPanel("");
                     travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
-                }
-                else if(run.OpenBy!=0 && pending.Length==batch.Count)
-                {
-                    EndPanel("Pult nur anvisiert • kein Menü und keine AutoRetainer-Aktivität bestätigt. Abstand und freie Sicht prüfen. Kein zweiter Klick.");
                 }
                 else if (pending!=run.LastPending)
                 {
@@ -494,6 +505,8 @@ public sealed partial class Plugin
             }
             if(!Permit(AutomationAction.Werkstattpult)) return;
             foreach(var notice in prepared.Sailing) safety.Note(notice);
+            if(prepared.NeedsEvidence)
+                safety.Note($"Pult • laut Team fällig • bestätige nach Öffnen: {prepared.Unverified}");
             run.Batch=prepared;
             run.OpenBy=now+15000;
             run.Status="Öffnen angefordert • warte auf Pultmenü oder AutoRetainer";

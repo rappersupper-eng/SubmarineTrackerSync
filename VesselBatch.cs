@@ -27,6 +27,9 @@ internal sealed class VesselBatch
 {
     private readonly Dictionary<string,uint> due=new(StringComparer.Ordinal);
     internal int Count=>due.Count;
+    private Dictionary<string,uint>? awaiting;
+    internal bool NeedsEvidence=>awaiting is {Count:>0};
+    internal string Unverified=>awaiting==null?"":string.Join(", ",awaiting.Keys);
     private readonly List<string> sailing=[];
     internal IReadOnlyList<string> Sailing=>sailing;
     private static bool Same(string? left,string right)=>string.Equals(left?.Trim().Normalize(),right.Trim().Normalize(),StringComparison.OrdinalIgnoreCase);
@@ -86,6 +89,14 @@ internal sealed class VesselBatch
                 batch.sailing.Add($"{name} • laut Team unterwegs bis {Time(boat.Return)} • nicht als fällig gezählt");
                 continue;
             }
+            if(expiredCache && timer<boat.Return && boat.Return<=utc)
+            {
+                // Both sources agree it is due. Opening the panel may refresh the cache.
+                // Require a separate observation of this exact voyage before counting a resend.
+                batch.due.Add(name,boat.Return);
+                (batch.awaiting??=new(StringComparer.Ordinal)).Add(name,id.Value);
+                continue;
+            }
             if(boat.Return==0 || current!=null && !confirmed || stored!=null && stored.Return>boat.Return ||
                team==null && !confirmed && tracker?.Return!=boat.Return ||
                timer!=boat.Return && !(confirmed && timer<boat.Return && boat.Return<=utc))
@@ -96,6 +107,31 @@ internal sealed class VesselBatch
         if (batch.Count==0) throw new InvalidOperationException(batch.sailing.Count==0 ?
             "Kein aktiviertes U-Boot ist fällig." : "Kein aktiviertes U-Boot ist fällig. "+string.Join(" | ",batch.sailing));
         return batch;
+    }
+
+    // Called only after the panel or AutoRetainer has acknowledged the interaction.
+    internal void ObservePanel(VesselSnapshot snapshot,Group? workshop)
+    {
+        if(awaiting==null) return;
+        foreach(var (name,expected) in due)
+        {
+            if(!awaiting.TryGetValue(name,out var id)) continue;
+            var live=Named(workshop,name,"Werkstatt");
+            var byId=workshop?.Boats.SingleOrDefault(b=>b.Id==id);
+            if(live!=null && live.Id!=id || byId!=null && live==null)
+                throw new VesselConflict($"{name} • Registrierung am geöffneten Pult abweichend.");
+            if(byId!=null)
+            {
+                if(byId.Return==expected) awaiting.Remove(name);
+                continue;
+            }
+            int matches=0;
+            uint timer=0;
+            if(snapshot.OfflineSubmarineData is {} rows)
+                foreach(var row in rows)
+                    if(row.Name==name) { matches++; timer=row.ReturnTime; }
+            if(matches==1 && timer==expected) awaiting.Remove(name);
+        }
     }
 
     // Up to four boats. Reuse the last result while the same boats are outstanding.
@@ -111,7 +147,7 @@ internal sealed class VesselBatch
             if (s.OfflineSubmarineData is {} rows)
                 foreach (var row in rows)
                     if (row.Name==name) { matches++; timer=row.ReturnTime; }
-            if (matches!=1 || timer<=utc || timer<=oldTimer) mask|=bit;
+            if (matches!=1 || timer<=utc || timer<=oldTimer || awaiting?.ContainsKey(name)==true) mask|=bit;
             bit<<=1;
         }
         if (previousMask!=mask)

@@ -109,7 +109,35 @@ internal static class VesselTests
         Block(team,local with {Labels=new(){[2]="TestSub"}});
         Block(team,local with {Boats=[new(1,1,old+1),local.Boats[1]]});
         Block(team with {Pickups=new(){[2]=new(now,"a","b")}},local);
-        Block(team with {Boats=[new(1,1,now-1),team.Boats[1]]},local);
+        var mixed=team with {Boats=[team.Boats[0],new(2,1,now-4500)]};
+        var stale=local with {Boats=[local.Boats[0],new(2,1,old-3600)]};
+        var second=s.OfflineSubmarineData[1];
+        second.ReturnTime=old-3600;
+        Block(mixed,stale,null,false);
+        Block(mixed,stale,stale);
+        Block(mixed,stale with {Pickups=new(){[2]=new(now,"a","b")}});
+        Block(mixed with {Pickups=new(){[2]=new(now,"a","b")}},stale);
+        Block(mixed,stale with {Boats=[local.Boats[0],new(2,1,old)]});
+        var pending=VesselBatch.Prepare(s,mixed,now,stale,null,true);
+        var viaPanel=VesselBatch.Prepare(s,mixed,now,stale,null,true);
+        if(!pending.NeedsEvidence || pending.Count!=1 || pending.Sailing.Count!=1 || pending.Unverified!="B")
+            throw new Exception("Mixed expired cache");
+        second.ReturnTime=now+500;
+        pending.ObservePanel(s,null);
+        if(!pending.NeedsEvidence || pending.Pending(s,now).Length!=1) throw new Exception("Future jump alone accepted");
+        second.ReturnTime=now-4500;
+        pending.ObservePanel(s,stale);
+        if(!pending.NeedsEvidence) throw new Exception("Contradictory workshop ignored");
+        pending.ObservePanel(s,null);
+        viaPanel.ObservePanel(s,mixed);
+        if(pending.NeedsEvidence || viaPanel.NeedsEvidence || pending.Pending(s,now).Length!=1)
+            throw new Exception("Due refresh counted as resend");
+        second.ReturnTime=0;
+        if(pending.Pending(s,now).Length!=1) throw new Exception("Pickup alone accepted");
+        second.ReturnTime=now+500;
+        if(pending.Pending(s,now).Length!=0) throw new Exception("Resend not detected");
+        second.ReturnTime=now-30;
+        Console.WriteLine("Due OK: mixed fleet, stale pair, refresh, panel evidence, no false resend or pickup");
         var result=VesselBatch.Prepare(s,team,now,local,null,true);
         if(result.Count!=1 || result.Sailing.Count!=1 || !result.Pending(s,now).SequenceEqual(new[]{"B"}) ||
            VesselBatch.Prepare(s,team,now,local,team).Count!=1) throw new Exception("Wrong due selection");
