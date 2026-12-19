@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Entwicklung 0.7.9
+# Automatisierungszentrale · Version 0.7.9.69
 
 ## Diagnose ab 0.7.9
 
