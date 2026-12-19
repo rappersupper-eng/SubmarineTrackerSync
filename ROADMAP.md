@@ -2,19 +2,19 @@
 
 Stand 19.12.2026 · [Anleitung](ANLEITUNG.md) · [Datenbank und Updates](BETRIEB.md)
 
-## Offener Fehler · Bestände nach dem Einlagern von Beute
+## Spieltest offen · Bestände nach dem Einlagern von Beute
 
 **Beobachtung** · Beim Einlagern von Beute blieben die Fächer mit Treibstoff und Reparaturmaterial ungeöffnet. Danach zeigten beide Bestände null an.
 
 **Bisheriger Befund** · Ein lokaler Test mit der Datenbanklogik und der Bestandsberechnung zeigt zwei unterschiedliche Fälle. Bei einer Teilmeldung bleiben ausgelassene Fächer gespeichert, der Gesamtstand ist unbestätigt. Werden alle fünf Fächer übermittelt und fehlt das Material in den übermittelten Daten, kann die Berechnung dagegen null ergeben. Die genaue Ursache beim Lesen der Truhe muss noch im Spiel geprüft werden.
 
-**Lösungsvorschlag zur Entscheidung**
+**[0.6.0.44](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/tag/v0.6.0.44) veröffentlicht** · Migration 006 aktiv, [technische Tests bestanden](https://github.com/rappersupper-eng/SubmarineTrackerSync/actions/runs/50472910380). Fächer ohne erkannte Beute oder Materialien erfordern eine manuelle Bestätigung. Die Automatik für belegte Fächer ist abschaltbar.
 
 - [ ] Beim Öffnen der Truhe für jede FC eine neue Erfassung beginnen. Ermitteln, welches Signal die Auswahl und das tatsächliche Laden eines Fachs verlässlich bestätigt. Die bisherige Ladeanzeige und eine stabile Wartezeit allein genügen dafür möglicherweise nicht.
-- [ ] Ausschließlich bestätigte Fächer aktualisieren. Unbekannte Fächer weder leeren noch mit einem neuen Zeitstempel versehen. Bei unklarer Datenlage eine erneute Prüfung im Spiel anfordern.
-- [ ] Den letzten vollständig bestätigten Gesamtbestand mit Zeitstempel separat behalten. Bei Teilmeldungen als vorherigen Stand kennzeichnen. Keine alten und neuen Mengen zu einem vermeintlich aktuellen Gesamtbestand addieren.
-- [ ] Null nur nach bestätigter vollständiger Erfassung ausweisen. Echte Entnahmen bis auf null weiter erkennen. Materialwarnungen, Abrechnung und Leerstandsbestätigung nur auf verlässliche vollständige Daten stützen.
-- [ ] Auch ältere Plugin-Versionen, gleichzeitige Erfassung durch mehrere Mitglieder und unterschiedliche Zugriffsrechte berücksichtigen. Keine automatische Entsperrung einer Abrechnung durch ungelesene Fächer zulassen.
+- [x] Ausschließlich bestätigte Fächer aktualisieren. Unbekannte Fächer weder leeren noch mit einem neuen Zeitstempel versehen. Bei unklarer Datenlage eine erneute Prüfung im Spiel anfordern.
+- [x] Den letzten vollständig bestätigten Gesamtbestand mit Zeitstempel separat behalten. Bei Teilmeldungen als vorherigen Stand kennzeichnen. Keine alten und neuen Mengen zu einem vermeintlich aktuellen Gesamtbestand addieren.
+- [x] Null nur nach bestätigter vollständiger Erfassung ausweisen. Echte Entnahmen bis auf null weiter erkennen. Materialwarnungen, Abrechnung und Leerstandsbestätigung nur auf verlässliche vollständige Daten stützen.
+- [x] Auch ältere Plugin-Versionen, gleichzeitige Erfassung durch mehrere Mitglieder und unterschiedliche Zugriffsrechte berücksichtigen. Keine automatische Entsperrung einer Abrechnung durch ungelesene Fächer zulassen.
 - [ ] Im Spiel testen, wie sich ausschließliches Einlagern von Beute, ein nie geöffnetes Fach, langsames Laden, ein wirklich leeres Fach, Verschieben zwischen Fächern, FC-Wechsel und erneutes Öffnen auswirken.
 
 ## Nächster Schritt · Mehrere vollständige Prüf- und Optimierungsdurchläufe
