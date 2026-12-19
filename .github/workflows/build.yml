@@ -44,8 +44,8 @@ jobs:
       contents: write
       actions: read
     env:
-      # Only the fast-forward from the previous stable release promotes the verified build 69.
-      PROMOTE_69: ${{ github.event_name == 'push' && github.event.before == '96cb6a490d2d75d5ad3662c7265a9bbda615e1ab' }}
+      # Only the fast-forward from the verified release candidate promotes the verified build 69.
+      PROMOTE_69: ${{ github.event_name == 'push' && github.event.before == '9c1c6968b7f3bd629fd83a82a942642dc23403cd' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,7 +118,7 @@ jobs:
           ConvertTo-Json -InputObject @($m) -Depth 12 | Set-Content repo.json -Encoding utf8NoBOM
           $notes = "Dalamud repository: $base/releases/latest/download/repo.json"
           if ($env:PROMOTE_69 -eq 'true') {
-            $notes = "Unter /sauto gibt es jetzt Simulation, Eingriffserkennung, Inventarreserve, Gildenreservierung und den optionalen Modus „Nur neue Beute“. Neu sind auch einstellbare Truhenbereiche, Überlauf und Einlagerungshistorie. Unter /sm findest du die Flottenanalyse mit manuellem Fahrtenbuch und die Diagnose. Eigene Supabase-Projekte benötigen nach 006 die [Migration 007]($base/blob/$tag/Supabase/migrations/007_automation.sql) für Automatisierungsaufträge. Die Reservierung wirkt nur innerhalb desselben Teams mit aktualisierten Clients. Laufende AutoRetainer-Aufträge dort separat stoppen. Technische Tests bestanden. Kein Praxistest in FFXIV. [Anleitung]($base/blob/$tag/AUTOMATISIERUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
+            $notes = "Unter /sauto gibt es jetzt Simulation, Eingriffserkennung, Inventarreserve, Gildenreservierung und den optionalen Modus **Nur neue Beute**. Neu sind auch einstellbare Truhenbereiche, Überlauf und Einlagerungshistorie. Unter /sm findest du die Flottenanalyse mit manuellem Fahrtenbuch und die Diagnose. Eigene Supabase-Projekte benötigen nach 006 die [Migration 007]($base/blob/$tag/Supabase/migrations/007_automation.sql) für Automatisierungsaufträge. Die Reservierung wirkt nur innerhalb desselben Teams mit aktualisierten Clients. Laufende AutoRetainer-Aufträge dort separat stoppen. Technische Tests bestanden. Kein Praxistest in FFXIV. [Anleitung]($base/blob/$tag/AUTOMATISIERUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
           }
           gh release create $tag $zip repo.json --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
           if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
