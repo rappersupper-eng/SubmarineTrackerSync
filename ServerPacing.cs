@@ -17,6 +17,7 @@ internal static class ServerPacing
 // All HTTP responses are serialized. Settings may be updated from the framework thread.
 internal sealed class TeamPacing
 {
+    internal NetworkWindow Network {get;}=new();
     private volatile int extra,last;
     private long blockedUntil;
     private volatile int fixedMs;

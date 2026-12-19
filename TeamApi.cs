@@ -27,19 +27,24 @@ internal sealed class TeamApi(string project,string key,string code,string token
         var cancellation=stop.Token;
         await Pacing.WaitAsync(cancellation).ConfigureAwait(false);
         var start=Environment.TickCount64;
+        Pacing.Network.Start(start);
         HttpResponseMessage response;
         try { response=await client.SendAsync(req,cancellation).ConfigureAwait(false); }
         catch(HttpRequestException)
         {
+            Pacing.Network.Finish(Environment.TickCount64,0,true,false);
             Pacing.Failure(Environment.TickCount64,0);
             throw;
         }
         catch(OperationCanceledException) when(!cancellation.IsCancellationRequested)
         {
+            Pacing.Network.Finish(Environment.TickCount64,0,true,false);
             Pacing.Failure(Environment.TickCount64,0);
             throw;
         }
         using var res=response;
+        long end=Environment.TickCount64;
+        Pacing.Network.Finish(end,end-start,!res.IsSuccessStatusCode);
         if(!res.IsSuccessStatusCode)
         {
             var retry=res.Headers.RetryAfter;

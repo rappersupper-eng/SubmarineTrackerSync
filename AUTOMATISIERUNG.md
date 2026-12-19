@@ -1,4 +1,15 @@
-# Automatisierungszentrale · Entwicklung 0.7.8
+# Automatisierungszentrale · Entwicklung 0.7.9
+
+## Diagnose ab 0.7.9
+
+Öffne **/sm → Diagnose**. Update und Darstellung zeigen Durchschnitt und Spitze je Aufruf im letzten Messfenster von etwa zwei Sekunden. Hintergrundaufträge und die Zeiten externer Plugins werden nicht einzeln erfasst. CPU bezieht sich auf den Spielprozess und alle verfügbaren Kerne. Der Speicherwert beruht auf der letzten .NET-Speicherbereinigung. Fehlende Messwerte heißen „unbekannt“.
+
+Die Lastwarnung erscheint nach drei auffälligen Messfenstern. Als Startwerte gelten 85 % Prozess-CPU, 90 % Speicherlast oder 4 ms für die Summe der beiden mittleren Plugin-Laufzeiten. Im Chat erscheint höchstens eine Warnung in zwei Minuten. Die Warnung ändert den laufenden Auftrag nicht.
+
+Die HTTP-Statistik zählt die tatsächlich gestarteten Teamserveranfragen und eingegangenen Antworten in den letzten 60 Sekunden, nach Sekunden gruppiert. Die Antwortzeit enthält keine künstlichen Wartezeiten. Verbindungsfehler ohne Antwort erhöhen nur die Fehlerzahl. Die Statistik enthält keine internen Aktionen von Drittplugins oder Spielserverpakete.
+
+Die lokale Fehlerliste gruppiert die letzten bis zu 256 Kombinationen aus FC, Zielcharakter und Fehlerart dieser Sitzung. **Anonymisierte Diagnose kopieren** legt JSON in der Zwischenablage ab. Es enthält Version, Zeitpunkt, Messwerte, Wartezeiten und zusammengefasste Fehlerzahlen. Das separate Ereignisprotokoll unter /sauto ist kein Teil dieses Exports.
+
 
 ## Flottenanalyse ab 0.7.8
 

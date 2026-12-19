@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [test/fleet-0.7.8]
+    branches: [test/diagnostics-0.7.9]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
-  group: plugin-check-078
+  group: plugin-check-079
   cancel-in-progress: false
 permissions:
   contents: read

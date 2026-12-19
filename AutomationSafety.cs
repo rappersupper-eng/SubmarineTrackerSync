@@ -7,7 +7,7 @@ internal enum AutomationAction
 }
 
 internal enum SafetyDecision { Allow, Wait, Block }
-internal enum SafetyFault { Start, Reise, Werkstatt, Truhe, Verbindung, Zeitlimit, Bestätigung, Schnittstelle }
+internal enum SafetyFault { Start, Reise, Werkstatt, Truhe, Verbindung, Zeitlimit, Bestätigung, Schnittstelle, Aktionslimit, Reservierung }
 internal readonly record struct SafetyEntry(DateTimeOffset Time,int Round,int Count,string Event)
 {
     public override string ToString()=>$"{Time:HH:mm:ss} · Runde {Round} · #{Count} · {Event}";
@@ -17,6 +17,7 @@ internal readonly record struct SafetyEntry(DateTimeOffset Time,int Round,int Co
 internal sealed class AutomationSafety
 {
     internal const int MinSeconds=2,MaxSeconds=10,MaxActions=300,MaxFailures=3,HistorySize=100;
+    internal Action<SafetyFault>? OnFault {get;set;}
     private readonly Queue<SafetyEntry> history=new(HistorySize);
     private long next,started;
     private int round,interval;
@@ -92,6 +93,7 @@ internal sealed class AutomationSafety
         if(!Running) return;
         Running=false;
         Failures++;
+        OnFault?.Invoke(fault);
         Note($"Fehler {Failures} · {fault}");
         if(uncertain) Lock("Unbestätigte Verschiebung. Inventar und Truhe prüfen.");
         else if(Failures>=MaxFailures) Lock("Drei fehlgeschlagene Runden. Ursache vor dem Neustart prüfen.");
@@ -101,6 +103,7 @@ internal sealed class AutomationSafety
         if(!Running || Locked) return false;
         if(now<started || now-started>=1800000)
         {
+            OnFault?.Invoke(SafetyFault.Zeitlimit);
             Lock("Zeitlimit der Runde erreicht.");
             return false;
         }
@@ -116,6 +119,7 @@ internal sealed class AutomationSafety
         if(!Running || Locked) return SafetyDecision.Block;
         if(Count>=Limit)
         {
+            OnFault?.Invoke(SafetyFault.Aktionslimit);
             Lock("Aktionslimit erreicht. Restliche Aufträge verworfen.");
             return SafetyDecision.Block;
         }

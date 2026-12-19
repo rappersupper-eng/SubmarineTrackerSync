@@ -74,6 +74,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.pi=pi;
         this.commands=commands;
         this.framework=framework;
+        safety.OnFault=CountFault;
         config=pi.GetPluginConfig() as Config??new Config();
         config.GentleDelayMs=ServerPacing.Fixed(true,config.GentleDelayMs);
         config.ActionSeconds=Math.Clamp(config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds);
@@ -177,6 +178,16 @@ public sealed partial class Plugin : IDalamudPlugin
     }
 
     private void Tick(IFramework frameworkUpdate)
+    {
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        try { TickCore(frameworkUpdate); }
+        finally
+        {
+            tickMeter.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            UpdateMetrics(Environment.TickCount64);
+        }
+    }
+    private void TickCore(IFramework frameworkUpdate)
     {
         var now=Environment.TickCount64;
         // Only allow the visible title-screen overlay to bypass hidden game UI.
@@ -313,6 +324,12 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
     private void Draw()
+    {
+        long start=System.Diagnostics.Stopwatch.GetTimestamp();
+        try { DrawCore(); }
+        finally { drawMeter.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds); }
+    }
+    private void DrawCore()
     {
         DetectInput();
         if (!open && !noteOpen && !overlay && !AutomationRunning) return;

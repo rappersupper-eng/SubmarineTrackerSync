@@ -1,6 +1,6 @@
 # Datenbank, Updates und Teamumstellung
 
-[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Entwicklung 0.7.6
+[README](README.md) · [Anleitung für Spieler](ANLEITUNG.md) · Entwicklung 0.7.9
 
 Dieser Teil richtet sich an die Teamleitung und die Person, die das Supabase-Projekt betreibt. Mitglieder mit einer Einladung können direkt [dem Team beitreten](ANLEITUNG.md#beitreten).
 

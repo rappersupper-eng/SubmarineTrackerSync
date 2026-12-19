@@ -95,20 +95,20 @@ public sealed partial class Plugin
     private bool CheckReservation(long now)
     {
         if(trip==null || service==null || reservation==null || reservation.Fc!=trip.Fc)
-        { CancelTrip("Keine Gildenreservierung."); return false; }
+        { CancelTrip("Keine Gildenreservierung.",fault:SafetyFault.Reservierung); return false; }
         var r=reservation;
         var w=r.Window;
         if(w.Deadline!=0 && !w.Valid(now))
-        { CancelTrip("Gildenreservierung abgelaufen."); return false; }
+        { CancelTrip("Gildenreservierung abgelaufen.",fault:SafetyFault.Reservierung); return false; }
         if(r.Pending!=null && now-r.Sent>=30000)
-        { CancelTrip("Keine rechtzeitige Antwort auf die Gildenreservierung."); return false; }
+        { CancelTrip("Keine rechtzeitige Antwort auf die Gildenreservierung.",fault:SafetyFault.Reservierung); return false; }
         if(r.Pending is {IsCompleted:true} result)
         {
             r.Pending=null;
             string status=result.GetAwaiter().GetResult();
             if(status!="ok" || !w.Accept(r.Sent,now))
             {
-                CancelTrip(status=="busy"?"Gilde bereits reserviert oder Freigabe verloren.":"Reservierung fehlgeschlagen. Verbindung, Rechte und Migration 007 prüfen.");
+                CancelTrip(status=="busy"?"Gilde bereits reserviert oder Freigabe verloren.":"Reservierung fehlgeschlagen. Verbindung, Rechte und Migration 007 prüfen.",fault:SafetyFault.Reservierung);
                 return false;
             }
             safety.Note("Gildenreservierung bestätigt");

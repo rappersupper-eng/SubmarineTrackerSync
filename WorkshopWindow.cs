@@ -59,6 +59,8 @@ public sealed partial class Plugin
             }
         }
         else EndReservation(true);
+        measuredFc=fc;
+        measuredCharacter=cid;
         reservation=new(fc);
         if(continuation) safety.Note("Nächste FC prüfen");
         withVessels=vessels;

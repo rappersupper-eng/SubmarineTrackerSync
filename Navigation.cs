@@ -8,7 +8,7 @@ public sealed partial class Plugin
     private Page page;
     private DateTime? lastSync;
     private ulong focusCompany;
-    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse"];
+    private static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung","Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse","Diagnose"];
     private static readonly string VersionLabel="v"+typeof(Plugin).Assembly.GetName().Version;
     private void Navigate(Page target)
     {
@@ -82,7 +82,7 @@ public sealed partial class Plugin
                     ImGui.PushTextWrapPos(0);
                     if (current!=Page.Home) Heading(Titles[(int)current]);
                     if (warning!="" && current!=Page.Storage) Tint(new(1,.74f,.35f,1),warning);
-                    if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation)) Hint("SubmarineTracker ist inaktiv.");
+                    if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation or Page.Diagnostics)) Hint("SubmarineTracker ist inaktiv.");
                     else if (connecting || leaving) Line("Verbindung wird aktualisiert …");
                     else switch (current)
                     {
@@ -97,6 +97,7 @@ public sealed partial class Plugin
                         case Page.Settings: SettingsPage(); break;
                         case Page.Automation: AutomationBody(); break;
                         case Page.Statistics: ShowStats(); break;
+                        case Page.Diagnostics: DrawDiagnostics(); break;
                     }
                     ImGui.PopTextWrapPos();
                 }
