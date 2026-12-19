@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**Entwicklung 0.7.17** · [Pultfreigabe und Anreise](AUTOMATISIERUNG.md#pultfreigabe-und-anreise)
+**Version 0.7.17.89** · [Pultfreigabe und Anreise](AUTOMATISIERUNG.md#pultfreigabe-und-anreise)
 
 **Version 0.7.16.87** · [Türsuche und Weg zur Werkstatt](AUTOMATISIERUNG.md#türsuche)
 
