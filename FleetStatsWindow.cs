@@ -11,7 +11,7 @@ public partial class Config
 
 public sealed partial class Plugin
 {
-    private int roundCompanies,roundBoats,roundItems;
+    private int roundCompanies,roundHandoffs,roundItems;
     private long roundStart;
     private ulong routeCompany;
     private string routeTitle="",routeGil="";
@@ -32,7 +32,7 @@ public sealed partial class Plugin
             return;
         }
         config.LastRound=$"{DateTime.Now:dd.MM.yyyy HH:mm} • {(success?"Abgeschlossen":"Gestoppt")} • {roundCompanies} FC-Aufträge gestartet • "+
-            $"{roundBoats} Boote erneut entsandt • {roundItems} Stück eingelagert • {safety.Count} Aktionen • {Math.Max(0,Environment.TickCount64-roundStart)/1000} s";
+            $"{roundHandoffs} AutoRetainer-Abläufe beendet • {roundItems} Stück eingelagert • {safety.Count} Aktionen • {Math.Max(0,Environment.TickCount64-roundStart)/1000} s";
         safety.Note(config.LastRound);
     }
 

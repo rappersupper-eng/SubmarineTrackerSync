@@ -186,3 +186,29 @@ internal sealed class CleanupPlan
     internal bool Safe(CleanupPlan defaults)=>IMDiscardList is {Count:0} &&
         (!AdditionModeDiscardList || defaults.IMDiscardList is {Count:0});
 }
+
+internal enum HandoffPhase { Opening, Menu, Working, Settling, NoPanel, NoWorker, Finished }
+
+// Observe AutoRetainer only. An open menu alone never authorizes a chest transfer.
+internal sealed class PanelHandoff(long openedAt)
+{
+    internal bool ActiveSeen { get; private set; }
+    private long? menuAt,freeSince;
+    internal HandoffPhase Tick(long now,bool busy,bool menu,bool occupied)
+    {
+        if(menu) menuAt??=now;
+        if(busy) ActiveSeen=true;
+        if(!ActiveSeen)
+        {
+            if(menuAt is long seen) return now-seen>=30000 ? HandoffPhase.NoWorker : HandoffPhase.Menu;
+            return now-openedAt>=15000 ? HandoffPhase.NoPanel : HandoffPhase.Opening;
+        }
+        if(busy || menu || occupied)
+        {
+            freeSince=null;
+            return HandoffPhase.Working;
+        }
+        freeSince??=now;
+        return now-freeSince.Value>=5000 ? HandoffPhase.Finished : HandoffPhase.Settling;
+    }
+}

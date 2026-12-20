@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.23.102
+# Automatisierungszentrale · Version 0.7.28
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -35,19 +35,11 @@ Wenn vnavmesh keine Route findet oder noch lädt, kann der Tracker einen in Life
 
 ## Fällige Reise mit altem Timer
 
-Melden AutoRetainer und der lokale Tracker dieselbe ältere, abgelaufene Zeit und bestätigt ein neuer Teamabruf eine spätere, ebenfalls fällige Rückkehr, darf der Tracker das Pult einmal öffnen. Dafür müssen die Werkstattdaten noch fehlen, Name und Registrierungs-ID eindeutig übereinstimmen und die Abholung offen sein. AutoRetainer kann ab dem Öffnen selbständig arbeiten.
-
-Nach der Öffnungsbestätigung prüft der Tracker bis zu 20 Sekunden lang, ob die Werkstatt oder bei fehlendem Eintrag AutoRetainer genau die fällige Teamzeit meldet. Erst danach kann eine neue zukünftige Rückkehrzeit als Entsendung zählen. Ein direkter Sprung auf eine zukünftige Zeit genügt nicht. Fehlt die Bestätigung, beendet der Tracker die Überwachung ohne Einlagerung. Eigenständig laufende Aktionen in AutoRetainer können weitergehen.
-
-## Unterwegs trotz altem Timer
-
-Zeigt AutoRetainer eine abgelaufene Reise, während das Team eine zukünftige Rückkehr meldet, zählt der Tracker das Boot unter folgenden Bedingungen als unterwegs. Entweder bestätigt die Werkstatt die Teamzeit oder es fehlen Werkstattdaten und ein neuer Teamabruf bestätigt die zukünftige Fahrt. Im zweiten Fall müssen Name und Registrierungs-ID eindeutig übereinstimmen und der lokale Tracker muss dieselbe abgelaufene Zeit wie AutoRetainer ohne vermerkte Abholung melden.
-
-Nur wenn mindestens ein anderes aktiviertes Boot die Fälligkeitsprüfung besteht, darf der Tracker das Pult öffnen. Ein Sprung des alten Timers auf die bereits bekannte zukünftige Zeit zählt nicht als erneute Entsendung. Die Bootsauswahl in AutoRetainer bleibt unverändert. AutoRetainer steuert die Bearbeitung am Pult eigenständig.
+Seit 0.7.28 entscheidet AutoRetainer am Pult selbst, welche Boote abgearbeitet werden. Der manuelle Overlay-Start für fällige Boote bleibt bestehen.
 
 ## Pultfreigabe und Anreise
 
-Der Tracker gleicht aktivierte U-Boote mit Teamdaten, dem lokalen SubmarineTracker und bereits geladenen Werkstattdaten ab. Er kann abweichende Anzeigenamen über die Registrierungs-ID zuordnen. Bei älteren Rückkehrzeiten gelten die oben beschriebenen Prüfungen. Bereits geladene Werkstattdaten müssen zum Teamstand passen. Bei Konflikten aktualisiert er den Teamstand einmal. Widersprüchliche Zuordnungen oder eine bereits gemeldete Abholung sperren die Übergabe. Im Verlauf steht der Grund.
+Der Tracker prüft Charakter, FC, Pultstart, Luftschiffe, Inventarschutz und freien Platz. Er öffnet das Pult einmal und lässt AutoRetainer arbeiten. Die lokale Zielwahl an beiden Türen hat 250 ms Wartezeit zuzüglich Schonmodus. Für die Interaktion und die Bestätigung bleibt der normale Abstand aktiv.
 
 Bricht die Vorprüfung nach abgeschlossener Bewegung vor der Übergabe ab, fordert der Tracker die Freigabe der eigenen Reservierung an. Bei unbestätigten Aktionen gilt weiterhin die Schutzfrist. Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
 
@@ -71,7 +63,7 @@ Unter **/sauto → Verlauf** stehen die Gründe für Abbrüche am Pult und währ
 
 ## Pultdiagnose
 
-Beim normalen Auftrag zeigt das Overlay die Zielwahl, die Wartephase und die Öffnungsanforderung. Der Charakter geht bis auf höchstens 3,5 m an das Ziel heran und wartet auf das Ende einer Animationssperre. Ohne sichtbares Auswahlmenü, AutoRetainer-Aktivität oder neue Timer stoppt die Überwachung nach 15 Sekunden. Es gibt keinen zweiten Klick. Vor einem erneuten Start AutoRetainer und offene Menüs prüfen.
+Ohne Menü oder AutoRetainer-Aktivität endet die Überwachung nach 15 Sekunden. Bleibt nach dem Menü die Aktivität 30 Sekunden lang aus, stoppt der Tracker ohne Einlagerung. Es gibt keinen zweiten Klick.
 
 ## Wegtest
 
@@ -179,9 +171,9 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
 3. Sorge für FC-Berechtigungen, genügend freien Inventarplatz, Treibstoff und Reparaturmaterial. Die Zahl der benötigten Plätze und Materialien hängt von der Reise ab. AutoRetainer repariert Teile mit Haltbarkeit null vor dem erneuten Entsenden. Eine separate Bestätigung der Reparatur liefert die Schnittstelle nicht.
 4. Bei mehr als 3,5 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
-5. Die Zentrale vergleicht Namen und Rückkehrzeiten aller aktivierten U-Boote mit dem Teamstand. Mindestens eines muss fällig sein. Ein Boot ohne laufenden oder abgeschlossenen Timer, ein unklarer Name oder ein reiner Abholplan blockiert die Übergabe. Bei veralteten Daten zuerst die Angaben in AutoRetainer und SubmarineTracker aktualisieren.
+5. Die Auswahl der U-Boote, Reparaturen und Entsendungen richten sich nach den Einstellungen in AutoRetainer. Der Tracker prüft am Pult keine einzelnen Namen, Pläne oder Timer.
 
-**Das Pult wird einmal geöffnet.** AutoRetainer entscheidet über die Reihenfolge und kann auch während des Ablaufs zurückkehrende, aktivierte Boote bearbeiten. Die Zentrale überwacht die zu Beginn fälligen aktivierten Boote maximal fünf Minuten. Erst neue zukünftige Rückkehrzeiten für alle diese Boote bestätigen die Entsendung. Ein fehlender Timer oder eine Abholung allein genügt nicht. Bei einer Störung prüfe die offenen Boote und AutoRetainer, bevor du erneut startest. Der bisherige Knopf endet nach der Überwachung. Für die Einlagerung steht ein eigener Knopf bereit.
+**Das Pult wird einmal geöffnet.** Nach erkannter AutoRetainer-Aktivität wartet der Tracker bis zu fünf Minuten auf das Ende. AutoRetainer, Menüs, Charakter und Inventar müssen fünf Sekunden durchgehend frei sein. Jede neue Aktivität setzt diese Wartezeit zurück. Danach folgt bei erteilter Freigabe die Einlagerung. Der Verlauf zählt beendete AutoRetainer-Abläufe. Der Leerlauf bestätigt keine einzelne Entsendung. Ergebnisse in AutoRetainer prüfen.
 
 ## Verkaufsgegenstände einlagern
 

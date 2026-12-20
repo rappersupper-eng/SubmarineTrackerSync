@@ -114,7 +114,7 @@ internal sealed class AutomationSafety
         }
         return true;
     }
-    internal SafetyDecision Reserve(long now,AutomationAction action,bool fresh)
+    internal SafetyDecision Reserve(long now,AutomationAction action,bool fresh,bool doorTarget=false)
     {
         if(!Running || Locked) return SafetyDecision.Block;
         if(Count>=Limit)
@@ -125,7 +125,8 @@ internal sealed class AutomationSafety
         }
         if(!fresh || now<next) return SafetyDecision.Wait;
         // Reserve before dispatch, including failed attempts. No catch-up bursts after a stalled frame.
-        next=now+interval+FixedMs+ExtraMs;
+        // Only local door targeting has a shorter settling time. Both interactions retain the full interval.
+        next=now+(doorTarget && action==AutomationAction.Zielwahl ? 250 : interval)+FixedMs+ExtraMs;
         if(action==AutomationAction.Einlagerung) transferStarted=now;
         Count++;
         Note(action.ToString());

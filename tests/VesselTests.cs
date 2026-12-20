@@ -4,6 +4,30 @@ internal static class VesselTests
 {
     internal static void Run()
     {
+        var handoff=new PanelHandoff(0);
+        if(handoff.Tick(14999,false,false,false)!=HandoffPhase.Opening ||
+           handoff.Tick(15000,false,false,false)!=HandoffPhase.NoPanel) throw new Exception("No panel");
+        handoff=new(0);
+        if(handoff.Tick(100,false,true,false)!=HandoffPhase.Menu ||
+           handoff.Tick(30100,false,false,false)!=HandoffPhase.NoWorker) throw new Exception("Menu alone");
+        handoff=new(0);
+        if(handoff.Tick(100,true,false,false)!=HandoffPhase.Working ||
+           handoff.Tick(200,false,false,false)!=HandoffPhase.Settling ||
+           handoff.Tick(5100,true,false,false)!=HandoffPhase.Working ||
+           handoff.Tick(6000,false,true,false)!=HandoffPhase.Working ||
+           handoff.Tick(7000,false,false,true)!=HandoffPhase.Working ||
+           handoff.Tick(8000,false,false,false)!=HandoffPhase.Settling ||
+           handoff.Tick(12999,false,false,false)!=HandoffPhase.Settling ||
+           handoff.Tick(13000,false,false,false)!=HandoffPhase.Finished) throw new Exception("AutoRetainer idle guard");
+        var gate=new AutomationSafety();
+        if(!gate.Begin(0,2,5,true,100) ||
+           gate.Reserve(100,AutomationAction.Zielwahl,true,true)!=SafetyDecision.Allow ||
+           gate.Reserve(449,AutomationAction.Eingang,true)!=SafetyDecision.Wait ||
+           gate.Reserve(450,AutomationAction.Eingang,true)!=SafetyDecision.Allow ||
+           gate.Reserve(2549,AutomationAction.HausBetreten,true)!=SafetyDecision.Wait ||
+           gate.Reserve(2550,AutomationAction.HausBetreten,true)!=SafetyDecision.Allow || gate.Count!=3)
+            throw new Exception("Door timing");
+        Console.WriteLine("Direct handoff and door timing OK");
         var fleet=new Group(1,[new(1,1,80),new(2,1,90),new(3,1,200)],new(){[1]="A",[2]="B",[3]="C"});
         VesselSnapshot Sample()=>new()
         {

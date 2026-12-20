@@ -56,7 +56,7 @@ public sealed partial class Plugin
             return;
         }
         roundStart=Environment.TickCount64;
-        roundCompanies=roundItems=roundBoats=0;
+        roundCompanies=roundItems=roundHandoffs=0;
         config.UnfinishedRound=true;
         SaveSafety();
         if(safetySaveFailed)
@@ -280,8 +280,8 @@ public sealed partial class Plugin
             if(run.Chest is {} chest && chest.Pages.Count>0 && ImGui.CollapsingHeader("Truhenvorschau • gelesene Plätze"))
                 foreach(var (page,slots) in chest.Pages) DrawGrid(chest.Rules,slots,page);
             Hint($"Zeitlimit {(Math.Max(0,run.Deadline-Environment.TickCount64)+999)/1000} s");
-            if (run.Batch!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
-            if (ImGui.Button(run.Batch==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.",manual:true);
+            if (run.Handoff!=null) Hint("Für laufende Spielaktionen AutoRetainer direkt stoppen.");
+            if (ImGui.Button(run.Handoff==null?"Auftrag stoppen":"Überwachung beenden")) CancelTrip("Manuell gestoppt.",manual:true);
         }
         else if (trip is { } route)
         {

@@ -46,7 +46,7 @@ public sealed partial class Plugin
         CloseRound();
     }
 
-    private bool Permit(AutomationAction action)
+    private bool Permit(AutomationAction action,bool doorTarget=false)
     {
         long now=Environment.TickCount64;
         bool fresh=health.State(now,config.PollSeconds)==SyncState.Connected &&
@@ -55,7 +55,7 @@ public sealed partial class Plugin
         { CancelTrip("Keine gültige Gildenreservierung."); return false; }
         if(trip?.Visit!=null && !WorkshopVisit.Allows(action))
         { CancelTrip("Wegtest blockiert eine unzulässige Aktion."); return false; }
-        var verdict=safety.Reserve(now,action,fresh);
+        var verdict=safety.Reserve(now,action,fresh,doorTarget);
         if(verdict==SafetyDecision.Allow) reservation.Window.Record(action);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;

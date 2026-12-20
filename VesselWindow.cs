@@ -18,7 +18,7 @@ public sealed partial class Plugin
     private sealed class PanelRun(long now)
     {
         internal long Deadline=now+45000;
-        internal long NextRefresh,OpenBy,EvidenceBy;
+        internal long NextRefresh;
         internal string? Name,SecondName,DoorNote;
         internal readonly long IndoorCheck=now+3000;
         internal bool StreamMoving,IndoorTried,ApproachOnly;
@@ -34,11 +34,9 @@ public sealed partial class Plugin
         internal LootGuard? Loot;
         internal Task<List<Vector3>>? Path;
         internal CancellationTokenSource? Cancel;
-        internal VesselBatch? Batch;
-        internal bool FleetRefresh;
+        internal PanelHandoff? Handoff;
         internal Transfer? Chest;
         internal bool WaitingForPanel;
-        internal string[]? LastPending;
         internal string Status="Werkstattpult suchen";
     }
 
@@ -99,7 +97,7 @@ public sealed partial class Plugin
         }
         catch { travelNotice+=" Bewegung in vnavmesh prüfen."; safety.Note("Bewegungsstopp unbestätigt"); }
         finally { run.Cancel?.Dispose(); }
-        if (run.Batch!=null)
+        if (run.Handoff!=null)
         {
             changes.Signal(Environment.TickCount64-200);
             if (message!="") travelNotice+=" AutoRetainer separat prüfen und ggf. stoppen.";
@@ -137,12 +135,12 @@ public sealed partial class Plugin
                 state is not { Pending:false, Incomplete:false, Rights.Secured:true } || health.Failures!=0 ||
                 !active || connecting || leaving || !config.AutomationChecksEnabled ||
                 config.AutomationCharacters.GetValueOrDefault(route.Fc)!=route.Target.CID ||
-                !state.Team.TryGetValue(route.Fc,out var group) || (!run.StreamMoving && IsTravelBusy()) ||
+                !state.Team.ContainsKey(route.Fc) || (!run.StreamMoving && IsTravelBusy()) ||
                 automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
             { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
             if(run.Entrance)
             {
-                if(!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null) || run.Batch!=null || run.Chest!=null)
+                if(!RouteAllowed(route.Fc,route.Target.CID,route.Visit!=null) || run.Handoff!=null || run.Chest!=null)
                 { EndPanel("Freigabe für Werkstatteingang verloren."); return; }
                 if(run.StreamMoving)
                 {
@@ -171,71 +169,58 @@ public sealed partial class Plugin
             var visit=route.Visit;
             if(visit!=null && !run.Entrance)
             {
-                if(run.Batch!=null || run.Chest!=null || withDeposit || withVessels)
+                if(run.Handoff!=null || run.Chest!=null || withDeposit || withVessels)
                 { EndPanel("Wegtest und Arbeitsauftrag dürfen nicht kombiniert werden."); return; }
                 if(!visit.Navigating) { VisitMenu(now,route,run,visit); return; }
                 if(ChestShown() || SelectVisible()) { EndPanel("Offenes Menü vor Wegtest schließen."); return; }
             }
-            long utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            if (run.Batch is {} batch)
+            bool busy=automationRead.Flag("AutoRetainer.PluginState.IsBusy");
+            if(run.Handoff is {} handoff)
             {
-                if(run.OpenBy!=0)
+                bool wasActive=handoff.ActiveSeen;
+                var phase=handoff.Tick(now,busy,SelectVisible(),CharacterOccupied() || InventoryBusy() || YesNoVisible() || ChestShown());
+                if(!wasActive && handoff.ActiveSeen) safety.Note("AutoRetainer hat übernommen • warte auf Abschluss");
+                switch(phase)
                 {
-                    bool acknowledged=SelectVisible() || automationRead.Flag("AutoRetainer.PluginState.IsBusy");
-                    if(acknowledged)
-                    {
-                        safety.Note("Pultmenü oder AutoRetainer-Aktivität erkannt");
-                        run.OpenBy=0;
-                    }
-                    else if(now<run.OpenBy) return;
-                }
-                if(run.OpenBy!=0)
-                { EndPanel("Pult nur anvisiert • kein Menü und keine AutoRetainer-Aktivität bestätigt. Abstand und freie Sicht prüfen. Kein zweiter Klick."); return; }
-                var observed=Snapshot(route);
-                if(batch.NeedsEvidence)
-                {
-                    if(run.EvidenceBy==0) run.EvidenceBy=now+20000;
-                    batch.ObservePanel(observed,ReadWorkshopFleet());
-                    if(batch.NeedsEvidence)
-                    {
-                        if(now>=run.EvidenceBy)
-                            EndPanel($"Pult • fällige Fahrt nicht bestätigt für {batch.Unverified}. AutoRetainer prüfen • keine Einlagerung.");
+                    case HandoffPhase.Opening: return;
+                    case HandoffPhase.Menu:
+                        run.Status="Pult offen • warte auf AutoRetainer";
                         return;
-                    }
-                    safety.Note("Pult • fällige Teamzeiten bestätigt • warte auf neue Rückkehrzeiten");
-                }
-                nextTravelCheck=now+1500;
-                var pending=batch.Pending(observed,utc);
-                if (pending.Length==0)
-                {
-                    roundBoats+=batch.Count;
-                    safety.Note("Rückkehrzeiten bestätigt");
-                    if(withDeposit)
-                    {
-                        if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
-                        { EndPanel("Keine Einlagerungsfreigabe."); return; }
-                        safety.Note("Einlagerung • warte auf Abschluss der Pultaktionen");
-                        changes.Signal(now-200);
-                        run.Cancel?.Cancel();
-                        run.Cancel?.Dispose();
-                        panelRun=new(now)
-                        {
-                            Chest=new(rules) { Loot=run.Loot },WaitingForPanel=true,Deadline=now+120000,
-                            Status="Entsendung bestätigt • auf Ende der Pultaktionen warten"
-                        };
+                    case HandoffPhase.Working:
+                        run.Status="AutoRetainer arbeitet • keine weiteren Klicks";
                         return;
-                    }
-                    EndPanel("");
-                    travelNotice=$"Neue Rückkehrzeiten bestätigt • {batch.Count}/{batch.Count} wieder unterwegs.";
+                    case HandoffPhase.Settling:
+                        run.Status="Warte auf stabiles Ende der Pultaktionen";
+                        return;
+                    case HandoffPhase.NoPanel:
+                        EndPanel("Pult nicht bestätigt • kein zweiter Klick.");
+                        return;
+                    case HandoffPhase.NoWorker:
+                        EndPanel("Pult geöffnet • keine AutoRetainer-Aktivität erkannt. Keine Einlagerung.");
+                        return;
+                    case HandoffPhase.Finished: break;
+                    default: return;
                 }
-                else if (pending!=run.LastPending)
+                roundHandoffs++;
+                safety.Note("AutoRetainer wieder frei • einzelne Entsendungen nicht geprüft");
+                if(withDeposit)
                 {
-                    run.LastPending=pending;
-                    run.Status=$"{batch.Count-pending.Length}/{batch.Count} entsandt • offen: "+string.Join(", ",pending);
+                    if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
+                    { EndPanel("Keine Einlagerungsfreigabe."); return; }
+                    changes.Signal(now-200);
+                    run.Cancel?.Cancel();
+                    run.Cancel?.Dispose();
+                    panelRun=new(now)
+                    {
+                        Chest=new(rules) { Loot=run.Loot },WaitingForPanel=true,Deadline=now+120000,
+                        Status="AutoRetainer fertig • Inventar für Einlagerung prüfen"
+                    };
+                    return;
                 }
+                EndPanel("");
+                travelNotice="AutoRetainer wieder frei • Bootsergebnisse in AutoRetainer prüfen.";
                 return;
             }
-            bool busy=automationRead.Flag("AutoRetainer.PluginState.IsBusy");
             var chest=run.Chest;
             if(chest!=null)
             {
@@ -243,7 +228,7 @@ public sealed partial class Plugin
                 { EndPanel("FC-Freigabe geändert."); return; }
                 if(run.WaitingForPanel)
                 {
-                    if(busy || CharacterOccupied()) return;
+                    if(busy || CharacterOccupied() || SelectVisible() || YesNoVisible()) return;
                     if(InventoryBusy() || !ReadBags(chest)) return;
                     if(!chest.Rules.OnlyNew && chest.Rules.Keep.Count!=0) chest.Loot=new LootGuard([]);
                     if((chest.Rules.OnlyNew || chest.Loot!=null) && (chest.Loot==null || !chest.Loot.Capture(chest.Bags,chest.Rules)))
@@ -430,7 +415,7 @@ public sealed partial class Plugin
             if(run.Entrance) run.Panel=panel.Address;
             if (!run.Targeted)
             {
-                if(!Permit(AutomationAction.Zielwahl)) return;
+                if(!Permit(AutomationAction.Zielwahl,doorTarget:run.Entrance)) return;
                 targets.Target=panel;
                 run.Targeted=true;
                 run.Deadline=Math.Max(run.Deadline,now+30000);
@@ -479,29 +464,14 @@ public sealed partial class Plugin
                 return;
             }
             if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
-            if(run.FleetRefresh && !travelRead.Ready) return;
             reservation?.Window.Settled(!run.Walking && !run.StreamMoving && run.Cancel==null &&
                 !travelOwnsRequest && !ChestShown() && !YesNoVisible() && !busy && !moving);
             run.Status="AutoRetainer • Charakterdaten abrufen";
             var snapshot=Snapshot(route);
             run.Status="AutoRetainer • Pultoptionen, Inventarplan und freie Plätze prüfen";
             CheckPanelOptions(snapshot);
-            run.Status="AutoRetainer • U-Boot-Pläne und Rückkehrzeiten abgleichen";
-            VesselBatch prepared;
-            try
-            {
-                prepared=VesselBatch.Prepare(snapshot,group,utc,state.Local.GetValueOrDefault(route.Fc),ReadWorkshopFleet(),run.FleetRefresh);
-            }
-            catch(VesselConflict ex) when(!run.FleetRefresh)
-            {
-                run.FleetRefresh=true;
-                run.Status="Pult • einmaliger Abgleich mit dem Team";
-                safety.Note(ex.Message);
-                safety.Note(run.Status);
-                RequestTravelRead();
-                run.Deadline=Math.Max(run.Deadline,now+30000);
-                return;
-            }
+            if(snapshot.EnabledAirships is not { Count:0 })
+            { EndPanel("Luftschiffe in AutoRetainer deaktivieren und Auswahl prüfen."); return; }
             if(withDeposit && config.ChestRules.GetValueOrDefault(route.Fc)?.OnlyNew==true)
             {
                 var bags=new Cell[140];
@@ -511,12 +481,8 @@ public sealed partial class Plugin
                 run.Loot=new(bags);
             }
             if(!Permit(AutomationAction.Werkstattpult)) return;
-            foreach(var notice in prepared.Sailing) safety.Note(notice);
-            if(prepared.NeedsEvidence)
-                safety.Note($"Pult • laut Team fällig • bestätige nach Öffnen: {prepared.Unverified}");
-            run.Batch=prepared;
-            run.OpenBy=now+15000;
-            run.Status="Öffnen angefordert • warte auf Pultmenü oder AutoRetainer";
+            run.Handoff=new PanelHandoff(now);
+            run.Status="Pult einmal öffnen • Übergabe an AutoRetainer";
             safety.Note(run.Status);
             run.Deadline=now+300000;
             OpenPanel(panel);
