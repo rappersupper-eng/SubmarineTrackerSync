@@ -148,13 +148,16 @@ public sealed partial class Plugin
         bool storage=rules?.Enabled==true;
         if(mode is <0 or >2 || mode==0 && storage && !rules!.ValidLayout())
         { Hint("FC-Einstellungen unter /sauto prüfen"); return; }
-        if(!client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId==0 ||
-           InDuty || preLoginJob || arrivals.Pending || !RouteAllowed(fc,cid) ||
+        bool title=!client.IsLoggedIn;
+        if(title && !TitleReady())
+        { Hint("Zum Titelmenü zurückkehren und auf Lifestream warten."); return; }
+        if(!title && (!automationPlayer.IsLoaded || automationPlayer.ContentId==0 || preLoginJob) ||
+           InDuty || arrivals.Pending || !RouteAllowed(fc,cid) ||
            health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected)
         { Hint("Start gesperrt • Anmeldung und Teamabgleich prüfen"); return; }
         string action=mode==2?"Zur Werkstatt":mode==0 && storage?"Abholen + einlagern":"Abholen + entsenden";
-        bool change=cid!=automationPlayer.ContentId;
-        string label=$"Start • {action}";
+        bool change=!title && cid!=automationPlayer.ContentId;
+        string label=title?$"Anmelden • {action}":$"Start • {action}";
         bool wide=ImGui.GetContentRegionAvail().X>ImGui.CalcTextSize(label).X+17*Unit;
         float width=ImGui.GetContentRegionAvail().X-(wide?14*Unit:0);
         bool clicked=PrimaryButton($"{label}##start-{fc}-{cid}-{mode}-{storage}",width);
@@ -163,11 +166,12 @@ public sealed partial class Plugin
         if(ImGui.Button($"Auftrag ändern##edit{fc}") && !clicked) AutomationLink(AutomationSection.Guilds,fc);
         if(mode!=2 && !(mode==0 && storage))
             Hint(storage?"Truhe aus • Auftrag ohne Einlagerung":"Truhe aus • FC-Freigabe fehlt");
+        if(title) Hint("Meldet den zugewiesenen Charakter dieser Gilde an.");
         if(change) Hint("Wechselt den Charakter vor der Reise.");
         if(!clicked) return;
         var order=OverlayOrder.FromClick(clicked,fc,cid,mode,storage,rules?.ValidLayout()??false,
             ready>0 && RouteAllowed(fc,cid),AutomationRunning || safety.Running,safety.Locked,simulate);
-        if(order is {} selected) BeginTrip(selected);
+        if(order is {} selected) BeginTrip(selected,title:title);
         else travelNotice="Start nicht übernommen. Rückkehr und Gildenfreigabe erneut prüfen.";
     }
 

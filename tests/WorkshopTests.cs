@@ -42,6 +42,29 @@ internal static class WorkshopTests
         var target=new TravelCharacter{CID=12,FCID=7,Name="Test Player",World="Shiva"};
         WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
         var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
+        var lobby=at with { Character=0,Company=0,Zone=0,Home=false };
+        var cold=New(0);
+        Check(cold.AwaitingTitle && cold.Tick(1,lobby with {Verified=false})==TravelStep.Wait,"title requires fresh read");
+        Check(cold.Tick(2,lobby)==TravelStep.Switch && !cold.AwaitingTitle,"one title login");
+        Check(cold.Tick(3,lobby)==TravelStep.Wait && cold.Tick(4,at with {Busy=true})==TravelStep.Wait,"no duplicate login");
+        Check(cold.Tick(5,at)==TravelStep.Refresh && cold.Tick(6,at with {Verified=false})==TravelStep.Wait,"invalidate title poll");
+        Check(cold.Tick(7,at)==TravelStep.Travel,"verified destination");
+        foreach(var denied in new[]{at,lobby with {Busy=true},lobby with {Loading=true},lobby with {Authorized=false},lobby with {Occupied=true}})
+        {
+            var refused=New(0);
+            Check(refused.Tick(1,denied)==TravelStep.Wait && !refused.Running,"title changed or unavailable");
+        }
+        var mismatched=New(0);
+        mismatched.Tick(1,lobby);
+        Check(mismatched.Tick(2,at with {Character=77})==TravelStep.Wait && !mismatched.Running,"wrong title login");
+        var late=New(0);
+        late.Tick(1,lobby);
+        Check(late.Tick(180001,lobby)==TravelStep.Wait && !late.Running,"login timeout");
+        var revoked=New(0);
+        revoked.Tick(1,lobby);
+        revoked.Tick(2,at);
+        Check(revoked.Tick(3,at with {Authorized=false})==TravelStep.Wait && !revoked.Running,"permission revoked after login");
+        Console.WriteLine("Title login OK: fresh reads, single dispatch, identity, revoked access, timeout");
         foreach(uint house in new uint[]{282,283,284,342,343,344,345,346,347,649,650,651,980,981,982})
         foreach(bool test in new[]{false,true})
         {

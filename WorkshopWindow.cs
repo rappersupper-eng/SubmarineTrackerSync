@@ -39,11 +39,26 @@ public sealed partial class Plugin
         changes.Signal(Environment.TickCount64-200);
     }
 
-    private void BeginTrip(OverlayOrder order,bool test=false)
+    private long nextTitleProbe;
+    private bool titleReady;
+    private bool TitleReady(bool force=false)
+    {
+        if(client.IsLoggedIn || arrivals.Online || InDuty || condition[ConditionFlag.LoggingOut]) return false;
+        long now=Environment.TickCount64;
+        if(!force && now<nextTitleProbe) return titleReady;
+        nextTitleProbe=now+500;
+        try { titleReady=automationRead.Flag("Lifestream.CanAutoLogin"); }
+        catch(Exception) { titleReady=false; }
+        return titleReady;
+    }
+
+    private void BeginTrip(OverlayOrder order,bool test=false,bool title=false)
     {
         if(!config.AutomationEnabled) return;
         var (fc,cid,vessels,deposit)=order;
         bool inventory=deposit && !vessels;
+        if(title && (test || inventory || !TitleReady(true)))
+        { travelNotice="Titelmenü nicht bereit. Kein Auftrag gestartet."; return; }
         if(inventory && (arrivals.Pending || preLoginJob || !LocalWorkshop(fc,cid) ||
             health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected))
         { travelNotice="Einlagerung • Anmeldung, Werkstatt und Teamabgleich prüfen."; return; }
@@ -78,8 +93,8 @@ public sealed partial class Plugin
                 LiveRules(fc)?.Enabled==true?"Nur Boote • Auftrag ohne Einlagerung":"Nur Boote • Einlagerung für diese FC nicht freigegeben");
         trip=null;
         travelNotice="";
-        if (!RouteAllowed(fc,cid,test,inventory) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
-            automationPlayer.ContentId==0 || InDuty)
+        if (!RouteAllowed(fc,cid,test,inventory) || InDuty ||
+            (title ? !TitleReady(true) : !client.IsLoggedIn || !automationPlayer.IsLoaded || automationPlayer.ContentId==0))
         {
             CancelTrip("Anmeldung, Teamrechte und Rückkehr prüfen.",fault:SafetyFault.Start);
             return;
@@ -89,7 +104,7 @@ public sealed partial class Plugin
             automationRead.Refresh();
             var target=ReadDestination(fc,cid);
             roundCompanies++;
-            trip=new(fc,target,automationPlayer.ContentId,Environment.TickCount64,test);
+            trip=new(fc,target,title?0UL:automationPlayer.ContentId,Environment.TickCount64,test);
             travelOwnsRequest=false;
             nextTravelCheck=0;
             RequestTravelRead();
@@ -149,7 +164,10 @@ public sealed partial class Plugin
                 CancelTrip("Anderer Auftrag in Lifestream erkannt.");
                 return;
             }
-            bool ready=safety.Delay(now)==0 && travelRead.Ready && !arrivals.Pending && !preLoginJob &&
+            bool fromTitle=route.AwaitingTitle;
+            if(fromTitle && !TitleReady(true))
+            { CancelTrip("Titelmenü nicht mehr bereit. Keine Anmeldung gesendet.",manual:true); return; }
+            bool ready=safety.Delay(now)==0 && travelRead.Ready && !arrivals.Pending && (fromTitle || !preLoginJob) &&
                 health.State(now,config.PollSeconds)==SyncState.Connected;
             var frame=new TravelState(cid,live?CurrentCompany():0,client.TerritoryType,loading || live && (automationPlayer.HomeWorld.RowId==0 || automationPlayer.CurrentWorld.RowId==0),
                 InDuty || condition[ConditionFlag.InCombat],busy,ready,true,
@@ -198,7 +216,7 @@ public sealed partial class Plugin
             if(IsTravelBusy()) { CancelTrip("Lifestream führt bereits einen Auftrag aus."); return; }
             if(automationRead.Flag("AutoRetainer.PluginState.IsBusy"))
             { CancelTrip("AutoRetainer führt bereits einen Auftrag aus."); return; }
-            if(automationRead.Loaded("vnavmesh")==true && (automationRead.Flag("vnavmesh.Path.IsRunning") ||
+            if(!fromTitle && automationRead.Loaded("vnavmesh")==true && (automationRead.Flag("vnavmesh.Path.IsRunning") ||
                 automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
             { CancelTrip("vnavmesh bewegt den Charakter oder sucht bereits einen Weg."); return; }
             if(route.Visit!=null) VerifyVisit();
@@ -241,13 +259,16 @@ public sealed partial class Plugin
                 CancelTrip("Kein erreichbarer FC-Hausätheryt auf der Heimatwelt.");
                 return;
             }
-            if(!Permit(step==TravelStep.Switch?AutomationAction.Wechsel:AutomationAction.Werkstattreise))
+            if(fromTitle && (step!=TravelStep.Switch || !TitleReady(true)))
+            { CancelTrip("Anmeldung nicht mehr verfügbar.",manual:true); return; }
+            if(!Permit(step==TravelStep.Switch?AutomationAction.Wechsel:AutomationAction.Werkstattreise,fromTitle))
             {
                 if(safety.Running) CancelTrip("Reisefreigabe abgelaufen. Kein Auftrag gesendet.");
                 return;
             }
             if (step==TravelStep.Switch)
             {
+                if(fromTitle) safety.Note("Titelmenü • Anmeldung über Lifestream");
                 // ECommons.ErrorCode.Success is zero. Only the subsequent login proves arrival.
                 int code=pi.GetIpcSubscriber<string,string,int>("Lifestream.ChangeCharacter").InvokeFunc(target.Name,target.World);
                 if (code!=0) { CancelTrip($"Charakterwechsel abgelehnt (Code {code})."); return; }

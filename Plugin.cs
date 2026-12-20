@@ -267,7 +267,8 @@ public sealed partial class Plugin : IDalamudPlugin
                     noteDirty=false;
                 }
                 var complete=!state.Incomplete && !state.Pending;
-                travelRead.Finish(complete && !preLoginJob);
+                // A title poll can authorize only the login. Refresh issues a new ticket after login.
+                travelRead.Finish(complete && (!preLoginJob || trip?.AwaitingTitle==true && !client.IsLoggedIn));
                 if (startup.TryOpen(complete,InDuty,config.AutoOpenOnStartup))
                     overlay=true;
                 // Do not announce a return twice if it was already shown before login.

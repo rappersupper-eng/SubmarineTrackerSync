@@ -38,6 +38,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal string Status {get;private set;}=test?"Wegtest • Teamfreigabe prüfen":"Teamfreigabe und Rückkehr prüfen";
     private bool doorStarted,entranceStarted;
     private bool loggedOut;
+    internal bool AwaitingTitle=>origin==0 && Phase==TravelPhase.Check && Visit==null;
     internal bool CheckPlot=>!doorStarted && !entranceStarted && Phase is TravelPhase.Check or TravelPhase.Recheck or TravelPhase.Workshop;
 
     private TravelStep Approach(long now,bool exterior)
@@ -78,7 +79,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     }
     internal void ExplainWait(TravelState s,bool synced,bool login,bool delay)
     {
-        if(Phase is not (TravelPhase.Check or TravelPhase.Recheck)) return;
+        if(AwaitingTitle || Phase is not (TravelPhase.Check or TravelPhase.Recheck)) return;
         if(s.Verified && !s.Occupied && s.Character==Target.CID && s.Company==Fc &&
             District(s.Zone) && s.Plot==PlotProximity.Unknown && !s.Inside && !s.Loading) return;
         Status=s.Loading || s.Zone==0 ? "Gebiet oder Weltdaten laden" :
@@ -104,6 +105,16 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         if (now>=Deadline) return Stop("Zeitlimit • "+Status);
         if (!s.Authorized) return Stop("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
         if (s.Restricted) return Stop("Kampf oder Inhalt aktiv.");
+        if (AwaitingTitle)
+        {
+            if (s.Character!=0 || s.Loading || s.Busy || s.Occupied)
+                return Stop("Titelmenü verlassen oder Anmeldung bereits aktiv.");
+            if (!s.Verified) { Status="Titelmenü • Teamfreigabe prüfen"; return TravelStep.Wait; }
+            Phase=TravelPhase.Login;
+            Status="Anmeldung • auf zugewiesenen Charakter warten";
+            Deadline=now+180000;
+            return TravelStep.Switch;
+        }
         if (Phase==TravelPhase.Login)
         {
             if (s.Character==0) { loggedOut=true; return TravelStep.Wait; }

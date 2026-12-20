@@ -47,11 +47,11 @@ public sealed partial class Plugin
         CloseRound();
     }
 
-    private bool Permit(AutomationAction action)
+    private bool Permit(AutomationAction action,bool fromTitle=false)
     {
         long now=Environment.TickCount64;
         bool fresh=health.State(now,config.PollSeconds)==SyncState.Connected &&
-            !arrivals.Pending && !preLoginJob && active && !connecting && !leaving;
+            !arrivals.Pending && (fromTitle ? action==AutomationAction.Wechsel && !client.IsLoggedIn && travelRead.Ready : !preLoginJob) && active && !connecting && !leaving;
         if(!CurrentRound())
         { CancelTrip("Lokaler Auftrag oder Teamzugriff geändert."); return false; }
         if(trip?.Visit!=null && !WorkshopVisit.Allows(action))

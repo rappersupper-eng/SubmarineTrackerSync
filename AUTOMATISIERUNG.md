@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.33
+# Automatisierungszentrale · Version 0.7.43
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -8,6 +8,9 @@ Unter **/sauto** findest du vier Bereiche.
 - **Verlauf** zeigt den letzten Abschlussbericht, Einlagerungen und das Sicherheitsprotokoll.
 
 **Ein Klick startet genau eine Gilde.** Öffne das Overlay mit `/sus` oder `/stteam`. Unter dem Namen einer bereiten, eingerichteten FC erscheint die Schaltfläche **Start** mit der gewählten Aktion. Sie bleibt auch bei eingeklappter Bootstabelle sichtbar. Ein Hinweis zeigt an, ob ein Charakterwechsel nötig ist.
+
+**Start im Titelmenü**
+Aktiviere vorab die Automatisierung, die Schnittstellenprüfung und die Anzeige des Overlays beim Start. Ordne jeder FC den gewünschten Charakter unter `/sauto` zu. Warte im Titelmenü auf den Teamabgleich und klicke bei der gewünschten FC auf **Anmelden** mit der gewählten Aktion. Lifestream benötigt das freie Titelmenü. Gehe aus der Charakterauswahl zuerst zurück. Nach der Anmeldung prüft das Plugin die Charakter-ID, die Gilde und die aktuellen Teamrechte erneut. Simulation und reine Inventareinlagerung benötigen weiterhin einen eingeloggten Charakter.
 
 Unter `/sauto` richtest du die Zuordnung und den Auftrag pro FC ein. Die erste Option folgt der Einlagerungsfreigabe. Die beiden anderen Optionen beschränken den Auftrag auf die Abholung ohne Einlagerung oder die reine Reise.
 
