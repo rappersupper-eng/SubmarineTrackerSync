@@ -20,7 +20,7 @@ func scopedPages(data json.RawMessage, fleet *Fleet) map[string][]int {
 		data = json.RawMessage("{}")
 	}
 	if json.Unmarshal(data, &rules) != nil {
-		return nil
+		rules = nil
 	}
 	result := map[string][]int{}
 	for fc, raw := range rules {
@@ -41,6 +41,24 @@ func scopedPages(data json.RawMessage, fleet *Fleet) map[string][]int {
 	}
 	if fleet != nil {
 		for fc, s := range fleet.Stock {
+			if s.LayoutVersion > 0 {
+				n := s.PageCount
+				if n == 0 {
+					n = 5
+				}
+				pages := []int{}
+				prev := 0
+				for _, tab := range s.TeamPages {
+					if tab <= prev || tab > n || n > 5 || n == 2 {
+						pages = []int{}
+						break
+					}
+					pages = append(pages, tab)
+					prev = tab
+				}
+				result[fc] = pages
+				continue
+			}
 			if _, has := result[fc]; !has && s.PageCount > 0 && s.PageCount < 5 {
 				result[fc] = chestSettings{}.pages(s.PageCount)
 			}

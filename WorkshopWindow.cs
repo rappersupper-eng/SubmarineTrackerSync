@@ -14,10 +14,10 @@ public sealed partial class Plugin
 
     private bool LocalWorkshop(ulong fc,ulong cid)=>client.IsLoggedIn && automationPlayer.IsLoaded &&
         automationPlayer.ContentId==cid && WorkshopTrip.IsWorkshop(client.TerritoryType) && CurrentCompany()==fc &&
-        config.ChestRules.GetValueOrDefault(fc) is {Enabled:true,OnlyNew:false} rules && rules.ValidLayout();
+        LiveRules(fc) is {Enabled:true,OnlyNew:false} rules && rules.ValidLayout();
 
     private bool RouteAllowed(ulong fc,ulong cid,bool test=false,bool inventory=false) =>
-        config.AutomationChecksEnabled && active && !connecting && !leaving &&
+        config.AutomationEnabled && config.AutomationChecksEnabled && active && !connecting && !leaving &&
         state is { Pending:false, Incomplete:false, Rights.Secured:true } && health.Failures==0 &&
         config.AutomationCharacters.GetValueOrDefault(fc)==cid && cid!=0 &&
         state.Team.TryGetValue(fc,out var g) && (inventory ? !test && LocalWorkshop(fc,cid) :
@@ -41,6 +41,7 @@ public sealed partial class Plugin
 
     private void BeginTrip(OverlayOrder order,bool test=false)
     {
+        if(!config.AutomationEnabled) return;
         var (fc,cid,vessels,deposit)=order;
         bool inventory=deposit && !vessels;
         if(inventory && (arrivals.Pending || preLoginJob || !LocalWorkshop(fc,cid) ||
@@ -74,7 +75,7 @@ public sealed partial class Plugin
         if(!test && (vessels || deposit))
             safety.Note(inventory?"Nur Truhe • vorhandene Verkaufsartikel nach FC-Regeln":
                 deposit?"Boote und Truhe • Einlagerung nach Entsendung":
-                config.ChestRules.GetValueOrDefault(fc)?.Enabled==true?"Nur Boote • Auftrag ohne Einlagerung":"Nur Boote • Einlagerung für diese FC nicht freigegeben");
+                LiveRules(fc)?.Enabled==true?"Nur Boote • Auftrag ohne Einlagerung":"Nur Boote • Einlagerung für diese FC nicht freigegeben");
         trip=null;
         travelNotice="";
         if (!RouteAllowed(fc,cid,test,inventory) || !client.IsLoggedIn || !automationPlayer.IsLoaded ||
@@ -180,7 +181,9 @@ public sealed partial class Plugin
                         if(!LocalWorkshop(route.Fc,route.Target.CID) || automationRead.Flag("AutoRetainer.PluginState.IsBusy") ||
                             automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus") || SelectVisible() || ChestShown())
                         { CancelTrip("Vor dem Einlagern AutoRetainer und offene Menüs prüfen."); return; }
-                        panelRun=new(now){Chest=new(config.ChestRules[route.Fc]),WaitingForPanel=true,
+                        if(LiveRules(route.Fc) is not {Enabled:true} currentRules || !currentRules.ValidLayout())
+                        { CancelTrip("Fachregel nicht verfügbar."); return; }
+                        panelRun=new(now){Chest=new(currentRules),WaitingForPanel=true,
                             Deadline=now+45000,Status="Vorhandene Verkaufsartikel prüfen"};
                     }
                     else if ((route.Visit!=null || withVessels) && route.Phase==TravelPhase.Done) panelRun=new(now);

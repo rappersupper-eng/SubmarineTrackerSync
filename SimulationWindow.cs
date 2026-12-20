@@ -22,7 +22,7 @@ public sealed partial class Plugin
         long utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var cid=config.AutomationCharacters.GetValueOrDefault(fc);
         ulong current=automationPlayer.ContentId;
-        var rules=config.ChestRules.GetValueOrDefault(fc);
+        var rules=LiveRules(fc);
         int mode=config.OverlayModes.GetValueOrDefault(fc);
         preview.Add($"{Label(fc,group)} • {DateTime.Now:HH:mm:ss} • {Voyages.Ready(group,utc)}/{group.Boats.Length} jetzt bereit");
         preview.Add($"Live-Auftrag • {ModeText(mode,rules?.Enabled==true)}. Der Test umfasst alle Schritte.");

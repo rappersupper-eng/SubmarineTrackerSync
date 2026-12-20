@@ -41,16 +41,16 @@ public sealed partial class Plugin
             {
                 if (ImGui.GetContentRegionAvail().X>33*Unit) ImGui.SameLine();
                 DrawHealth();
-                if(!AutomationRunning && travelNotice!="") Hint(travelNotice);
-                if(safety.Locked) Hint($"Gesperrt • {safety.Reason} • unter /sauto prüfen");
+                if(config.AutomationEnabled && !AutomationRunning && travelNotice!="") Hint(travelNotice);
+                if(config.AutomationEnabled && safety.Locked) Hint($"Gesperrt • {safety.Reason} • unter /sauto prüfen");
                 if(AutomationRunning && trip is {} live && live.Visit==null)
                     Line(TravelProgress(live));
                 var groups=state.Team.Values;
                 Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");
                 if(simulate) Tint(Accent,"Testmodus • alle Gilden");
                 else ImGui.Checkbox("Nur bereit",ref readyOnly);
-                if(ImGui.GetContentRegionAvail().X>24*Unit) ImGui.SameLine();
-                if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
+                if(config.AutomationEnabled && ImGui.GetContentRegionAvail().X>24*Unit) ImGui.SameLine();
+                if(config.AutomationEnabled && ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
                 if(!simulate && readyOnly && readyCount==0) Hint("Keine Boote bereit. Deaktiviere den Filter, um alle Gilden zu sehen.");
                 if(simulate)
                 {
@@ -90,9 +90,9 @@ public sealed partial class Plugin
             if (focus) ImGui.SetNextItemOpen(true,ImGuiCond.Always);
             bool expanded=ImGui.CollapsingHeader($"{Label(id,g)}    ·    {ready}/{g.Boats.Length} bereit{summary}###fleet{id}",ImGuiTreeNodeFlags.DefaultOpen);
             if (focus) { ImGui.SetScrollHereY(.1f); focusCompany=0; }
-            if(compact && simulate) DrawVisit(id);
-            else if (compact && ready>0) DrawGuildStart(id,ready);
-            if(compact && !simulate && !AutomationRunning && !safety.Running && !safety.Locked &&
+            if(config.AutomationEnabled && compact && simulate) DrawVisit(id);
+            else if (config.AutomationEnabled && compact && ready>0) DrawGuildStart(id,ready);
+            if(config.AutomationEnabled && compact && !simulate && !AutomationRunning && !safety.Running && !safety.Locked &&
                 config.AutomationChecksEnabled && client.IsLoggedIn && automationPlayer.IsLoaded &&
                 WorkshopTrip.IsWorkshop(client.TerritoryType) && automationPlayer.ContentId!=0 &&
                 config.AutomationCharacters.GetValueOrDefault(id)==automationPlayer.ContentId && CurrentCompany()==id)
@@ -103,7 +103,7 @@ public sealed partial class Plugin
 
     private void DrawInventoryStart(ulong fc,ulong cid)
     {
-        var rules=config.ChestRules.GetValueOrDefault(fc);
+        var rules=LiveRules(fc);
         if(rules is not {Enabled:true,OnlyNew:false} || !rules.ValidLayout())
         {
             if(ImGui.Button($"Einlagerung einrichten##storage-{fc}")) AutomationLink(AutomationSection.Guilds,fc);
@@ -144,7 +144,7 @@ public sealed partial class Plugin
             return;
         }
         int mode=config.OverlayModes.GetValueOrDefault(fc);
-        var rules=config.ChestRules.GetValueOrDefault(fc);
+        var rules=LiveRules(fc);
         bool storage=rules?.Enabled==true;
         if(mode is <0 or >2 || mode==0 && storage && !rules!.ValidLayout())
         { Hint("FC-Einstellungen unter /sauto prüfen"); return; }

@@ -108,7 +108,7 @@ public sealed partial class Plugin
         var proposal=book.Preview;
         var scope=stock.Scope(config.ChestRules.GetValueOrDefault(fc));
         string tabs=scope==null?"1–5 (keine Loot-Regeln)":scope.Length==0?"keine gültige Zuordnung":string.Join(", ",scope);
-        Line($"Abrechnungsfächer • {tabs}");
+        Line($"Abrechnungsfächer • {tabs} • {(stock.TeamLayout==null?"lokal":"Teamregel")}");
         bool matching=scope==null?proposal.LootPages==null:proposal.LootPages!=null && scope.SequenceEqual(proposal.LootPages);
         Line("Gespeicherte Betriebskosten • "+book.Policy.Description);
         if (!costDrafts.TryGetValue(fc,out var draft) || draft.Revision!=book.Policy.Revision)

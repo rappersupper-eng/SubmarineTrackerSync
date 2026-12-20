@@ -24,6 +24,19 @@ func TestCapacity(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+func TestNewMemberSharedPages(t *testing.T) {
+	var data Fleet
+	if err := json.Unmarshal([]byte(`{"Stock":{"10":{"LayoutVersion":1,"TeamPages":[4,5]},"20":{"LayoutVersion":2,"PageCount":3,"TeamPages":[2]},"30":{"LayoutVersion":1,"PageCount":1,"TeamPages":[4]}}}`), &data); err != nil {
+		t.Fatal(err)
+	}
+	for _, cfg := range []string{"", `{"10":{"UseRows":true,"FirstBox":1}}`, "bad"} {
+		got := scopedPages(json.RawMessage(cfg), &data)
+		if !reflect.DeepEqual(got, map[string][]int{"10": {4, 5}, "20": {2}, "30": {}}) {
+			t.Fatal(got)
+		}
+	}
+}
+
 func BenchmarkCapacity(b *testing.B) {
 	var data Fleet
 	json.Unmarshal([]byte(`{"Stock":{"10":{"PageCount":3},"20":{"PageCount":4}}}`), &data)

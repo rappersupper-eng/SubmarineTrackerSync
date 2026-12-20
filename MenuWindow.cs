@@ -43,7 +43,7 @@ public sealed partial class Plugin
             bool heading=false;
             foreach(var target in group.Items)
             {
-                if(!MenuLayout.Visible(target,admin) || !MenuLayout.Matches(target,menuFilter)) continue;
+                if(!MenuLayout.Visible(target,admin,config.AutomationEnabled) || !MenuLayout.Matches(target,menuFilter)) continue;
                 if(!heading)
                 {
                     if(found) ImGui.Spacing();

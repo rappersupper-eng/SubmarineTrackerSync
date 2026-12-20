@@ -84,7 +84,7 @@ let display=inv.ok?inv:prior?.ok?prior:null
 let state=inv.ok?'Aktuell · '+cap+'/'+cap+' Fächer bestätigt':!display?'Unbekannt · keine vollständige Erfassung':(now()-old.At>86400?'Veraltet':'Gespeichert')+' · letzter vollständiger Stand vom '+date(old.At)
 let pages='<details><summary>Fachdetails</summary>'+table(['Fach','Zuletzt erfasst','Treibstoff','Kits'],[1,2,3,4,5].map(i=>{if(i>cap)return [i,'Gesperrt','–','–'];let p=s.Pages?.[i],n=id=>p?(p.Items?.[id]||0)+(p.Items?.[id+':HQ']||0):'–';return [i,date(p?.At),n(10155),n(10373)]}))+'</details>'
 const tabs=v.Billing?.[id]?.join(', ')??'1–5'
-return panel(name+' · '+gil(g.sale?.value),controls+`<p>Abrechnungsfächer · ${esc(tabs||'Zuordnung prüfen')}</p><p>Material · ${state}</p>${pages}`+table(['Material','Bestand','Minimum'],[10155,10373].map(i=>[i===10155?'Treibstoff':'Reparaturmaterial',display?display.mat(i)+(inv.ok?'':' (alter Stand)'):'–',s.Limits?.[i]||0]))+(admin?btn('Mindestbestand ändern',()=>{
+return panel(name+' · '+gil(g.sale?.value),controls+`<p>Abrechnungsfächer · ${s.LayoutVersion?'Teamregel':'lokal'} · ${esc(tabs||'Zuordnung prüfen')}</p><p>Material · ${state}</p>${pages}`+table(['Material','Bestand','Minimum'],[10155,10373].map(i=>[i===10155?'Treibstoff':'Reparaturmaterial',display?display.mat(i)+(inv.ok?'':' (alter Stand)'):'–',s.Limits?.[i]||0]))+(admin?btn('Mindestbestand ändern',()=>{
 let f=askNum('Treibstoff',s.Limits?.[10155]||0,999999);if(f==null)return
 let r=askNum('Reparaturmaterial',s.Limits?.[10373]||0,999999);if(r!=null)change('limits',id,s.Revision||0,{10155:f,10373:r},name+' · Mindestbestände speichern?')
 }):'')+(g.sale?.captured&&now()-g.sale.captured<=86400&&g.sale.captured<=now()+5&&(v.Billing?.[id]!=null||inv.ok)?'<details><summary>Beute nach Gegenstands-ID</summary>'+table(['ID','Anzahl','HQ','Stückpreis'],entries(prices).map(([i,n])=>[i,g.sale.count(i),g.sale.count(i+':HQ'),gil(n)]))+'</details>':''))
@@ -94,7 +94,7 @@ if(!g.book)return ''
 let {id,name,s,book:{Policy:p,Preview:q,Held,History:h}}=g
 const scope=v.Billing?.[id],tabs=scope==null?'1–5 (keine Loot-Regeln)':scope.length?scope.join(', '):'keine gültige Zuordnung'
 let policy=p.Mode==='off'?'Aus':p.Mode==='fixed'?gil(p.Value):fmt(p.Value/100)+' %'
-let html='<p>Abrechnungsfächer · '+esc(tabs)+'</p>'+row('Betriebskosten · '+policy,btn('Ändern',()=>{
+let html='<p>Abrechnungsfächer · '+(s.LayoutVersion?'Teamregel':'lokal')+' · '+esc(tabs)+'</p>'+row('Betriebskosten · '+policy,btn('Ändern',()=>{
 let m=prompt('Betriebskosten als Gil oder Prozent, z. B. 2500 oder 7,5 %. 0 zum Abschalten.')
 if(!m)return
 m=m.trim().replace(/\s+%$/,'%')
@@ -110,7 +110,7 @@ let Reason=prompt('Begründung bei erneuter Einlagerung ohne bestätigten Leerst
 if(Reason?.trim().length>=8&&Reason.length<=180)change('pay_resolve',id,s.Revision,{Held,Reason,Confirm:'yes'},name+' · Sperre aufheben? Doppelabrechnung ausschließen.')
 })
 }else if(scope?.length===0){html+='<p>Loot-Ziele im Plugin prüfen.</p>'
-}else if(JSON.stringify(scope)!==JSON.stringify(q?.LootPages)){html+='<p>Fächer geändert. Sync und Datenbankmigration 009 prüfen.</p>'
+}else if(JSON.stringify(scope)!==JSON.stringify(q?.LootPages)){html+='<p>Fächer geändert. Sync und Datenbankmigration 010 prüfen.</p>'
 }else if(valid(q,g)){
 html+='<p>Ältester Fachstand · '+date(q.Captured)+'</p>'
 html+=row('Brutto '+gil(q.Gross)+' − '+gil(q.Cost),'<em>Netto '+gil(q.Net)+'</em>')+table(['Anteil','Gil'],values(q.Shares).map(x=>[esc(x.Name),gil(x.Amount)]))+btn('Abrechnung abschließen',()=>{if(!valid(q,g))return info('Bitte neu synchronisieren');change('pay_close',id,q.Revision,{Fingerprint:q.Fingerprint,Prices:q.Prices,Confirm:'yes'},name+' · Fächer '+tabs+' · '+gil(q.Net)+' verbindlich abrechnen? Beute erst nach Bestätigung entnehmen.')},'primary')

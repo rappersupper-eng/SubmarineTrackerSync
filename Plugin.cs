@@ -96,6 +96,7 @@ public sealed partial class Plugin : IDalamudPlugin
         automationRegistered=commands.AddHandler("/sauto",new CommandInfo((_,args)=>{ if (args.Trim().Equals("stop",StringComparison.OrdinalIgnoreCase)) EmergencyStop(); else Navigate(Page.Automation); }){HelpMessage="Automatisierungszentrale öffnen • /sauto stop sperrt die lokale Automatisierung"});
         adminRegistered=commands.AddHandler("/sadmin",new CommandInfo((_,_)=>Navigate(Page.Admin)){HelpMessage="Rollen und FC-Rechte"});
         page=Enum.IsDefined(typeof(Page),config.LastPage)?(Page)config.LastPage:Page.Home;
+        page=MenuLayout.Allowed(page,config.AutomationEnabled);
         var mainCommand=new CommandInfo((_,_)=>Show()){HelpMessage="Submarine Tracker Sync öffnen"};
         smRegistered=commands.AddHandler("/sm",mainCommand);
         legacyRegistered=commands.AddHandler("/stsync",mainCommand);
@@ -470,6 +471,19 @@ public sealed partial class Plugin : IDalamudPlugin
         ImGui.TextUnformatted(status);
         if (leaving) { ImGui.TextUnformatted("Verlasse Team ..."); return; }
         if (connecting) { ImGui.TextUnformatted("Verbinde ..."); return; }
+        if(ImGui.Checkbox("Automatisierung aktivieren",ref config.AutomationEnabled))
+        {
+            if(!config.AutomationEnabled)
+            {
+                if(AutomationRunning || safety.Running) CancelTrip("Automatisierung ausgeschaltet.",manual:true);
+                simulate=false;
+                preview.Clear();
+                travelNotice="";
+            }
+            ResetAutomationView();
+            pi.SavePluginConfig(config);
+        }
+        Hint(config.AutomationEnabled?"Start nur per Klick im Overlay. Externe Plugins laufen unabhängig.":"Automatisierung und Startknöpfe ausgeblendet. Team-Fachregeln stehen unter Lager.");
         ImGui.InputText("Anzeigename *",ref aliasDraft,133);
         if (!HasName(aliasDraft))
             ImGui.TextUnformatted("Pflichtfeld • 1 bis 32 Zeichen ohne # und Steuerzeichen");

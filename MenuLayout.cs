@@ -13,7 +13,9 @@ internal static class MenuLayout
     internal static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung",
         "Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse","Diagnose","Plugin-Verwaltung"];
     internal static readonly string[] Sections=["Einrichtung","Gilden","Sicherheit","Verlauf"];
-    internal static bool Visible(Page target,bool admin)=>target!=Page.Admin || admin;
+    internal static bool Visible(Page target,bool admin,bool automation=true)=>
+        (target!=Page.Admin || admin) && (target!=Page.Automation || automation);
+    internal static Page Allowed(Page target,bool automation)=>target==Page.Automation && !automation?Page.Settings:target;
     internal static bool Compact(float width,float height,float rail)=>width-rail<39 || height<36;
     internal static bool Matches(Page target,string filter)
     {

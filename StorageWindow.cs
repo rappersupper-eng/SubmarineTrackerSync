@@ -36,6 +36,8 @@ public sealed partial class Plugin
     private void ResetStorage()
     {
         stockOnline=false;
+        liveLayouts.Clear();
+        layoutDrafts.Clear();
         drafts.Clear();
         reader.Reset();
         materialAlerts.Reset();
@@ -45,6 +47,8 @@ public sealed partial class Plugin
     {
         if (snapshot.Inventory==null || snapshot.Incomplete) { ResetStorage(); return; }
         stockOnline=true;
+        foreach(var id in liveLayouts.Keys.Where(id=>!snapshot.Team.ContainsKey(id)).ToArray()) liveLayouts.Remove(id);
+        foreach(var id in layoutDrafts.Keys.Where(id=>!snapshot.Team.ContainsKey(id) || snapshot.Rights?.Admin!=true).ToArray()) layoutDrafts.Remove(id);
         foreach(var (id,rules) in config.ChestRules)
             rules.Capacity=snapshot.Inventory.GetValueOrDefault(id)?.PageCount??5;
         foreach (var fc in drafts.Keys.Where(id=>!snapshot.Team.ContainsKey(id)).ToArray()) drafts.Remove(fc);
@@ -145,6 +149,13 @@ public sealed partial class Plugin
                 }
                 ImGui.TreePop();
             }
+        }
+        Hint(stock.TeamLayout!=null?"Teamregel aktiv • Abrechnungsfächer für alle Mitglieder":"Lokale Fachauswahl • noch keine Teamregel");
+        if(ImGui.CollapsingHeader($"Team-Fachregeln##layout{fc}"))
+        {
+            ImGui.PushID($"layout{fc}");
+            DrawTeamLayout(fc,stock);
+            ImGui.PopID();
         }
         var scope=stock.Scope(config.ChestRules.GetValueOrDefault(fc));
         var sale=stockOnline?stock.Sale(scope,now,Price):default;

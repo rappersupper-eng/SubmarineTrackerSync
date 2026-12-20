@@ -20,6 +20,27 @@ public sealed partial class Plugin
         chestLog.Enqueue($"{DateTime.Now:T} • {message}");
     }
 
+    private readonly Dictionary<ulong,DepositRules> liveLayouts=new();
+    private readonly Dictionary<ulong,(int Revision,DepositRules Rules)> layoutDrafts=new();
+
+    private DepositRules? LiveRules(ulong fc)
+    {
+        if(!stockOnline || state?.Inventory==null || !config.ChestRules.TryGetValue(fc,out var local)) return null;
+        var stock=state.Inventory.GetValueOrDefault(fc);
+        if(stock?.TeamLayout is not {} layout) return local;
+        if(!liveLayouts.TryGetValue(fc,out var live) || live.LayoutVersion!=stock.LayoutVersion ||
+            live.Capacity!=stock.PageCount || live.Personal!=local)
+        {
+            live=layout.Create(stock.PageCount);
+            live.LayoutVersion=stock.LayoutVersion;
+            if(stock.TeamPages is not {Length:>0} || !live.BillingPages().SequenceEqual(stock.TeamPages))
+                return null;
+            liveLayouts[fc]=live;
+        }
+        live.ApplyPersonal(local);
+        return live;
+    }
+
     private void DrawBox(ulong fc,DepositRules rules,bool second)
     {
         int selected=second?rules.SecondBox:rules.FirstBox;
@@ -37,7 +58,7 @@ public sealed partial class Plugin
                 if(rules.SecondBox==page) rules.SecondBox=rules.FirstBox;
                 rules.FirstBox=page;
             }
-            pi.SavePluginConfig(config);
+
         }
         ImGui.EndCombo();
     }
@@ -54,13 +75,13 @@ public sealed partial class Plugin
             rules.Boundaries=[2,4,7];
             rules.LastRow=10;
             rules.Overflow=0;
-            pi.SavePluginConfig(config);
+
         }
         if(ImGui.Button($"Letzte Zeile freihalten##freeRow{fc}"))
         {
             rules.Boundaries=[2,4,7];
             rules.LastRow=9;
-            pi.SavePluginConfig(config);
+
         }
         if(rules.RowOrder is not {Length:4} || !rules.ValidRows()) { Hint("Standardreihenfolge wiederherstellen."); return; }
         for(int i=0;i<3;i++)
@@ -70,14 +91,14 @@ public sealed partial class Plugin
             if(ImGui.SliderInt($"Endzeile Bereich {i+1}##end{fc}-{i}",ref rules.Boundaries[i],min,max))
             {
                 rules.Boundaries[i]=Math.Clamp(rules.Boundaries[i],min,max);
-                pi.SavePluginConfig(config);
+
             }
         }
         int last=rules.LastRow;
         if(ImGui.SliderInt($"Endzeile Bereich 4##end{fc}-3",ref last,4,10))
         {
             rules.SetLastRow(last);
-            pi.SavePluginConfig(config);
+
         }
         if(rules.LastRow<10)
             Hint($"Reserviert ab Zeile {rules.LastRow+1} • {(10-rules.LastRow)*5} Plätze je Fach bleiben unangetastet.");
@@ -86,7 +107,7 @@ public sealed partial class Plugin
             for(int n=0;n<=5;n++)
                 if(n>rules.Capacity) ImGui.TextDisabled($"Fach {n} • gesperrt");
                 else if((n==0 || n!=rules.FirstBox && n!=rules.SecondBox) && ImGui.Selectable(n==0?"Aus":$"Fach {n}",n==rules.Overflow))
-                { rules.Overflow=n; pi.SavePluginConfig(config); }
+                { rules.Overflow=n;  }
             ImGui.EndCombo();
         }
         Hint("Überlauf nur für Auto bei vollem Bereich im zugänglichen Hauptfach.");
@@ -103,7 +124,7 @@ public sealed partial class Plugin
                 {
                     var order=rules.RowOrder;
                     (order[i-1],order[i])=(order[i],order[i-1]);
-                    pi.SavePluginConfig(config);
+
                 }
                 ImGui.SameLine();
             }
@@ -125,8 +146,68 @@ public sealed partial class Plugin
         if(!config.ChestRules.TryGetValue(fc,out var rules)) config.ChestRules[fc]=rules=new();
         if(ImGui.Checkbox($"Nur neue Beute##new{fc}",ref rules.OnlyNew)) pi.SavePluginConfig(config);
         Hint(rules.OnlyNew?"Nur Mengenzuwachs seit Pultöffnung. Unsichere Mischstapel bleiben im Inventar.":"Auch ältere Beute wird eingelagert.");
-        if(ImGui.Checkbox($"Nach Schmuckart in Reihen sortieren##rows{fc}",ref rules.UseRows))
-            pi.SavePluginConfig(config);
+        var stock=state?.Inventory?.GetValueOrDefault(fc)??new Stock();
+        var pages=stock.Scope(rules);
+        Hint((stock.TeamLayout==null?"Lokal":"Teamregel")+" • Abrechnungsfächer • "+
+            (pages==null?"alle":pages.Length==0?"Zuordnung prüfen":string.Join(", ",pages)));
+        foreach(var id in Catalog.Prices.Keys.Order())
+        {
+            if(!chestNames.TryGetValue(id,out var name)) chestNames[id]=name=ItemName(id);
+            int keep=rules.Keep.GetValueOrDefault(id);
+            ImGui.SetNextItemWidth(130);
+            if(ImGui.InputInt($"Behalten je Qualität • {name}##keep{fc}-{id}",ref keep))
+            {
+                if(keep<=0) rules.Keep.Remove(id);
+                else rules.Keep[id]=Math.Min(9999,keep);
+                pi.SavePluginConfig(config);
+            }
+            if(stock.TeamLayout!=null)
+            {
+                bool exclude=rules.Tabs.GetValueOrDefault(id)==-1;
+                if(ImGui.Checkbox($"Immer behalten • {name}##local{fc}-{id}",ref exclude))
+                {
+                    if(exclude) rules.Tabs[id]=-1; else rules.Tabs.Remove(id);
+                    pi.SavePluginConfig(config);
+                }
+            }
+        }
+    }
+
+    private void DrawTeamLayout(ulong fc,Stock stock)
+    {
+        if(!stockOnline || state?.Inventory==null || state.Rights?.Admin!=true || !state.Team.ContainsKey(fc))
+        {
+            Hint("Teamregeln bearbeiten nur Leitung und berechtigte Offiziere.");
+            return;
+        }
+        var rules=config.ChestRules.GetValueOrDefault(fc)??new DepositRules();
+        if(!layoutDrafts.TryGetValue(fc,out var draft))
+        {
+            if(stock.TeamLayout==null)
+                Hint("Noch keine Teamregel. Prüfe vor der ersten Übernahme die lokalen Fächer dieser FC.");
+            if(ImGui.Button(stock.TeamLayout==null?"Lokale Fachregeln prüfen":"Teamregel bearbeiten"))
+                layoutDrafts[fc]=(stock.Revision,(stock.TeamLayout??TeamLayout.From(rules)).Create(stock.PageCount));
+            return;
+        }
+        if(ImGui.Button("Entwurf verwerfen")) { layoutDrafts.Remove(fc); return; }
+        if(stock.Revision!=draft.Revision)
+        {
+            Hint("Lager oder Teamregel geändert. Entwurf verwerfen und erneut prüfen.");
+            return;
+        }
+        Hint("Entwurf für diese FC • Freigabe, Nur neue Beute und persönliche Reserven bleiben lokal.");
+        EditLayout(fc,draft.Rules);
+        if(!draft.Rules.ValidLayout() || draft.Rules.BillingPages().Length==0 || !draft.Rules.ValidRows()) return;
+        if(job==null && !AutomationRunning && ImGui.Button("Für diese Gilde veröffentlichen"))
+        {
+            Start(stock:new("layout",fc,draft.Revision,TeamLayout.From(draft.Rules)));
+            layoutDrafts.Remove(fc);
+        }
+    }
+
+    private void EditLayout(ulong fc,DepositRules rules)
+    {
+        ImGui.Checkbox($"Nach Schmuckart in Reihen sortieren##rows{fc}",ref rules.UseRows);
         if(rules.UseRows)
         {
             DrawRows(fc,rules);
@@ -142,14 +223,6 @@ public sealed partial class Plugin
         foreach(var id in Catalog.Prices.Keys.Order())
         {
             if(!chestNames.TryGetValue(id,out var name)) chestNames[id]=name=ItemName(id);
-            int keep=rules.Keep.GetValueOrDefault(id);
-            ImGui.SetNextItemWidth(130);
-            if(ImGui.InputInt($"Behalten je Qualität • {name}##keep{fc}-{id}",ref keep))
-            {
-                if(keep<=0) rules.Keep.Remove(id);
-                else rules.Keep[id]=Math.Min(9999,keep);
-                pi.SavePluginConfig(config);
-            }
             int current=rules.Tabs.GetValueOrDefault(id);
             ImGui.SetNextItemWidth(130);
             if(!ImGui.BeginCombo($"{name}##chest{fc}-{id}",Choice(current))) continue;
@@ -158,7 +231,7 @@ public sealed partial class Plugin
                 else if(ImGui.Selectable(Choice(t),t==current))
                 {
                     rules.Tabs[id]=t;
-                    pi.SavePluginConfig(config);
+
                 }
             ImGui.EndCombo();
         }

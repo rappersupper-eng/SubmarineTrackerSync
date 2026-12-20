@@ -9,6 +9,18 @@ internal static class DepositTests
 
     internal static void Run()
     {
+        var local=new DepositRules{Enabled=true,OnlyNew=true,Keep=new(){{22500,3}},UseRows=true,FirstBox=4,SecondBox=5,LastRow=9};
+        var json=System.Text.Json.JsonSerializer.Serialize(TeamLayout.From(local));
+        Check(!json.Contains("Keep") && !json.Contains("Enabled") && !json.Contains("OnlyNew"),"private fields");
+        var shared=System.Text.Json.JsonSerializer.Deserialize<TeamLayout>(json)!;
+        var member=shared.Create(5);
+        Check(!member.Enabled && member.LastRow==9 && member.BillingPages().SequenceEqual(new[]{4,5}),"new member");
+        var sharedStock=new Stock{TeamLayout=shared,LayoutVersion=1,TeamPages=[4,5]};
+        Check(sharedStock.Scope(null)!.SequenceEqual(new[]{4,5}) && sharedStock.Scope(new DepositRules())!.SequenceEqual(new[]{4,5}),"shared scope");
+        local.Tabs[22501]=-1;
+        member.ApplyPersonal(local);
+        Check(member.Keep[22500]==3 && member.OnlyNew && member.Tab(22501)==-1 && member.Tab(22505)==5,"personal retention");
+        Check(!shared.Create(3).ValidLayout(),"locked team boxes");
         const uint a=22500,b=22501;
         var rules=new DepositRules{Enabled=true};
         var limits=Catalog.Prices.Keys.ToDictionary(id=>id,_=>99);

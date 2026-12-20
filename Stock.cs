@@ -49,7 +49,10 @@ internal sealed class Stock
     public int PageCount {get;set;}=5;
     public int ManualPages {get;set;}
     public int DetectedPages {get;set;}
-    internal int[]? Scope(DepositRules? rules)=>rules!=null?rules.BillingPages(PageCount):
+    public TeamLayout? TeamLayout {get;set;}
+    public int LayoutVersion {get;set;}
+    public int[]? TeamPages {get;set;}
+    internal int[]? Scope(DepositRules? rules)=>TeamLayout!=null ? (TeamPages??[]) : rules!=null?rules.BillingPages(PageCount):
         PageCount==5?null:DepositRules.OpenPages(PageCount);
     internal bool MaterialsConfirmed(long now)
     {

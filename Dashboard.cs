@@ -47,9 +47,12 @@ public sealed partial class Plugin
         Hint($"{config.Alias}    •    {groups.Count}/10 FCs");
         ImGui.Spacing();
         if(PrimaryButton("Overlay öffnen")) overlay=true;
-        Tip("Zeigt die Gilden und ihre Startknöpfe. Es wird kein Auftrag gestartet.");
-        ImGui.SameLine();
-        if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
+        Tip("Zeigt die Gilden und Rückkehrzeiten.");
+        if(config.AutomationEnabled)
+        {
+            ImGui.SameLine();
+            if(ImGui.Button("Aufträge einrichten")) AutomationLink(config.AutomationChecksEnabled?AutomationSection.Guilds:AutomationSection.Setup);
+        }
         if(ImGui.GetContentRegionAvail().X>35*Unit)
         {
             ImGui.SameLine();

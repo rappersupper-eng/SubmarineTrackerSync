@@ -12,6 +12,7 @@ public sealed partial class Plugin
     private void Navigate(Page target)
     {
         if (target==Page.Admin && state?.Pending==true) target=Page.Team;
+        target=MenuLayout.Allowed(target,config.AutomationEnabled);
         firstSetup=false;
         if (target!=Page.Plugins) teamSetup.Cancel();
         menuFilter="";

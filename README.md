@@ -1,8 +1,16 @@
 # Submarine Tracker Sync
 
+**0.7.40 und Flottenlog 1.0.9** · [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/Flottenlog-1.0.9-Windows-x64.zip)
+
+- Betreiber spielen nach 009 die [Migration 010](Supabase/migrations/010_shared_layout.sql) ein.
+- Leitung oder zuständige Offiziere öffnen pro Gilde **/slager → Team-Fachregeln → Lokale Fachregeln prüfen** auf dem PC mit den richtigen Einstellungen. Kontrolliere Boxen, feste Artikel, „Behalten“, Zeilen und Überlauf. Wähle **Für diese Gilde veröffentlichen**. Vor der ersten Veröffentlichung gilt die lokale Auswahl.
+- Nach dem nächsten Abgleich gilt die Teamregel für alle zugewiesenen Mitglieder einschließlich neuer Geräte. Die Datenbank bestimmt die Fächer bei Vorschau und Abschluss. Bei gesperrten Zielfächern die Zuordnung anpassen. Historische Abschlüsse und Materialbestände bleiben unabhängig.
+- **/sm → Einstellungen → Automatisierung aktivieren** ist standardmäßig aus, auch nach dem Update. Beim Abschalten endet der lokale Lauf. Externe Aufträge gegebenenfalls direkt im jeweiligen Plugin stoppen. Die lokale Einlagerungsfreigabe, Reservemengen und „Nur neue Beute“ werden nicht übertragen.
+
+
 **0.7.36** · Unter **/sm → System → Plugin-Verwaltung** findest du das Pflichtplugin Submarine Tracker und alle drei Automatisierungsplugins. Die Schnellinstallation funktioniert auch ohne Teamverbindung. [Anleitung](AUTOMATISIERUNG.md#fehlende-plugins-installieren)
 
-**0.7.35 und Flottenlog 1.0.8** · Neues U-Boot-Symbol in Weiß und Türkis in Dalamud und Windows. Für die Desktopverknüpfung in `Installieren.cmd` die entsprechende Frage mit **J** beantworten. [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/Flottenlog-1.0.8-Windows-x64.zip)
+**0.7.35 und Flottenlog 1.0.8** · Neues U-Boot-Symbol in Weiß und Türkis in Dalamud und Windows. Für die Desktopverknüpfung in `Installieren.cmd` die entsprechende Frage mit **J** beantworten. [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/download/v0.7.38.122/Flottenlog-1.0.8-Windows-x64.zip)
 
 **0.7.33** · [Einlagerung](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) mit vier Endzeilen pro FC. Im gemeinsamen Fach liegt Silber oben und Gold unten. Die Vorlage „Letzte Zeile freihalten“ setzt 2 / 4 / 7 / 9.
 

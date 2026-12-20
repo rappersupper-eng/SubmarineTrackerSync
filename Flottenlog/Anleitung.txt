@@ -1,10 +1,10 @@
-﻿FLOTTENLOG   /   Windows x64   /   1.0.8
+﻿FLOTTENLOG   /   Windows x64   /   1.0.9
 Persönliche Ausgabe für den PC mit SubmarineTrackerSync
 
 START
 1. ZIP in einen eigenen lokalen Ordner entpacken. Windows 10/11 x64 mit Microsoft Edge empfohlen.
 2. Flottenlog.exe direkt starten oder Installieren.cmd für Startmenü, optionale Desktopverknüpfung und optionalen Autostart ausführen. Die App ist nicht digital signiert. Bei einer Warnung zuerst die Herkunft und Prüfsumme des ZIP prüfen. Keine Adminrechte erforderlich.
-3. Das Plugin muss auf demselben PC mit dem Team verbunden sein. Benötigt werden aktive FC-Rechte und die Datenbankversion mit Migration 009 aus Plugin 0.7.26. Die App meldet kein neues Mitglied an und führt keine Datenbankmigration aus.
+3. Das Plugin muss auf demselben PC mit dem Team verbunden sein. Benötigt werden aktive FC-Rechte und die Datenbankversion mit Migration 010 aus Plugin 0.7.40. Die App meldet kein neues Mitglied an und führt keine Datenbankmigration aus.
 4. Bei Bedarf unter Einstellungen den vollständigen lokalen Pfad zur Datei SubmarineTrackerSync.json eintragen. Standard ist %APPDATA%\XIVLauncher\pluginConfigs\SubmarineTrackerSync.json. Nur die eigene Originaldatei verwenden. Diese Datei enthält Zugangsdaten und darf nicht weitergegeben werden.
 5. Mit Einstellungen → Testmeldung die Windows-Benachrichtigungen kontrollieren. Die App zeigt standardmäßig bei Rückkehr und bis zu 15 Minuten davor eine Meldung an. 0 schaltet die Vorwarnung aus. Ein eigener Sound benötigt eine lokale WAV-Datei.
 
@@ -34,3 +34,6 @@ Bei fehlenden Fächern bleibt unter Lager der letzte vollständige Stand mit Dat
 
 ÄNDERUNGEN IN 1.0.3
 Während einer Serveranfrage bleibt der letzte Stand mit Zeitstempel abrufbar. Die Übersicht aktualisiert die Zahl abholbereiter Boote beim Timerablauf. Nach einer Buchung verwendet Flottenlog die aktualisierte Serverantwort direkt. Für Nullbeträge gibt es keine Zahlungsbestätigung. Im Team bleiben Entwürfe der eigenen Notiz bei regulären Aktualisierungen erhalten. Bei einem Sitzungswechsel werden sie verworfen.
+
+TEAM-FACHREGELN
+Unter /slager im Plugin veröffentlicht die Leitung oder ein zuständiger Offizier die Fachregeln für jede FC. Nach Sync haben sie Vorrang vor lokalen Regeln. Ohne Veröffentlichung gilt weiterhin die lokale Auswahl. Die Windows-App zeigt die Quelle an. Materialbestände bleiben unabhängig.

@@ -9,6 +9,7 @@ namespace SubmarineTrackerSync;
 
 public partial class Config
 {
+    public bool AutomationEnabled=false;
     public bool AutomationChecksEnabled;
     // 0 = full FC action, 1 = boats only, 2 = travel only.
     public Dictionary<ulong,int> OverlayModes=new();
@@ -84,7 +85,7 @@ public sealed partial class Plugin
             installerMessage="";
             return;
         }
-        var checkIpc=config.AutomationChecksEnabled && active;
+        var checkIpc=config.AutomationEnabled && config.AutomationChecksEnabled && active;
         var cid=checkIpc && client.IsLoggedIn && automationPlayer.IsLoaded?automationPlayer.ContentId:0UL;
         if (checkedCharacter!=cid) ResetAutomationView();
         if (now<nextAutomationCheck) return;
@@ -340,5 +341,6 @@ public sealed partial class Plugin
         else Hint("Nur ein Klick auf Start im Overlay löst diesen Auftrag aus.");
         ImGui.Separator();
         DrawChestRules(fc);
+        Hint("Gemeinsame Fachregeln findest du unter Lager → Team-Fachregeln.");
     }
 }

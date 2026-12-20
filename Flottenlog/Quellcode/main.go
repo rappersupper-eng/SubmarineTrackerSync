@@ -197,6 +197,8 @@ type Fleet struct {
 		At                  int64
 		Complete            bool
 		PageCount, Revision int
+		LayoutVersion       int
+		TeamPages           []int
 		Limits              map[string]int
 		Pages               map[string]struct {
 			At       int64

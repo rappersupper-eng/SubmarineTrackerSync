@@ -201,7 +201,7 @@ public sealed partial class Plugin
                 safety.Note("AutoRetainer wieder frei • einzelne Entsendungen nicht geprüft");
                 if(withDeposit)
                 {
-                    if(config.ChestRules.GetValueOrDefault(route.Fc) is not { Enabled:true } rules)
+                    if(LiveRules(route.Fc) is not { Enabled:true } rules)
                     { EndPanel("Keine Einlagerungsfreigabe."); return; }
                     changes.Signal(now-200);
                     run.Cancel?.Cancel();
@@ -220,7 +220,7 @@ public sealed partial class Plugin
             var chest=run.Chest;
             if(chest!=null)
             {
-                if(!chest.Rules.Enabled || config.ChestRules.GetValueOrDefault(route.Fc)!=chest.Rules)
+                if(!chest.Rules.Enabled || LiveRules(route.Fc)!=chest.Rules)
                 { EndPanel("FC-Freigabe geändert."); return; }
                 if(run.WaitingForPanel)
                 {
@@ -484,7 +484,7 @@ public sealed partial class Plugin
             CheckPanelOptions(snapshot);
             if(snapshot.EnabledAirships is not { Count:0 })
             { EndPanel("Luftschiffe in AutoRetainer deaktivieren und Auswahl prüfen."); return; }
-            if(withDeposit && config.ChestRules.GetValueOrDefault(route.Fc)?.OnlyNew==true)
+            if(withDeposit && LiveRules(route.Fc)?.OnlyNew==true)
             {
                 var bags=new Cell[140];
                 if(!ReadInventory(bags)) return;

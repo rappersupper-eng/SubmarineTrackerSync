@@ -1,5 +1,19 @@
 namespace SubmarineTrackerSync;
 
+// Only placement fields cross the team boundary. Never serialize a DepositRules instance to the server.
+internal sealed record TeamLayout(bool UseRows,int FirstBox,int SecondBox,int Overflow,
+    Dictionary<uint,int> Tabs,int[] Boundaries,int LastRow,uint[] RowOrder)
+{
+    internal static TeamLayout From(DepositRules r)=>new(r.UseRows,r.FirstBox,r.SecondBox,r.Overflow,
+        new(r.Tabs),[..r.Boundaries],r.LastRow,[..r.RowOrder]);
+
+    internal DepositRules Create(int capacity)=>new()
+    {
+        Capacity=capacity,UseRows=UseRows,FirstBox=FirstBox,SecondBox=SecondBox,Overflow=Overflow,
+        Tabs=new(Tabs),Boundaries=[..Boundaries],LastRow=LastRow,RowOrder=[..RowOrder]
+    };
+}
+
 public sealed class DepositRules
 {
     public bool Enabled;
@@ -38,6 +52,15 @@ public sealed class DepositRules
     // Billing follows possible destinations, independently of the movement opt-in.
     // Runtime value comes from team stock, never from character permissions.
     internal int Capacity=5;
+    internal DepositRules? Personal;
+    internal int LayoutVersion;
+    internal void ApplyPersonal(DepositRules local)
+    {
+        Personal=local;
+        Enabled=local.Enabled;
+        OnlyNew=local.OnlyNew;
+        Keep=local.Keep;
+    }
     internal static int[] OpenPages(int n)=>n is 1 or 3 or 4 or 5?PageSets[(1<<n)-1]:[];
     internal int[] BillingPages(int? available=null)
     {
@@ -87,7 +110,7 @@ public sealed class DepositRules
 
     internal int Tab(uint id)
     {
-        if(!Enabled || !Catalog.Prices.ContainsKey(id)) return -1;
+        if(!Enabled || Personal?.Tabs.GetValueOrDefault(id)==-1 || !Catalog.Prices.ContainsKey(id)) return -1;
         int tab=Tabs.GetValueOrDefault(id);
         if(!UseRows || tab!=0) return tab;
         return id>=22504 && SecondBox!=0?SecondBox:FirstBox;
