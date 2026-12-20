@@ -5,16 +5,20 @@ namespace SubmarineTrackerSync;
 
 public sealed partial class Plugin
 {
-    private string OverlayTitle(long utc)
+    private string OverlayTitle(long utc,out int readyCount)
     {
+        readyCount=0;
         if (!active || state==null) return "U-Boote";
-        var first=state.Team.Select(kv=>(Fc:kv.Key,G:kv.Value,B:Voyages.Next(kv.Value,utc)))
-            .Where(x=>x.B!=null).OrderBy(x=>x.B!.Return).FirstOrDefault();
-        if (first.B==null) return "U-Boote";
-        var name=config.ShowName?"  ·  "+BoatName(first.Fc,first.G,first.B):"";
-        var time=config.ShowTime?"  ·  "+Time(first.B.Return,utc):"";
-        // Keep user-provided names from terminating the visible ImGui title.
-        return $"Nächste Rückkehr  ·  {Label(first.Fc,first.G)}{name}{time}".Replace('#','＃');
+        var team=state.Team;
+        var summary=Voyages.OverlayStatus(team,utc);
+        readyCount=summary.Ready;
+        var readyLabel=summary.Companies==1?Label(summary.First,team[summary.First]):"";
+        var next=summary.Next;
+        var id=summary.NextFc;
+        var nextLabel=next!=null?Label(id,team[id]):"";
+        var name=next!=null && config.ShowName?BoatName(id,team[id],next):"";
+        var time=next!=null && config.ShowTime?Time(next.Return,utc):"";
+        return summary.Title(readyLabel,nextLabel,name,time);
     }
 
     private void DrawOverlay()
@@ -27,7 +31,8 @@ public sealed partial class Plugin
         resetBounds=false;
         ImGui.SetNextWindowSizeConstraints(new Vector2(20*unit*config.TextScale,9*unit),new Vector2(float.MaxValue));
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        if (ImGui.Begin($"{OverlayTitle(utc)}###sts-overlay",ref overlay,flags))
+        var title=OverlayTitle(utc,out int readyCount);
+        if (ImGui.Begin($"{title}###sts-overlay",ref overlay,flags))
         {
             ImGui.SetWindowFontScale(config.TextScale);
             ImGui.PushTextWrapPos(0);
@@ -41,7 +46,6 @@ public sealed partial class Plugin
                 if(AutomationRunning && trip is {} live && live.Visit==null)
                     Line(TravelProgress(live));
                 var groups=state.Team.Values;
-                int readyCount=groups.Sum(g=>Voyages.Ready(g,utc));
                 Tint(readyCount>0?config.ReadyColor:Muted,$"{readyCount} bereit  /  {groups.Sum(g=>g.Boats.Length)} Boote  /  {groups.Count} Gilden");
                 if(simulate) Tint(Accent,"Testmodus • alle Gilden");
                 else ImGui.Checkbox("Nur bereit",ref readyOnly);
@@ -58,7 +62,7 @@ public sealed partial class Plugin
                     }
                 }
                 StockWarnings();
-                FleetView(true);
+                FleetView(true,utc);
                 if (config.ShowNotes) OverlayNotes();
             }
             else Hint(active?"Verbindung unter /sm prüfen":"SubmarineTracker inaktiv");
@@ -70,11 +74,11 @@ public sealed partial class Plugin
     private string BoatName(ulong id,Group g,Boat b)=>g.Labels?.GetValueOrDefault(b.Id)??
         state?.Local.GetValueOrDefault(id)?.Labels?.GetValueOrDefault(b.Id)??$"Boot {Array.IndexOf(g.Boats,b)+1}";
 
-    private void FleetView(bool compact)
+    private void FleetView(bool compact,long? snapshot=null)
     {
         if (state==null) { if (!compact) ConnectHint(); return; }
         if (state.Team.Count==0) { Hint("Keine FC zugewiesen."); return; }
-        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var now=snapshot??DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         foreach (var (id,g) in state.Team.OrderBy(kv=>Voyages.Next(kv.Value,now)?.Return??uint.MaxValue))
         {
             var next=Voyages.Next(g,now);

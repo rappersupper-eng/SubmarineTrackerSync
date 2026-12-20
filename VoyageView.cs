@@ -37,6 +37,50 @@ internal static class Voyages
             if (boat.Return>0 && boat.Return<=now && !Collected(g,boat)) count++;
         return count;
     }
+    internal readonly record struct OverlaySummary(int Ready,int Companies,ulong First,ulong NextFc,Boat? Next)
+    {
+        internal string Title(string readyLabel,string nextLabel,string name,string time)
+        {
+            var title=Ready==0?"":Companies==1?$"{Ready} bereit · {readyLabel}":$"{Ready} bereit in {Companies} Gilden";
+            if (Next!=null)
+            {
+                if (Ready==0) title=$"Nächste Rückkehr  ·  {nextLabel}";
+                else
+                {
+                    title+=time==""?" · Nächste Rückkehr":" · Nächste";
+                    if (time!="") title+=" in "+time;
+                    if (Companies!=1 || First!=NextFc) title+=" · "+nextLabel;
+                }
+                if (name!="") title+=" · "+name;
+                if (Ready==0 && time!="") title+=" · "+time;
+            }
+            return title==""?"U-Boote":title.Replace('#','＃');
+        }
+    }
+
+    internal static OverlaySummary OverlayStatus(Dictionary<ulong,Group> team,long now)
+    {
+        int ready=0,companies=0;
+        ulong first=0,nextFc=0;
+        Boat? next=null;
+        foreach (var (id,g) in team)
+        {
+            int count=Ready(g,now);
+            if (count>0)
+            {
+                if (companies++==0) first=id;
+                ready+=count;
+            }
+            var candidate=Next(g,now);
+            if (candidate!=null && (next==null || candidate.Return<next.Return))
+            {
+                next=candidate;
+                nextFc=id;
+            }
+        }
+        return new(ready,companies,first,nextFc,next);
+    }
+
     internal static Boat? Next(Group g,long now)
     {
         Boat? next=null;

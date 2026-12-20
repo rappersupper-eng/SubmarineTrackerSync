@@ -189,6 +189,17 @@ Check(Voyages.Update(observations,ships,100) && observations.Count==1,"only acti
 Check(!Voyages.Update(observations,ships,150) && Voyages.Progress(observations,2,trip,150)==.5f,"stable progress");
 Check(Voyages.Progress(observations,3,trip,150)==null && Voyages.Ready(ships[2],100)==1,"FC isolation and harbor");
 Check(Voyages.Next(ships[2],150)==trip && Voyages.Next(ships[2],200)==null,"next arrival");
+{
+    var status=Voyages.OverlayStatus(ships,150);
+    Check(status.Title("TOX@Shiva","TOX@Shiva","DancerSuS","00:00:50")=="1 bereit · TOX@Shiva · Nächste in 00:00:50 · DancerSuS","ready before timer");
+    Check(Voyages.OverlayStatus(ships,200).Title("TOX","","","")=="2 bereit · TOX","all arrived at boundary");
+    Check(Voyages.OverlayStatus(new(),150).Title("","","","")=="U-Boote","empty title");
+    Check(Voyages.OverlayStatus(ships,98).Title("","TOX","A##","").StartsWith("Nächste Rückkehr  ·  TOX · A＃＃"),"timer only and safe labels");
+    var other=new Dictionary<ulong,Group>{{2,ships[2]},{3,new(1,[new(7,99,160)])}};
+    Check(Voyages.OverlayStatus(other,150).Title("TOX","True","","00:00:10")=="1 bereit · TOX · Nächste in 00:00:10 · True","separate timer company");
+    Check(Voyages.OverlayStatus(other,160).Title("","TOX","","").StartsWith("2 bereit in 2 Gilden"),"multi FC count");
+    Console.WriteLine("Overlay title OK: ready first, mixed guilds, timer, all arrived, empty");
+}
 var rowValues=new Dictionary<ulong,long>();
 Check(Voyages.Summary(ships,new(){{2,Sample(110)}},new(),110,id=>Catalog.Prices[id],rowValues)==(50500L,1),"home valuation");
 Check(Voyages.Summary(ships,new(),new(),110,id=>Catalog.Prices[id],rowValues)==(0L,0) && rowValues.Count==0,"missing stock");
@@ -257,6 +268,7 @@ Check(tabCheck.Evidence(2,true,true)==null,"reset between sessions");
 Check(!new Boat(7,70,0).Collected(123),"harbor ignores old pickup");
 var skewed=new Group(1,[new(1,1,120),new(2,1,125)],Pickups:new(){{1,new(120,"A","a")}});
 Check(Voyages.Next(skewed,119)?.Id==2 && Voyages.Ready(skewed,120)==0,"skip reported arrivals even with clock skew");
+Check(Voyages.OverlayStatus(new(){{2,skewed}},120).Ready==0,"overlay ignores collected boats");
 var mixed=Sample(100);
 mixed.Pages[3]=mixed.Pages[3] with { Member="other" };
 Check(!mixed.Confirmed(101),"different members");
