@@ -81,6 +81,36 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" "$env:RUNNER_TEMP/dalamud"
           $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
           dotnet build SubmarineTrackerSync.csproj -c Release -o output -p:Version=$env:PLUGIN_VERSION -p:AssemblyVersion=$env:PLUGIN_VERSION
+      - name: Verify installed and catalog icon source
+        if: env.PROMOTE_108 != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'SubmarineTrackerSync'
+          $icon = (Get-Content "$name.json" -Raw | ConvertFrom-Json).IconUrl
+          if ($icon -ne "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/main/images/icon.png") { throw 'Unexpected plugin icon URL' }
+          $file = "$env:RUNNER_TEMP/installer-icon.png"
+          $response = Invoke-WebRequest $icon -OutFile $file -PassThru -MaximumRedirection 0 -TimeoutSec 30 -MaximumRetryCount 2
+          if ($response.StatusCode -ne 200 -or ($response.Headers['Content-Type'] -join '') -notmatch '^image/png' -or (Get-FileHash $file).Hash -ne (Get-FileHash images/icon.png).Hash) { throw 'Direct PNG delivery failed' }
+          Add-Type -AssemblyName System.Drawing
+          $image = [System.Drawing.Image]::FromFile($file)
+          try {
+            if ($image.Width -ne $image.Height -or $image.Width -gt 512) { throw 'Incompatible Dalamud icon size' }
+            Write-Host "Direct PNG verified $($image.Width)x$($image.Height)"
+          } finally { $image.Dispose() }
+          $zip = "output/$name/latest.zip"
+          $archive = [IO.Compression.ZipFile]::Open((Resolve-Path $zip).Path, [IO.Compression.ZipArchiveMode]::Update)
+          try {
+            $entry = $archive.GetEntry("$name.json")
+            $reader = [IO.StreamReader]::new($entry.Open())
+            try { $installed = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable } finally { $reader.Dispose() }
+            if ($installed.IconUrl -cne $icon) {
+              $installed.IconUrl = $icon
+              $entry.Delete()
+              $writer = [IO.StreamWriter]::new($archive.CreateEntry("$name.json").Open())
+              try { $writer.Write((ConvertTo-Json -InputObject $installed -Depth 20)) } finally { $writer.Dispose() }
+            }
+          } finally { $archive.Dispose() }
       - name: Package Flottenlog x64
         shell: pwsh
         run: |
@@ -143,7 +173,13 @@ jobs:
           $base = "https://github.com/$env:GITHUB_REPOSITORY"
           $url = "$base/releases/download/$tag/latest.zip"
           $m.RepoUrl = $base
-          $m.IconUrl = "$base/releases/download/$tag/icon.png"
+          if ($env:PROMOTE_108 -eq 'true') {
+            $m.IconUrl = "$base/releases/download/$tag/icon.png"
+          } elseif ($m.IconUrl -cne (Get-Content "$name.json" -Raw | ConvertFrom-Json).IconUrl) {
+            throw 'Icon missing from packaged manifest'
+          } else {
+            Write-Host "Installed and catalog icon verified $($m.IconUrl)"
+          }
           $m.LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
           $m.DownloadCount = 0
           $m.DownloadLinkInstall = $url

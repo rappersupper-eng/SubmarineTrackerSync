@@ -4,7 +4,7 @@
   "InternalName": "SubmarineTrackerSync",
   "Punchline": "Gemeinsame U-Boot-Timer und Level für bis zu zehn FCs.",
   "Description": "Benötigt SubmarineTracker. /sm öffnet das Hauptfenster, /sauto die Automatisierungszentrale für Werkstatt, U-Boote und Gildentruhe, /sauto stop sperrt die lokale Automatisierung bis zur manuellen Freigabe, /sadmin die Rechteverwaltung, /slager das FC-Lager, /spay die Abrechnung, /sus oder /stteam das Overlay und /sn die eigene Teamnotiz.",
-  "IconUrl": "https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/icon.png",
+  "IconUrl": "https://raw.githubusercontent.com/rappersupper-eng/SubmarineTrackerSync/main/images/icon.png",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any"
 }
