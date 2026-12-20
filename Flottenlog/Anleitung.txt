@@ -1,4 +1,4 @@
-﻿FLOTTENLOG   /   Windows x64   /   1.0.10
+﻿FLOTTENLOG   /   Windows x64   /   1.0.11
 Persönliche Ausgabe für den PC mit SubmarineTrackerSync
 
 START

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "ZIEL=%LOCALAPPDATA%\Flottenlog"
-echo Flottenlog 1.0.10 - Installation fuer dieses Windows-Konto
+echo Flottenlog 1.0.11 - Installation fuer dieses Windows-Konto
 echo Bitte zuerst Flottenlog auch im Infobereich beenden.
 echo Ziel: %ZIEL%
 if not exist "%~dp0Flottenlog.exe" goto error

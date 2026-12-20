@@ -172,7 +172,7 @@ return '<p>Teamweit · Leitung und Offiziere können die Überwachung ändern.</
  const b=v.Buffs?.[g.id],enabled=!!b?.Enabled
  const change=()=>{
   if(dirty){info('Bitte zuerst die lokalen Einstellungen speichern.');return}
-  request({Action:'buff_set',Fc:g.id,Rev:b?.Revision||0,Data:{Enabled:!enabled}})
+  request({Action:'buff_set',Session:v.Session,Fc:g.id,Rev:b?.Revision||0,Data:{Enabled:!enabled}})
  }
  return row(esc(g.name),admin?btn(enabled?'Ausschalten':'Aktivieren',change,enabled?'primary':''):(enabled?'Aktiv':'Aus'))
 }).join('')

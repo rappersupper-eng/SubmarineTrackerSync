@@ -14,6 +14,23 @@ b.At-=900
 assert.ok(buffPanel().includes('Veraltet')&&!buffPanel().includes('Kein Buff aktiv'))
 b.At=0
 assert.ok(buffPanel().includes('Noch keine'))
+admin=true
+v.Session='a'.repeat(64)
+b.Revision=8
+const calls=[]
+request=q=>calls.push(JSON.parse(JSON.stringify(q)))
+assert.ok(buffSettings().includes('Aktivieren'))
+actions[1]()
+actions[0]()
+assert.equal(calls[0].Session,v.Session)
+assert.equal(calls[1].Session,v.Session)
+assert.equal(calls[0].Action,'buff_set')
+assert.equal(calls[0].Fc,'2')
+assert.equal(calls[0].Rev,0)
+assert.equal(calls[0].Data.Enabled,true)
+assert.equal(calls[1].Fc,'1')
+assert.equal(calls[1].Rev,8)
+assert.equal(calls[1].Data.Enabled,false)
 v.Options.BuffShow=false
 assert.equal(buffPanel(),'')
 `,{assert,location:{hash:'',search:'?mini'},Date:class extends Date{static now(){return 1700000000000}}})
