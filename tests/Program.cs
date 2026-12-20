@@ -4,6 +4,15 @@ using SubmarineTrackerSync;
     Check(CompanyActionClock.Normalize("Name\u200B   III")=="Name III","command label zero width");
     string[] effects=["Längere Nahrungseffekte","Kampfroutine-Bonus"];
     (uint,string)[] rows=[(31,"Kampfroutine-Bonus II"),(43,"Längere Nahrungseffekte II")];
+    var catalog=new Dictionary<string,uint>{{"Kampfroutine-Bonus II",31},{"Längere Nahrungseffekte II",43},{"Kampfroutine-Bonus III",61}};
+    var firstActive=CompanyActionClock.ActiveLabel(["Kampfroutine-Bonus II","2st"],catalog);
+    var nextActive=CompanyActionClock.ActiveLabel(["2 St.","Längere Nahrungseffekte Ⅱ"],catalog);
+    Check(firstActive==rows[0].Item2 && nextActive==rows[1].Item2,"active list rows with time");
+    Check(CompanyActionClock.ActiveLabel(["Kampfroutine-Bonus III","2"],catalog)==null &&
+          CompanyActionClock.ActiveLabel(["Kampfroutine-Bonus II","Kampfroutine-Bonus III","2st"],catalog)==null,
+          "reject stock and ambiguous rank");
+    var observed=CompanyActionClock.Read(1000,effects,rows,[7652,7655])!;
+    Check(observed[0].End==8652 && observed[1].End==8655,"preserve distinct action timers");
     var pair=CompanyActionClock.Read(1000,effects,rows,[7200,6100])!;
     Check(pair.Length==2 && pair[0].Name=="Kampfroutine-Bonus II" && pair[0].End==8200 &&
         pair[1].Id==43 && pair[1].End==7100,"action rank and slot order independent of player statuses");

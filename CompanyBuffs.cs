@@ -68,6 +68,30 @@ public sealed partial class Plugin
         bool empty=false;
         int texts=0,nested=0;
         var visited=new HashSet<nint>();
+        var seenRows=new HashSet<nint>();
+        int lists=0,cellCount=0,catalogHits=0;
+        void ReadRow(AtkComponentListItemRenderer* row)
+        {
+            if (row==null || !seenRows.Add((nint)row)) return;
+            var owner=row->OwnerNode;
+            if (owner==null || !owner->IsVisible()) return;
+            var layout=&row->UldManager;
+            if (layout->NodeList==null || layout->NodeListCount>512) return;
+            var cells=new List<string>();
+            for(int j=0;j<layout->NodeListCount;j++)
+            {
+                var cell=layout->NodeList[j];
+                if (cell==null || !cell->IsVisible()) continue;
+                var textNode=cell->GetAsAtkTextNode();
+                if (textNode==null) continue;
+                var value=CompanyActionClock.Normalize(textNode->NodeText.ToString());
+                cells.Add(value);
+                if (actionNames.ContainsKey(value)) catalogHits++;
+            }
+            cellCount+=cells.Count;
+            var active=CompanyActionClock.ActiveLabel(cells,actionNames);
+            if (active!=null) names.Add((owner->ScreenY,actionNames[active],active));
+        }
         void Scan(AtkUldManager* ui,int depth)
         {
             if (depth>4 || ui->NodeList==null || ui->NodeListCount>2048) return;
@@ -79,6 +103,18 @@ public sealed partial class Plugin
                 if (text==null)
                 {
                     if (node->GetAsAtkComponentNode()==null) continue;
+                    var list=node->GetAsAtkComponentList();
+                    if (list!=null)
+                    {
+                        lists++;
+                        // Limit reads to visible items. Also handle standalone renderers.
+                        if (list->ListLength is >0 and <=128)
+                            for (int j=0;j<list->ListLength;j++)
+                                if (list->IsItemVisible(j)) ReadRow(list->GetItemRenderer(j));
+                        continue;
+                    }
+                    var renderer=node->GetAsAtkComponentListItemRenderer();
+                    if (renderer!=null) { ReadRow(renderer); continue; }
                     var component=node->GetComponent();
                     if (component==null || component->GetComponentType().ToString().Contains("List")) continue;
                     Scan(&component->UldManager,depth+1);
@@ -99,7 +135,7 @@ public sealed partial class Plugin
             var raw=clock.TimeRemainingAtUpdate[i];
             remaining[i]=raw>clock.TimeSinceUpdate ? raw-clock.TimeSinceUpdate : 0;
         }
-        buffLastWindow=$"{prefix} • Texte {texts}, davon innen {nested} • Treffer {names.Count} • Timer {remaining[0]} / {remaining[1]} • Takt {clock.TimeSinceUpdate}";
+        buffLastWindow=$"{prefix} • Texte {texts}/{nested} • Listen {lists} • Zeilen {seenRows.Count} • Zellen {cellCount} • Namen {catalogHits} • Treffer {names.Count} • Timer {remaining[0]} / {remaining[1]} • Takt {clock.TimeSinceUpdate}";
         if (names.Count==0 && !empty || names.Count>2 || names.Count==2 && names[0].Y==names[1].Y)
         {
             buffDiagnostic="Aktive Kommandos nicht eindeutig erkannt";
@@ -185,7 +221,7 @@ public sealed partial class Plugin
             {
                 if (status==null || status.StatusId==0) continue;
                 var row=status.GameData.Value;
-                if (row.IsFcBuff) effects.Add(row.Name.ToString().Trim());
+                if (row.IsFcBuff) effects.Add(CompanyActionClock.Normalize(row.Name.ToString()));
             }
             var sample=ReadActions(utc,effects.ToArray());
             if (sample==null)

@@ -83,13 +83,14 @@ public sealed partial class Plugin
             {
                 Version=VersionLabel,AtUtc=DateTimeOffset.UtcNow,Update=tickMeter,Draw=drawMeter,
                 CpuPercent=cpuPercent,MemoryPercent=memoryPercent,Network=network,
+                Gildenbuffs=new { Status=buffDiagnostic, Fenster=buffLastWindow, Server=buffTransfer },
                 ServerDelayMs=pacing?.DelayMs??0,ServerHoldMs=remaining,
                 GameDelayMs=safety.Running?safety.ExtraMs+safety.FixedMs:0,
                 Faults=faults.GroupBy(x=>x.Key.Reason).ToDictionary(x=>FaultLabel(x.Key),x=>x.Sum(p=>p.Value))
             };
             ImGui.SetClipboardText(JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
         }
-        Hint("JSON in der Zwischenablage • nur Messwerte, Zeit, Version und Fehleranzahl je Kategorie. Keine Kennungen, Namen, Texte oder Schlüssel.");
+        Hint("JSON in der Zwischenablage • nur Messwerte, Zeit, Version und Fehleranzahl je Kategorie. Enthält lokale Gildenbuff-Diagnose ohne Spieltexte, Namen oder Schlüssel.");
     }
     private static string FaultLabel(SafetyFault reason)=>reason==SafetyFault.Zeitlimit?"Zeitlimit":reason.ToString();
 }
