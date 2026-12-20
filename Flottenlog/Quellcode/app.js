@@ -25,6 +25,7 @@ return !!(q&&!q.Error&&sale&&JSON.stringify(q.LootPages)===JSON.stringify(v.Bill
 function duration(x){return [Math.floor(x/3600),Math.floor(x%3600/60),x%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function countdown(b){return b.picked?'Abgeholt':!b.t?'Im Hafen':`<span data-t="${b.t}"></span>`}
 function tick(refresh=true){
+if(mini&&$('#buffs'))$('#buffs').innerHTML=buffPanel()
 if(refresh&&!dirty&&v.Data&&((!mini&&page===0&&boats.some(b=>!b.picked&&b.t&&!b.ready&&b.t<=now()))||
  fleet.some(g=>g.inv.ok&&now()-g.s.At>86400||g.sale?.value!=null&&now()-g.sale.captured>86400))){render();return}
 document.querySelectorAll('[data-t]').forEach(x=>{let t=x.dataset.t-now();x.textContent=t>0?duration(t):'Abholbereit';x.className=t>0?'':'good'})
@@ -145,11 +146,44 @@ return row(esc(n)+(id===a.Me?' (du)':'')+' · '+role+' <small>'+esc(id.slice(0,8
 (admin&&(boss||id!==a.Me)?'<details><summary>FC-Zuweisung und Gewinnbeteiligung</summary><div class="line">'+entries(a.Catalog).map(([i,label])=>a.Assignments?.[id]?.[i]?controls(id,n,label+' entziehen','revoke',i):controls(id,n,label+' zuweisen','grant',i)).join('')+'</div></details>':'')
 }).join(''))+(boss?btn('Team umbenennen',()=>{let n=prompt('Teamname',d.TeamName);if(n)change('rename',n,0,null,'Team in '+n+' umbenennen?')}):'')
 }
+function buffPanel(){
+if(!v.Options.BuffShow)return ''
+if(v.BuffError)return '<p>'+esc(v.BuffError)+'</p>'
+const t=now()
+return fleet.map(g=>{
+ const b=v.Buffs?.[g.id]
+ if(!b?.Enabled)return ''
+ const ready=g.list.filter(x=>x.t&&!x.picked&&x.t<=t).length
+ const title=g.name+' · '+ready+'/4 Boote bereit'
+ if(!b.At)return panel(title,'<small>Noch keine Buff-Daten</small>')
+ if(b.Stale||t-b.At>=900||b.At>t+5)return panel(title,'<small>Veraltet · Stand '+esc(date(b.At))+'</small>')
+ const rows=[0,1].map(i=>{
+  const x=b.Slots?.[i]
+  if(!x)return ['🔴 Kein Buff aktiv','–']
+  const left=x.End-t
+  return [(left<=0?'🔴 ':left<=v.Options.BuffLead*60?'🟠 ':'🟢 ')+esc(x.Name),left<=0?'Abgelaufen':duration(left)]
+ })
+ return panel(title,table(['Gildenbuff','Restlaufzeit'],rows),'buffs')
+}).join('')
+}
+function buffSettings(){
+if(v.BuffError)return esc(v.BuffError)
+return '<p>Teamweit · Leitung und Offiziere können die Überwachung ändern.</p>'+fleet.map(g=>{
+ const b=v.Buffs?.[g.id],enabled=!!b?.Enabled
+ const change=()=>{
+  if(dirty){info('Bitte zuerst die lokalen Einstellungen speichern.');return}
+  request({Action:'buff_set',Fc:g.id,Rev:b?.Revision||0,Data:{Enabled:!enabled}})
+ }
+ return row(esc(g.name),admin?btn(enabled?'Ausschalten':'Aktivieren',change,enabled?'primary':''):(enabled?'Aktiv':'Aus'))
+}).join('')
+}
 function settings(){
 let o=v.Options,check=(k,n)=>`<label><input id="${k}" type="checkbox" ${o[k]?'checked':''}>${n}</label>`
 return panel('Lokale Verbindung',`<p>Standard · %APPDATA%\\XIVLauncher\\pluginConfigs\\SubmarineTrackerSync.json</p><label>Abweichender vollständiger Dateipfad<input class="wide" id="path" value="${esc(o.Path)}" placeholder="Leer lassen für Standardpfad"></label><p>Die App liest die Datei und synchronisiert etwa alle 30 Sekunden. Schließen lässt die App im Infobereich aktiv.</p>`)+
-panel('Anzeige und Meldungen',`<label>Akzentfarbe <input type="color" id="color" value="${esc(o.Color)}"></label>${check('Pin','Mini-Overlay immer oben')}${check('Pass','Klicks durch das Mini-Overlay durchlassen')}<label>Deckkraft in % <input type="number" id="opacity" min="40" max="100" value="${o.Opacity}"></label>${check('Alerts','Rückkehr melden')}<label>Vorwarnung in Minuten (0–180) <input type="number" id="lead" value="${o.Lead}"></label>${check('Materials','Materialmangel melden')}${check('Popup','Immer eigenes Desktop-Popup statt Windows-Meldung')}${check('Sound','Ton aktivieren')}<label>Eigene WAV-Datei<input class="wide" id="wav" placeholder="Optionaler lokaler Dateipfad" value="${esc(o.Wav)}"></label><div class="line">`+
-btn('Speichern',()=>request({Action:'settings',Options:{Color:$('#color').value,Wav:$('#wav').value.trim().replace(/^"|"$/g,''),Path:$('#path').value.trim().replace(/^"|"$/g,''),Lead:+$('#lead').value,Opacity:+$('#opacity').value,...Object.fromEntries(['Alerts','Pin','Materials','Sound','Pass','Popup'].map(k=>[k,$('#'+k).checked]))}}),'primary')+btn('Testmeldung',()=>request({Action:'test',Options:{Popup:$('#Popup').checked,Sound:$('#Sound').checked,Wav:$('#wav').value.trim().replace(/^"|"$/g,'')}}))+'</div><p id="testStatus" role="status"></p>')
+panel('Gildenbuffs pro FC',buffSettings())+
+panel('Gildenbuffs auf diesem PC',`${check('BuffShow','Im Mini-Overlay anzeigen')}${check('BuffWarn','Vor Ablauf warnen')}<label>Vorwarnung in Minuten (5–120) <input type="number" min="5" max="120" id="buffLead" value="${o.BuffLead}"></label>${check('BuffExpire','Ablauf melden')}${check('BuffEmpty','Freie Buff-Plätze melden')}${check('BuffSound','Ton für Gildenbuffs')}<p>Speichern übernimmt alle lokalen Einstellungen.</p>`)+
+panel('Anzeige und Meldungen',`<label>Akzentfarbe <input type="color" id="color" value="${esc(o.Color)}"></label>${check('Pin','Mini-Overlay immer oben')}${check('Pass','Klicks durch das Mini-Overlay durchlassen')}<label>Deckkraft in % <input type="number" id="opacity" min="40" max="100" value="${o.Opacity}"></label>${check('Alerts','Rückkehr melden')}<label>Vorwarnung in Minuten (0–180) <input type="number" id="lead" value="${o.Lead}"></label>${check('Materials','Materialmangel melden')}${check('Popup','Immer eigenes Desktop-Popup statt Windows-Meldung')}${check('Sound','Ton für Boote und Material')}<label>Eigene WAV-Datei<input class="wide" id="wav" placeholder="Optionaler lokaler Dateipfad" value="${esc(o.Wav)}"></label><div class="line">`+
+btn('Speichern',()=>request({Action:'settings',Options:{BuffLead:+$('#buffLead').value,Color:$('#color').value,Wav:$('#wav').value.trim().replace(/^"|"$/g,''),Path:$('#path').value.trim().replace(/^"|"$/g,''),Lead:+$('#lead').value,Opacity:+$('#opacity').value,...Object.fromEntries(['BuffShow','BuffWarn','BuffExpire','BuffEmpty','BuffSound','Alerts','Pin','Materials','Sound','Pass','Popup'].map(k=>[k,$('#'+k).checked]))}}),'primary')+btn('Testmeldung',()=>request({Action:'test',Options:{Popup:$('#Popup').checked,Sound:$('#Sound').checked,Wav:$('#wav').value.trim().replace(/^"|"$/g,'')}}))+'</div><p id="testStatus" role="status"></p>')
 }
 function render(){
 if(!v.Options)return
@@ -160,7 +194,7 @@ document.body.style.setProperty('--a',c);document.body.style.setProperty('--ink'
 $('#team').textContent=d.TeamName||'FLOTTENLOG';$('#status').textContent=v.At?'Stand '+date(v.At):'Offline';$('#error').textContent=v.Error||''
 $('h1').textContent=pages[page];$('nav').innerHTML=pages.map((n,i)=>`<button data-page="${i}" class="${page===i?'active':''}"><svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>${n}</button>`).join('')
 let groups=fleet.filter(x=>!fc||x.id===fc)
-$('article').innerHTML=mini?panel(d.TeamName||'Flottenlog',warnings()+boats.map(x=>row(esc(x.label)+' <small>'+esc(x.name)+'</small>',countdown(x))).join('')+'<small>'+esc($('#status').textContent)+'</small>'):page===6?settings():!v.Data?panel('Verbindung einrichten','<p>Plugin auf diesem PC einrichten und das Team mit aktiven FC-Rechten verbinden.</p><br>'+btn('Einstellungen',()=>go(6))):[home,ships,()=>selector()+'</div>'+warnings()+groups.map(storage).join(''),()=>selector()+'</div>'+mine()+groups.map(pay).join(''),stats,team][page]()
+$('article').innerHTML=mini?'<div id="buffs"></div>'+panel(d.TeamName||'Flottenlog',warnings()+boats.map(x=>row(esc(x.label)+' <small>'+esc(x.name)+'</small>',countdown(x))).join('')+'<small>'+esc($('#status').textContent)+'</small>'):page===6?settings():!v.Data?panel('Verbindung einrichten','<p>Plugin auf diesem PC einrichten und das Team mit aktiven FC-Rechten verbinden.</p><br>'+btn('Einstellungen',()=>go(6))):[home,ships,()=>selector()+'</div>'+warnings()+groups.map(storage).join(''),()=>selector()+'</div>'+mine()+groups.map(pay).join(''),stats,team][page]()
 document.querySelectorAll('details').forEach(e=>e.open=details.includes(e.querySelector('summary').textContent))
 tick(false);window.scrollTo(0,y)
 }

@@ -29,6 +29,8 @@ type Config struct {
 	ChestRules                      json.RawMessage
 }
 type Options struct {
+	BuffLead int
+	BuffShow, BuffWarn, BuffExpire, BuffEmpty, BuffSound bool
 	Color, Path, Wav                           string
 	Lead, Opacity                              int
 	Alerts, Materials, Sound, Pin, Pass, Popup bool
@@ -41,6 +43,8 @@ type Command struct {
 	Options             Options
 }
 type View struct {
+	Buffs map[string]CompanyState
+	BuffError string
 	Billing                map[string][]int
 	Version                uint64
 	alarmsData             *Fleet
@@ -52,7 +56,7 @@ type View struct {
 }
 
 var mu sync.Mutex
-var view = View{Options: Options{Color: "#6bdaca", Lead: 15, Opacity: 95, Alerts: true, Materials: true, Sound: true, Pin: true}, Starts: map[string]int64{}}
+var view = View{Options: Options{BuffLead: 30, BuffShow: true, BuffWarn: true, BuffExpire: true, BuffEmpty: true, Color: "#6bdaca", Lead: 15, Opacity: 95, Alerts: true, Materials: true, Sound: true, Pin: true}, Starts: map[string]int64{}}
 var dir = filepath.Join(os.Getenv("LOCALAPPDATA"), "Flottenlog")
 var path = filepath.Join(dir, "settings.json")
 var host, token, url string
@@ -89,6 +93,8 @@ func rpc(c Config, q Command) (json.RawMessage, string, error) {
 		if pages := scopedPages(c.ChestRules, view.alarmsData); len(pages) > 0 {
 			q.Data["LootPages"] = pages
 		}
+	case "buff_read", "buff_set":
+		ep = "stracker_buffs"
 	case "limits", "capacity":
 		ep = "stracker_chest"
 	case "note":
@@ -136,6 +142,8 @@ func publish() {
 }
 func syncData(q Command) {
 	defer publish()
+	view.Buffs = nil
+	view.BuffError = ""
 	view.Error = ""
 	view.Result = ""
 	c, e := config()
@@ -177,6 +185,21 @@ func syncData(q Command) {
 		return
 	}
 	view.alarmsData = nil
+	var visible struct { Fleet map[string]json.RawMessage }
+	if json.Unmarshal(view.Data, &visible) == nil && len(visible.Fleet) > 0 {
+		raw, _, err := rpc(c, Command{Action: "buff_read"})
+		var snapshot struct { Buffs map[string]CompanyState }
+		if err != nil || json.Unmarshal(raw, &snapshot) != nil || snapshot.Buffs == nil {
+			view.BuffError = "Gildenbuffs nicht verfügbar. Verbindung und Migration 013 prüfen."
+		} else {
+			for id := range snapshot.Buffs {
+				if _, ok := visible.Fleet[id]; !ok {
+					delete(snapshot.Buffs, id)
+				}
+			}
+			view.Buffs = snapshot.Buffs
+		}
+	}
 	view.At = time.Now().Unix()
 	alarms(view.At)
 	view.Billing = scopedPages(c.ChestRules, view.alarmsData)
@@ -221,6 +244,7 @@ func alarms(now int64) {
 		view.alarmsData = &data
 	}
 	f := view.alarmsData
+	companyAlarms(now, f)
 	keep := map[string]bool{}
 	starts := map[string]int64{}
 	var messages []string
@@ -341,7 +365,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 	case "settings":
 		o := q.Options
-		if !match("^#[0-9a-fA-F]{6}$", o.Color) || o.Opacity < 40 || o.Opacity > 100 || o.Lead < 0 || o.Lead > 180 {
+		if !match("^#[0-9a-fA-F]{6}$", o.Color) || o.Opacity < 40 || o.Opacity > 100 || o.Lead < 0 || o.Lead > 180 || o.BuffLead < 5 || o.BuffLead > 120 {
 			mu.Unlock()
 			http.Error(w, "Werte prüfen", 400)
 			return

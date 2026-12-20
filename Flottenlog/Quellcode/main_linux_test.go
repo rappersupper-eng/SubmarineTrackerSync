@@ -41,6 +41,9 @@ func TestRead(t *testing.T) {
 	client.Transport = mock(func(r *http.Request) (*http.Response, error) {
 		var q map[string]any
 		json.NewDecoder(r.Body).Decode(&q)
+		if strings.HasSuffix(r.URL.Path, "/stracker_buffs") && q["action"] == "buff_read" {
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"Access":{"Me":"me","Secured":true},"Buffs":{}}`))}, nil
+		}
 		if q["secret"] != c.Code || q["credential"] != c.MemberToken || r.Header.Get("apikey") != c.Key || !strings.HasSuffix(r.URL.Path, "/stracker_pay") || q["action"] != "pay_read" {
 			t.Fatal("rpc")
 		}
@@ -100,6 +103,7 @@ func TestScopedPaymentRequest(t *testing.T) {
 	}
 	calls := 0
 	client.Transport = mock(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/stracker_buffs") { return response(), nil }
 		var input struct {
 			Boats struct {
 				LootPages   map[string][]int

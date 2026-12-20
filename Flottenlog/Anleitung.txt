@@ -1,4 +1,4 @@
-﻿FLOTTENLOG   /   Windows x64   /   1.0.9
+﻿FLOTTENLOG   /   Windows x64   /   1.0.10
 Persönliche Ausgabe für den PC mit SubmarineTrackerSync
 
 START
@@ -37,3 +37,13 @@ Während einer Serveranfrage bleibt der letzte Stand mit Zeitstempel abrufbar. D
 
 TEAM-FACHREGELN
 Unter /slager im Plugin veröffentlicht die Leitung oder ein zuständiger Offizier die Fachregeln für jede FC. Nach Sync haben sie Vorrang vor lokalen Regeln. Ohne Veröffentlichung gilt weiterhin die lokale Auswahl. Die Windows-App zeigt die Quelle an. Materialbestände bleiben unabhängig.
+
+GILDENBUFFS
+Nach Migration 013 unter Einstellungen die Überwachung pro FC aktivieren
+(Leitung oder Offizier). Die Auswahl gilt für das Team. Anzeige, Ton,
+Vorwarnung (5–120 Minuten), Ablauf und freie Plätze gelten für diesen PC.
+Der Ton verwendet die eingestellte WAV-Datei oder den Systemton.
+Das Plugin erfasst die Statuswerte des eingeloggten Mitglieds auf der
+Heimatwelt außerhalb von Inhalten. Für andere FCs ist ein entsprechend
+verbundenes Mitglied nötig. Nach 15 Minuten ohne Bestätigung erscheint
+„Veraltet“. Bei fehlenden oder veralteten Daten bleiben Warnungen aus.

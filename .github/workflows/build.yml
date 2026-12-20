@@ -13,8 +13,8 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
-  group: plugin-release
-  cancel-in-progress: false
+  group: plugin-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
@@ -48,6 +48,7 @@ jobs:
         working-directory: Flottenlog/Quellcode
         run: |
           node billing_test.js
+          node buffs_test.js
           go vet ./...
           go test -race -count=2 ./...
           go test -bench=. -benchtime=200ms -count=3

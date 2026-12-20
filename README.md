@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.44 · Flottenlog 1.0.10** · Nach 012 die [Migration 013](Supabase/migrations/013_company_buffs.sql) einspielen. In Flottenlog unter Einstellungen einzelne FCs für das Team aktivieren. Nur die Windows-App zeigt Gildenbuffs und meldet freie Plätze oder Abläufe. [Anleitung](Flottenlog/Anleitung.txt)
+
 **0.7.42 · Einmaleinladungen** · [Migration 011](Supabase/migrations/011_one_time_invites.sql) nach 010 und danach [Migration 012](Supabase/migrations/012_copy_invites.sql) anwenden. Voraussetzung sind aktive FC-Rechte und pgcrypto im Schema extensions. Windows-App 1.0.9 bleibt unverändert.
 
 1. Unter **/sadmin → Einmaleinladungen** Startnamen, Gilden und 1 bis 168 Stunden Gültigkeit wählen. Standard sind 24 Stunden. Ohne Auswahl erfolgt die Aufnahme ohne Gilden. Nur die Leitung kann Offiziere einladen. Offiziere dürfen Mitglieder für ihre eigenen Gilden einladen.
