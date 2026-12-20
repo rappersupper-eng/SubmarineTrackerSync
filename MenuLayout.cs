@@ -8,10 +8,10 @@ internal static class MenuLayout
     [
         ("FLOTTE",[Page.Home,Page.Boats,Page.Automation,Page.Statistics]),
         ("GILDE",[Page.Storage,Page.Pay,Page.Team,Page.Admin]),
-        ("SYSTEM",[Page.Overlay,Page.Alerts,Page.Settings,Page.Diagnostics])
+        ("SYSTEM",[Page.Overlay,Page.Alerts,Page.Plugins,Page.Settings,Page.Diagnostics])
     ];
     internal static readonly string[] Titles=["Übersicht","U-Boote","Lager","Abrechnung","Team","Verwaltung",
-        "Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse","Diagnose"];
+        "Overlay","Benachrichtigungen","Einstellungen","Automatisierung","Flottenanalyse","Diagnose","Plugin-Verwaltung"];
     internal static readonly string[] Sections=["Einrichtung","Gilden","Sicherheit","Verlauf"];
     internal static bool Visible(Page target,bool admin)=>target!=Page.Admin || admin;
     internal static bool Compact(float width,float height,float rail)=>width-rail<39 || height<36;
@@ -30,6 +30,7 @@ internal static class MenuLayout
             Page.Admin=>"sadmin Rechte Rollen",
             Page.Overlay=>"sus stteam Anzeige Größe Farben",
             Page.Alerts=>"Chat Meldungen Warnungen",
+            Page.Plugins=>"SubmarineTracker Submarine Tracker AutoRetainer Lifestream vnavmesh Schnellinstallation Installieren Repository Quellen Abhängigkeiten",
             Page.Settings=>"Verbindung Einladung Synchronisierung Server Akzentfarbe",
             Page.Diagnostics=>"Last Leistung Performance Fehler",
             _=>""

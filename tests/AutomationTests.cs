@@ -35,7 +35,8 @@ internal sealed class AutomationTests : IAutomationRead
         var only=AutomationChecks.Read(mock,234,false);
         Assert(mock.calls==0 && !only.Ready && only.Links.All(l=>l.State==LinkState.Installed),"inventory without IPC");
         Assert(only.Links.Select(l=>l.Name).SequenceEqual(PluginSource.All.Select(x=>x.Name)),"plugin names");
-        Assert(PluginSource.All.All(x=>new Uri(x.Repository).Scheme=="https"),"repository addresses");
+        Assert(PluginSource.All.Length==4 && PluginSource.All[0] is { Name:"SubmarineTracker", SearchName:"Submarine Tracker", Repository:null },"official tracker");
+        Assert(PluginSource.All.Skip(1).All(x=>x.Repository is {} url && new Uri(url).Scheme=="https"),"repository addresses");
         foreach (var target in PluginSource.All)
         {
             LinkState Status()=>AutomationChecks.Read(mock,0,false).Links.Single(x=>x.Name==target.Name).State;
@@ -71,7 +72,7 @@ internal sealed class AutomationTests : IAutomationRead
             mock.flags.Remove(channel);
             mock.broken=channel;
             var result=Read();
-            Assert(!result.Ready && result.Links.Count(x=>x.State==LinkState.Ready)==2,"isolated failure");
+            Assert(!result.Ready && result.Links.Count(x=>x.State==LinkState.Ready)==3,"isolated failure");
             mock.broken=null;
         }
         mock.broken=AutomationChecks.Characters;

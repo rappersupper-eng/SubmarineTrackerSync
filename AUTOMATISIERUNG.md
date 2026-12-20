@@ -129,10 +129,12 @@ Unter **Einlagerung einrichten** wählst du pro FC alle vier Endzeilen. Der letz
 
 ## Fehlende Plugins installieren
 
-Beim Öffnen der Seite prüft die Zentrale alle zwei Sekunden die lokale Plugin-Liste. Das funktioniert auch ohne Teamverbindung und bei ausgeschalteter Schnittstellenprüfung.
+Öffne **/sm → System → Plugin-Verwaltung**. Submarine Tracker ist das Pflichtplugin aus dem normalen Dalamud-Katalog. Für die Automatisierung werden AutoRetainer, Lifestream und vnavmesh angezeigt. Die Installation bestätigst du selbst in Dalamud.
+
+Bei geöffneter Seite prüft die Zentrale alle zwei Sekunden die lokale Plugin-Liste. Das funktioniert auch ohne Teamverbindung und bei ausgeschalteter Schnittstellenprüfung.
 
 - **Nicht installiert** – Über **Schnellinstallation** öffnet sich die Dalamud-Suche mit dem Plugin-Namen. Wähle dort den passenden Eintrag und bestätige die Installation.
-- **Kein Treffer** – Wähle **Quelle kopieren** und **Repository-Einstellungen öffnen**. Prüfe die Quelle und füge sie unter „Experimentell“ bei den benutzerdefinierten Plugin-Repositorys mit **+** hinzu. Speichere und öffne die Schnellinstallation erneut. Bereits eingetragene Quellen brauchst du nicht erneut hinzuzufügen.
+- **Kein Treffer bei einem Zusatzplugin** – Wähle **Quelle kopieren & Einstellungen öffnen**. Prüfe die Quelle und füge sie unter „Experimentell“ bei den benutzerdefinierten Plugin-Repositorys mit **+** hinzu. Speichere und öffne die Schnellinstallation erneut. Bereits eingetragene Quellen brauchst du nicht erneut hinzuzufügen.
 - **Installiert, aber nicht geladen** – Über **In Dalamud verwalten** lässt sich das Plugin aktivieren oder prüfen. Bei einem Fehler in der Schnittstelle steht ebenfalls die Verwaltung zur Verfügung.
 - **Installationsstatus unbekannt** – Über **Jetzt prüfen** die Plugin-Liste neu einlesen. Bei fehlgeschlagener Erkennung erscheint kein Installationsangebot.
 

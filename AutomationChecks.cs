@@ -16,9 +16,11 @@ internal interface IAutomationRead
 }
 
 internal enum PluginShortcut { None, Install, Manage }
-internal sealed record PluginSource(string Name,string Repository)
+internal sealed record PluginSource(string Name,string? Repository)
 {
+    internal string SearchName=>Name=="SubmarineTracker"?"Submarine Tracker":Name;
     internal static readonly PluginSource[] All=[
+        new("SubmarineTracker",null),
         new("AutoRetainer","https://love.puni.sh/ment.json"),
         new("Lifestream","https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json"),
         new("vnavmesh","https://puni.sh/api/repository/veyn")
@@ -46,13 +48,14 @@ internal static class AutomationChecks
             if (loaded==null) return new(name,LinkState.Missing,"Nicht installiert");
             if (!loaded.Value) return new(name,LinkState.Disabled,"Installiert • nicht geladen");
             if (!checkIpc) return new(name,LinkState.Installed,"Installiert und geladen");
-            if (character==0) return new(name,LinkState.Waiting,"Installiert • auf Anmeldung warten");
+            if (character==0 && name!="SubmarineTracker") return new(name,LinkState.Waiting,"Installiert • auf Anmeldung warten");
             try { return read(); }
             catch (Exception)
             {
                 return new(name,LinkState.Unavailable,"Schnittstelle nicht verfügbar • Version und Plugin prüfen");
             }
         }
+        var tracker=Probe("SubmarineTracker",()=>new("SubmarineTracker",LinkState.Ready,"Installiert und geladen"));
         var ar=Probe("AutoRetainer",()=>{
             var characters=source.RegisteredCharacters();
             bool known=characters.Contains(character);
@@ -73,7 +76,7 @@ internal static class AutomationChecks
                 return new("vnavmesh",LinkState.Busy,"Bewegung oder Wegsuche läuft");
             return new("vnavmesh",LinkState.Ready,"Navigationsdaten geladen • frei");
         });
-        return new([ar,ls,nav],registered);
+        return new([tracker,ar,ls,nav],registered);
     }
 
     internal static string? Blocker(AutomationReport report,ulong character,ulong company,ulong assigned,

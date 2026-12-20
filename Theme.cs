@@ -111,6 +111,9 @@ public sealed partial class Plugin
         void O(float x,float y,float r)=>d.AddCircle(P(x,y),r*size/20,c,24,w);
         switch (icon)
         {
+            case Page.Plugins:
+                L(7,2,7,7); L(13,2,13,7); L(3,7,17,7); L(5,7,5,12); L(15,7,15,12);
+                L(5,12,8,15); L(15,12,12,15); L(8,15,12,15); L(10,15,10,19); break;
             case Page.Diagnostics:
                 L(1,11,5,11); L(5,11,9,3); L(9,3,12,17); L(12,17,15,11); L(15,11,19,11); break;
             case Page.Statistics:

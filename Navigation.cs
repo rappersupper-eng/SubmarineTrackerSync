@@ -68,7 +68,11 @@ public sealed partial class Plugin
                     ImGui.PushTextWrapPos(0);
                     if (current is not (Page.Home or Page.Automation)) Heading(MenuLayout.Titles[(int)current]);
                     if (warning!="" && current!=Page.Storage) Tint(new(1,.74f,.35f,1),warning);
-                    if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation or Page.Diagnostics)) Hint("SubmarineTracker ist inaktiv.");
+                    if (!active && current is not (Page.Overlay or Page.Alerts or Page.Automation or Page.Diagnostics or Page.Plugins))
+                    {
+                        Hint("Submarine Tracker wird benötigt und ist derzeit nicht geladen.");
+                        if (ImGui.Button("Plugin-Verwaltung öffnen")) Navigate(Page.Plugins);
+                    }
                     else if (connecting || leaving) Line("Verbindung wird aktualisiert …");
                     else switch (current)
                     {
@@ -83,6 +87,7 @@ public sealed partial class Plugin
                         case Page.Settings: SettingsPage(); break;
                         case Page.Automation: AutomationBody(); break;
                         case Page.Statistics: ShowStats(); break;
+                        case Page.Plugins: PluginManagement(); break;
                         case Page.Diagnostics: DrawDiagnostics(); break;
                     }
                     ImGui.PopTextWrapPos();

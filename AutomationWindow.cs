@@ -78,7 +78,7 @@ public sealed partial class Plugin
 
     private void AutomationTick(long now)
     {
-        if (!open || page!=Page.Automation || connecting || leaving)
+        if (!open || page is not (Page.Automation or Page.Plugins) || connecting || leaving)
         {
             if (automationReport!=null) ResetAutomationView();
             installerMessage="";
@@ -107,7 +107,7 @@ public sealed partial class Plugin
             if (pi.OpenPluginInstallerTo(mode,name))
             {
                 installerMessage=shortcut==PluginShortcut.Install
-                    ? $"In Dalamud die Installation von {name} bestätigen. Kein Treffer? Quelle unten hinzufügen."
+                    ? $"In Dalamud die Installation von {name} bestätigen."
                     : $"{name} in Dalamud prüfen und bei Bedarf aktivieren.";
                 return;
             }
@@ -116,46 +116,51 @@ public sealed partial class Plugin
         installerMessage=$"Bitte /xlplugins öffnen und nach {name} suchen.";
     }
 
-    private void DrawPluginSetup(AutomationReport report)
+    private void PluginManagement()
     {
-        Hint($"Installationsstatus um {checkedAt} • automatische Aktualisierung");
-        bool missing=false;
+        Hint("Submarine Tracker ist für die Synchronisierung erforderlich. Die anderen drei Plugins unterstützen die Automatisierung.");
+        if (ImGui.Button("Jetzt prüfen"))
+        {
+            nextAutomationCheck=0;
+            automationReport=null;
+            installerMessage="";
+            return;
+        }
+        if (automationReport is not { } report) { Hint("Prüfung läuft …"); return; }
+        Hint($"Stand {checkedAt} • automatische Aktualisierung alle 2 Sekunden");
         foreach (var link in report.Links)
         {
+            var source=PluginSource.All.Single(x=>x.Name==link.Name);
             ImGui.Separator();
             var color=link.State is LinkState.Ready or LinkState.Installed?Accent:new Vector4(1,.74f,.35f,1);
-            Tint(color,$"{link.Name}   •   {link.Detail}");
+            Tint(color,$"{source.SearchName}   •   {link.Detail}");
+            Hint(link.Name switch
+            {
+                "SubmarineTracker"=>"Pflichtplugin • Bootsdaten • offizieller Dalamud-Katalog",
+                "AutoRetainer"=>"Charakterwechsel und U-Boot-Aufträge",
+                "Lifestream"=>"Reise zum Gildenhaus",
+                _=>"Wegsuche und Bewegung"
+            });
             var shortcut=PluginSource.Shortcut(link.State);
             if (shortcut==PluginShortcut.None) continue;
             bool install=shortcut==PluginShortcut.Install;
             var caption=install?"Schnellinstallation":"In Dalamud verwalten";
-            if (ImGui.Button($"{caption}##setup-{link.Name}")) OpenPluginList(link.Name,shortcut);
-            if (!install) continue;
-            missing=true;
-            var source=PluginSource.All.Single(x=>x.Name==link.Name);
-            ImGui.SameLine();
-            if (ImGui.Button($"Quelle kopieren##repo-{link.Name}"))
+            if (ImGui.Button($"{caption}##setup-{link.Name}")) OpenPluginList(source.SearchName,shortcut);
+            if (!install || source.Repository is not { } url) continue;
+            Hint("Kein Treffer? Prüfe die folgende Quelle und füge sie bei Bedarf einmalig hinzu.");
+            Hint(url);
+            if (ImGui.Button($"Quelle kopieren & Einstellungen öffnen##repo-{link.Name}"))
             {
-                ImGui.SetClipboardText(source.Repository);
-                installerMessage=$"Quelle für {link.Name} kopiert. In den experimentellen Einstellungen einfügen, mit + hinzufügen und speichern.";
-            }
-            Tip(source.Repository);
-        }
-        if (missing)
-        {
-            ImGui.Spacing();
-            Hint("Kein Suchtreffer? Quelle kopieren und unter Experimentell in die benutzerdefinierten Plugin-Repositorys eintragen.");
-            if (ImGui.Button("Repository-Einstellungen öffnen"))
-            {
+                ImGui.SetClipboardText(url);
                 bool opened=false;
                 try { opened=pi.OpenDalamudSettingsTo(SettingsOpenKind.Experimental); }
                 catch (Exception) { }
-                installerMessage=opened?"Quelle prüfen, einfügen und speichern. Danach Schnellinstallation erneut öffnen."
-                    :"Bitte /xlsettings öffnen und Experimentell auswählen.";
+                installerMessage=$"Quelle für {source.SearchName} kopiert. "+
+                    (opened?"":"Öffne /xlsettings → Experimentell. ")+
+                    "Unter Plugin-Repositorys einfügen, mit + hinzufügen, speichern und Schnellinstallation erneut öffnen.";
             }
         }
         if (installerMessage!="") Hint(installerMessage);
-        ImGui.Separator();
     }
 
     private void AutomationBody()
@@ -172,7 +177,8 @@ public sealed partial class Plugin
             case AutomationSection.Safety: SafetySettings(); return;
             case AutomationSection.History: AutomationHistory(); return;
         }
-        Heading("Plugins und Charakter");
+        Heading("Charakter und Schnittstellen");
+        if (ImGui.Button("Plugin-Verwaltung öffnen")) { Navigate(Page.Plugins); return; }
         Hint("Ordne hier den aktiven Charakter zu. Unter Gilden wählst du den Ablauf. Gestartet wird nur im Overlay.");
         if (ImGui.Checkbox("Schnittstellen prüfen",ref config.AutomationChecksEnabled))
         {
@@ -182,7 +188,8 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (ImGui.Button("Jetzt prüfen")) { nextAutomationCheck=0; automationReport=null; installerMessage=""; return; }
         if (automationReport is not { } report) { Hint("Prüfung läuft …"); return; }
-        DrawPluginSetup(report);
+        foreach (var link in report.Links)
+            if (link.State is not (LinkState.Installed or LinkState.Ready)) Hint($"{link.Name} • {link.Detail}");
         if (!active) { Hint("Für die Vorprüfung SubmarineTracker aktivieren."); return; }
         if (!config.AutomationChecksEnabled)
         {
