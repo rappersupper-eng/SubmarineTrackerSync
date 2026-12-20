@@ -21,7 +21,7 @@ Zum Entfernen die App beenden, die Flottenlog-Verknüpfungen in shell:startup un
 
 TECHNIK
 Go mit eingebetteter lokaler Oberfläche. Kompilieren im Ordner Quellcode mit Go 1.24.11 oder neuer für Windows AMD64
-Für das EXE-Symbol zuerst mit Windows SDK und Visual Studio C++ Build Tools im Ordner Quellcode ausführen
+Für das EXE-Symbol zuerst mit MinGW-w64 (windres im PATH) im Ordner Quellcode ausführen
 powershell.exe -NoProfile -File .\Build-Icon.ps1
 go build -buildvcs=false -trimpath -ldflags "-H windowsgui -s -w" -o Flottenlog.exe .
 Die automatisierten Go-Tests nutzen den Linux-Testadapter. Der Release-Build für Windows prüft die eingebettete Symbolressource. Windows-Integration und Verbindung mit deinem Live-Team wurden nicht vor Ort geprüft.
