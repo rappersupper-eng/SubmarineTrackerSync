@@ -7,9 +7,10 @@ public sealed partial class Plugin
 {
     private Task<InviteResult>? inviteTask;
     private CancellationTokenSource? inviteStop;
-    private InviteCode? joiningInvite,createdInvite;
+    private InviteCode? joiningInvite;
     private string joinCredential="",inviteNotice="",inviteAlias="";
-    private Guid createdId;
+    private Guid copyId,copiedId;
+    private bool listRequested;
     private int inviteHours=24;
     private bool inviteOfficer,invitesLoaded;
     private readonly HashSet<ulong> inviteCompanies=new();
@@ -22,22 +23,25 @@ public sealed partial class Plugin
         inviteStop?.Dispose();
         inviteStop=null;
         inviteTask=null;
-        joiningInvite=createdInvite=null;
+        joiningInvite=null;
         joinCredential=inviteNotice=inviteAlias="";
-        createdId=Guid.Empty;
+        copyId=copiedId=Guid.Empty;
+        listRequested=false;
         inviteCompanies.Clear();
         inviteOfficer=invitesLoaded=false;
         invitations=[];
     }
 
-    private void RequestInvite(string action,object options,InviteCode? join=null)
+    private void RequestInvite(string action,object options,InviteCode? join=null,Guid copy=default)
     {
         if(job!=null || inviteTask!=null || connecting || leaving || AutomationRunning)
         { inviteNotice="Laufenden Vorgang abwarten."; return; }
         if(Environment.TickCount64<nextInvite) { inviteNotice="Bitte kurz warten und erneut klicken."; return; }
         if(join==null && (state?.Rights is not {Admin:true,Secured:true} || config.Code=="")) return;
         if(join!=null && config.Code!="") return;
-        nextInvite=Environment.TickCount64+1000;
+        nextInvite=Environment.TickCount64+(action is "list" or "issue" ? 0 : 1000);
+        copyId=copy;
+        copiedId=Guid.Empty;
         joiningInvite=join;
         // Never send an existing device credential to a different project supplied in a link.
         joinCredential=join!=null && config.Project!=join.Project?
@@ -48,9 +52,14 @@ public sealed partial class Plugin
             join==null?config.Code:"",joinCredential,action,options,inviteStop.Token);
     }
 
-    private void FinishInvite()
+    private void FinishInvite(bool drawing=false)
     {
         if(inviteTask is not {IsCompleted:true} task) return;
+        // Clipboard writes belong on the ImGui draw thread and only on this page.
+        bool visible=open && page==Page.Admin && state?.Rights?.Admin==true;
+        if(copyId!=Guid.Empty && visible && !drawing && Environment.TickCount64<nextInvite+16000) return;
+        var requested=copyId;
+        copyId=Guid.Empty;
         var join=joiningInvite;
         inviteTask=null;
         joiningInvite=null;
@@ -75,26 +84,38 @@ public sealed partial class Plugin
                 return;
             }
             if(state?.Rights?.Admin!=true) return;
+            if(requested!=Guid.Empty)
+            {
+                if(!visible || !drawing) return;
+                var code=result.CopyCode(requested,config.Project,config.Key);
+                if(code==null) throw new InvalidDataException();
+                ImGui.SetClipboardText(code);
+                copiedId=requested;
+                return;
+            }
             invitesLoaded=true;
             invitations=result.Invites;
             if(InviteCode.Hex(result.Ticket))
             {
-                createdId=result.Id;
-                createdInvite=new(config.Project,config.Key,result.Ticket!);
                 inviteAlias="";
                 inviteOfficer=false;
                 inviteCompanies.Clear();
-                inviteNotice="Erstellt. Link oder Code jetzt kopieren und nur privat weitergeben.";
+                inviteNotice="Erstellt. Bei der offenen Einladung auf „Einladung kopieren“ klicken.";
             }
-            if(!invitations.Any(x=>x.Id==createdId && x.State=="Offen")) createdInvite=null;
+
         }
         catch(HttpRequestException ex) when(ex.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized)
         {
+            if(requested!=Guid.Empty)
+            {
+                inviteNotice="Kopieren abgelehnt. Einladungen aktualisieren und Rechte prüfen.";
+                return;
+            }
             inviteNotice=join==null?"Aktion abgelehnt. Rechte, Gilden und Laufzeit prüfen.":"Einladung ungültig, abgelaufen, widerrufen oder bereits verwendet. Bestehende Mitgliedschaft prüfen.";
         }
         catch(Exception)
         {
-            inviteNotice="Keine sichere Bestätigung. Einladungsliste und Mitgliedschaft prüfen. Datenbankmigration 011 erforderlich.";
+            inviteNotice="Keine sichere Bestätigung. Einladungsliste und Mitgliedschaft prüfen. Datenbankmigration 012 erforderlich.";
         }
         finally { joinCredential=""; }
     }
@@ -105,13 +126,11 @@ public sealed partial class Plugin
         if(AutomationRunning) { Hint("Erst den laufenden Auftrag beenden."); return; }
         if(inviteTask!=null) { Hint("Einladungen werden abgeglichen …"); return; }
         if(inviteNotice!="") Hint(inviteNotice);
-        if(createdInvite!=null)
+        if(!invitesLoaded && !listRequested && Environment.TickCount64>=nextInvite)
         {
-            if(ImGui.Button("Einladungslink kopieren")) ImGui.SetClipboardText(InviteCode.Prefix+createdInvite.Code);
-            ImGui.SameLine();
-            if(ImGui.Button("Einmalcode kopieren")) ImGui.SetClipboardText(createdInvite.Code);
-            Hint("Nur die zuletzt erstellte Einladung ist hier kopierbar. Der erste Einlöser erhält die Rechte.");
-            if(ImGui.Button("Kopie verwerfen")) createdInvite=null;
+            listRequested=true;
+            RequestInvite("list",new {});
+            return;
         }
         ImGui.Separator();
         ImGui.InputText("Startname",ref inviteAlias,133);
@@ -148,7 +167,12 @@ public sealed partial class Plugin
             Line($"{item.Alias} • {(item.Officer?"Offizier":"Mitglied")} • {phase}");
             Hint($"Erstellt von {state?.Members.GetValueOrDefault(item.Issuer)??"ehemaligem Mitglied"} • gültig bis {until:dd.MM.yyyy HH:mm}");
             Hint(item.Companies.Count==0?"Ohne FC":string.Join(", ",item.Companies.Keys.Select(id=>rights.Catalog.GetValueOrDefault(id)??id.ToString())));
-            if(phase=="Offen" && ImGui.Button($"Widerrufen##{item.Id}")) RequestInvite("revoke",new {item.Id});
+            if(phase!="Offen") continue;
+            if(ImGui.Button($"Einladung kopieren##copy{item.Id}"))
+                RequestInvite("copy",new {item.Id},copy:item.Id);
+            ImGui.SameLine();
+            if(ImGui.Button($"Widerrufen##{item.Id}")) RequestInvite("revoke",new {item.Id});
+            if(copiedId==item.Id) Hint($"Einladung für {item.Alias} kopiert • nur privat weitergeben.");
         }
         ImGui.Separator();
     }

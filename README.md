@@ -1,9 +1,9 @@
 # Submarine Tracker Sync
 
-**0.7.41 · Einmaleinladungen** · [Migration 011](Supabase/migrations/011_one_time_invites.sql) nach 010 anwenden. Voraussetzung sind aktive FC-Rechte und pgcrypto im Schema extensions. Windows-App 1.0.9 bleibt unverändert.
+**0.7.42 · Einmaleinladungen** · [Migration 011](Supabase/migrations/011_one_time_invites.sql) nach 010 und danach [Migration 012](Supabase/migrations/012_copy_invites.sql) anwenden. Voraussetzung sind aktive FC-Rechte und pgcrypto im Schema extensions. Windows-App 1.0.9 bleibt unverändert.
 
 1. Unter **/sadmin → Einmaleinladungen** Startnamen, Gilden und 1 bis 168 Stunden Gültigkeit wählen. Standard sind 24 Stunden. Ohne Auswahl erfolgt die Aufnahme ohne Gilden. Nur die Leitung kann Offiziere einladen. Offiziere dürfen Mitglieder für ihre eigenen Gilden einladen.
-2. **Einmaleinladung erstellen** und anschließend den Link oder den STS2-Code kopieren. Beides gehört zur selben einmaligen Einladung. Nur die zuletzt erstellte Einladung ist in der aktuellen Sitzung kopierbar. Bei Verlust die alte Einladung widerrufen und eine neue ausstellen. Unter **Einladungen aktualisieren** sieht die Leitung die Einladungen des Teams, Offiziere sehen ihre eigenen.
+2. Unter **/sadmin → Einmaleinladungen** lädt die Liste beim ersten Öffnen automatisch. Bei jeder offenen Einladung kopiert **Einladung kopieren** nur den STS2-Code. Das geht auch nach einem Neustart. Die Leitung sieht alle Einladungen des Teams, Offiziere ihre eigenen. **Einladungen aktualisieren** lädt den aktuellen Stand. Bei Einladungen aus 0.7.41 erzeugt die erste Kopie einen weiteren Code für denselben Eintrag. Der frühere Code funktioniert bis zur gemeinsamen Einlösung, zum Ablauf oder zum Widerruf weiter.
 3. Schicke die Einladung privat. Wer sie zuerst einlöst, erhält den vorbereiteten Zugang. Der Name ist keine Identitätsprüfung. Öffnen des Links zeigt eine Anleitung. In **/sm → Einstellungen → Einladung** den vollständigen Link oder den STS2-Code einfügen und **Einladung einlösen** wählen. Die Aufnahme erfolgt sofort. Mit **Anzeigenamen speichern** lässt sich der Name später ändern.
 4. Bereits verbundene Geräte bleiben verbunden. Für Gerätewechsel und klassische Anfragen ist STS1 weiterhin verfügbar. Bei unklarer Antwort erst die Mitgliedschaft und den Einladungsstatus prüfen. Eine eingelöste Einladung bleibt verbraucht.
 

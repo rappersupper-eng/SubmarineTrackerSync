@@ -5,7 +5,12 @@ using SubmarineTrackerSync;
     foreach(var badInvite in new[]{ticketText+"!",ticketText.Replace("STS2","STS1"),ticketText.Replace("abcdefghij","evil.example"),
         "https://example.org/#"+ticketText,ticketText[..^1],ticketText.Replace("sb_publishable_","sb_secret_")})
         Check(InviteCode.Parse(badInvite)==null,"invalid invite");
-    Console.WriteLine("Invitation format OK");
+    var copyReply=new InviteResult{Id=Guid.NewGuid(),Ticket=new string('A',64)};
+    Check(copyReply.CopyCode(copyReply.Id,"abcdefghij","sb_publishable_0123456789")==ticketText,"copy only plain STS2");
+    Check(copyReply.CopyCode(Guid.NewGuid(),"x","x")==null && copyReply.CopyCode(Guid.Empty,"x","x")==null,"bind clipboard to selected invitation");
+    copyReply.Ticket=null;
+    Check(copyReply.CopyCode(copyReply.Id,"x","x")==null,"missing ticket");
+    Console.WriteLine("Invitation format and clipboard selection OK");
 }
 VesselTests.Run();
 DepositTests.Run();

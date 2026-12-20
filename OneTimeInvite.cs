@@ -43,6 +43,9 @@ internal sealed class InviteResult
     public string? Alias {get;set;}
     public string? Ticket {get;set;}
     public Guid Id {get;set;}
+    internal string? CopyCode(Guid expected,string project,string key)=>
+        expected!=Guid.Empty && expected==Id && InviteCode.Hex(Ticket)
+            ? new InviteCode(project,key,Ticket!).Code : null;
     public InviteEntry[] Invites {get;set;}=[];
 }
 

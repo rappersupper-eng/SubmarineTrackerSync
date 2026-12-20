@@ -19,6 +19,7 @@ public sealed partial class Plugin
 
     private void AdminBody()
     {
+        if(copyId!=Guid.Empty) FinishInvite(drawing:true);
         ImGui.TextUnformatted(status);
         if (job!=null) { ImGui.TextUnformatted("Serverantwort ausstehend …"); return; }
         if (state?.Rights is not { } rights)
@@ -57,7 +58,7 @@ public sealed partial class Plugin
         {
             if(rights.Secured) InvitePanel(rights);
             if(inviteTask!=null) return;
-            if (ImGui.Button("Klassische Einladung kopieren (STS1)")) ImGui.SetClipboardText(Invitation());
+            if (ImGui.CollapsingHeader("Klassische Beitrittsanfrage (STS1)") && ImGui.Button("Klassische Einladung kopieren (STS1)")) ImGui.SetClipboardText(Invitation());
             foreach (var (id,alias) in rights.Requests)
             {
                 ImGui.TextUnformatted($"Anfrage von {alias} • {id[..12]}");
