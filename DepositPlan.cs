@@ -6,11 +6,23 @@ public sealed class DepositRules
     public bool OnlyNew;
     public Dictionary<uint,int> Keep=new();
     public int[] Boundaries=[2,4,7];
+    // Separate field keeps the three existing boundaries and old FC layouts intact.
+    public int LastRow=10;
+    internal void SetLastRow(int value)
+    {
+        LastRow=Math.Clamp(value,4,10);
+        for(int i=2,limit=LastRow-1;i>=0;i--)
+        {
+            Boundaries[i]=Math.Clamp(Boundaries[i],i+1,limit);
+            limit=Boundaries[i]-1;
+        }
+    }
+    internal bool Reserved(int row)=>UseRows && row>=LastRow;
     public int Overflow;
     internal bool OverflowAllowed(uint id,int page)=>UseRows && Overflow>0 && page==Overflow &&
         Tabs.GetValueOrDefault(id)==0 && Tab(id)>0 && page!=Tab(id);
     internal bool ValidRows()=>Boundaries is {Length:3} && Boundaries[0]>=1 &&
-        Boundaries[0]<Boundaries[1] && Boundaries[1]<Boundaries[2] && Boundaries[2]<10;
+        Boundaries[0]<Boundaries[1] && Boundaries[1]<Boundaries[2] && Boundaries[2]<LastRow && LastRow<=10;
     // 0 = automatic, 1..5 = fixed tab, -1 = leave in inventory.
     public Dictionary<uint,int> Tabs=new();
     // Existing FCs keep the free placement mode until they opt into rows.
@@ -81,14 +93,23 @@ public sealed class DepositRules
         return id>=22504 && SecondBox!=0?SecondBox:FirstBox;
     }
 
-    // Half-open, zero-based slot ranges for a 5-column, 10-row chest page.
+    // Zero-based row boundaries. In shared boxes silver gets the odd row.
+    internal int RowStart(int area)=>area==0?0:Boundaries[area-1];
+    internal int RowEnd(int area)=>area==3?LastRow:Boundaries[area];
+    internal int GoldStart(int area)=>(RowStart(area)+RowEnd(area)+1)/2;
     internal (int Start,int End) Range(uint id)
     {
-        uint kind=id is >=22504 and <=22507?id-4:id;
-        return Array.IndexOf(RowOrder,kind) switch
+        if(id is <22500 or >22507) return (0,0);
+        bool gold=id>=22504;
+        int area=Array.IndexOf(RowOrder,gold?id-4:id);
+        if(area<0) return (0,0);
+        int start=RowStart(area),end=RowEnd(area);
+        if(SecondBox==0)
         {
-            0=>(0,5*Boundaries[0]),1=>(5*Boundaries[0],5*Boundaries[1]),2=>(5*Boundaries[1],5*Boundaries[2]),3=>(5*Boundaries[2],50),_=>(0,0)
-        };
+            if(gold) start=GoldStart(area);
+            else end=GoldStart(area);
+        }
+        return (5*start,5*end);
     }
     internal bool Allows(uint id,int page)=>page is >=1 and <=5 && (Tab(id)==0 || Tab(id)==page || OverflowAllowed(id,page));
 }
@@ -165,7 +186,7 @@ internal static class DepositPlan
                 if(rules.UseRows && slots.Length!=50) continue;
                 var (start,end)=rules.UseRows?rules.Range(item.Id):(0,slots.Length);
                 int adjacent=-1;
-                // Keep a run of identical stacks together when both variants share a box.
+                // Keep adjacent stacks inside the current variant range.
                 for(int slot=start;slot<end;slot++)
                 {
                     var dest=slots[slot];

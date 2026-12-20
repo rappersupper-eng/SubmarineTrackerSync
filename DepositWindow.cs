@@ -46,25 +46,41 @@ public sealed partial class Plugin
     {
         DrawBox(fc,rules,false);
         DrawBox(fc,rules,true);
-        Hint("Stapel auffüllen, dann von links nach rechts. Weitere Zeilen erst bei Bedarf nutzen.");
+        if(rules.SecondBox==0) Hint("Silber oben, Gold unten. Die zusätzliche Zeile erhält Silber.");
+        Hint("Passende Stapel auffüllen, dann freie Plätze von links nach rechts.");
         if(ImGui.Button($"Standardreihenfolge##resetRows{fc}"))
         {
             rules.RowOrder=DepositRules.DefaultOrder();
             rules.Boundaries=[2,4,7];
+            rules.LastRow=10;
             rules.Overflow=0;
+            pi.SavePluginConfig(config);
+        }
+        if(ImGui.Button($"Letzte Zeile freihalten##freeRow{fc}"))
+        {
+            rules.Boundaries=[2,4,7];
+            rules.LastRow=9;
             pi.SavePluginConfig(config);
         }
         if(rules.RowOrder is not {Length:4} || !rules.ValidRows()) { Hint("Standardreihenfolge wiederherstellen."); return; }
         for(int i=0;i<3;i++)
         {
             int min=i==0?1:rules.Boundaries[i-1]+1;
-            int max=i==2?9:rules.Boundaries[i+1]-1;
+            int max=i==2?rules.LastRow-1:rules.Boundaries[i+1]-1;
             if(ImGui.SliderInt($"Endzeile Bereich {i+1}##end{fc}-{i}",ref rules.Boundaries[i],min,max))
             {
                 rules.Boundaries[i]=Math.Clamp(rules.Boundaries[i],min,max);
                 pi.SavePluginConfig(config);
             }
         }
+        int last=rules.LastRow;
+        if(ImGui.SliderInt($"Endzeile Bereich 4##end{fc}-3",ref last,4,10))
+        {
+            rules.SetLastRow(last);
+            pi.SavePluginConfig(config);
+        }
+        if(rules.LastRow<10)
+            Hint($"Reserviert ab Zeile {rules.LastRow+1} • {(10-rules.LastRow)*5} Plätze je Fach bleiben unangetastet.");
         if(ImGui.BeginCombo($"Überlauf##extra{fc}",rules.Overflow==0?"Aus":$"Fach {rules.Overflow}"))
         {
             for(int n=0;n<=5;n++)
@@ -78,8 +94,8 @@ public sealed partial class Plugin
 
         for(int i=0;i<4;i++)
         {
-            var range=rules.Range(rules.RowOrder[i]);
-            string rows=$"{range.Start/5+1}–{range.End/5}";
+            int from=rules.RowStart(i)+1,to=rules.RowEnd(i);
+            string rows=from==to?$"{from}":$"{from}–{to}";
             string kind=rules.RowOrder[i] switch {22503=>"Halsketten",22500=>"Ringe",22501=>"Armreife",22502=>"Ohrringe",_=>"Unbekannt"};
             if(i>0)
             {
@@ -91,7 +107,15 @@ public sealed partial class Plugin
                 }
                 ImGui.SameLine();
             }
-            ImGui.TextUnformatted($"Zeilen {rows}   •   {kind}");
+            ImGui.TextUnformatted($"{kind}   •   {(from==to?"Zeile":"Zeilen")} {rows}");
+            if(rules.SecondBox==0)
+            {
+                int silverEnd=rules.GoldStart(i);
+                string silver=from==silverEnd?$"{from}":$"{from}–{silverEnd}";
+                string gold=silverEnd==to?"kein Platz":silverEnd+1==to?$"{to}":$"{silverEnd+1}–{to}";
+                Hint($"Silber {silver}   •   Gold {gold}");
+                if(silverEnd==to) Hint("Für Gold mindestens zwei Zeilen einplanen.");
+            }
         }
     }
 
@@ -109,7 +133,7 @@ public sealed partial class Plugin
             Hint("Auto nutzt die Boxen oben. Feste Zuordnungen bleiben verbindlich. Vorhandene Gegenstände bleiben liegen.");
             if(!rules.ValidLayout()) Hint("Start gesperrt. Fachzuordnungen und Reihenfolge prüfen. Nur die gewählten Boxen sind zulässig.");
         }
-        else Hint("Auto sucht zuerst passende Stapel und danach freie Plätze. Ein festes Fach ist verbindlich.");
+        else Hint("Freie Platzwahl ohne Zeilenreservierung. Ein festes Fach ist verbindlich.");
         Hint($"Freigeschaltete Fächer • {rules.Capacity} • Änderung unter Lager");
         if(!rules.ValidLayout()) Hint("Einlagerung gesperrt • feste Fächer, Boxen und Überlauf prüfen.");
         var scope=rules.BillingPages();

@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.32
+# Automatisierungszentrale · Version 0.7.33
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -109,7 +109,7 @@ Das lokale Fahrtenbuch vergleicht manuell eingetragene Fahrten gleicher Route ü
 
 ## Einlagerung ab 0.7.7
 
-Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei Schmuckbereiche. Der letzte reicht bis Zeile 10. Die farbige Vorschau zeigt den Plan der Boxen. Während der Einlagerung zeigt die Truhenvorschau den zuletzt gelesenen Inhalt der geprüften Fächer. Die Maus über einer belegten Zelle zeigt das Item.
+Unter **Einlagerung einrichten** wählst du pro FC alle vier Endzeilen. Der letzte Bereich endet bei bisherigen Einstellungen in Zeile 10. Die Zeilen darunter sind bei aktiver Reihensortierung für automatische Einlagerungen gesperrt. Die farbige Vorschau zeigt den Plan der Boxen. Während der Einlagerung zeigt die Truhenvorschau den zuletzt gelesenen Inhalt der geprüften Fächer. Die Maus über einer belegten Zelle zeigt das Item.
 
 **Überlauf** ist standardmäßig aus. Bei vollem Bereich im gelesenen Hauptfach dürfen Artikel mit **Auto** denselben Bereich eines ausdrücklich gewählten weiteren Fachs nutzen. Ein unzugängliches Hauptfach, feste Fächer und **Behalten** erlauben keinen Überlauf.
 
@@ -198,7 +198,7 @@ Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung g
 
 Öffne unter `/sauto` die **Einlagerung einrichten** der gewünschten FC. Aktiviere **Nach Schmuckart in Reihen sortieren**. Ohne diese Option bleibt die bisherige Platzwahl aktiv.
 
-- **Eine Box** – Wähle die erste Box und lasse die zweite auf **Gemeinsam**. Beide Varianten einer Schmuckart verwenden denselben Bereich mit getrennten Stapeln.
+- **Eine Box** – Wähle die erste Box und lasse die zweite auf **Gemeinsam**. In jedem Bereich steht Silber oben und Gold unten. Bei ungerader Zeilenzahl erhält Silber eine Zeile mehr. Bei nur einer Zeile bleibt Gold im Inventar. Vorhandene Stapel außerhalb der zugewiesenen Zeilen werden weder verschoben noch aufgefüllt.
 - **Zwei Boxen** – Wähle ein zweites Fach. Bei **Auto** kommt die gewöhnliche Variante in die erste Box und die teurere in die zweite. Beide verwenden dieselben Zeilen.
 - **Ausnahmen** – **Behalten** gilt weiterhin. Ein fest gewähltes Fach muss zur Auswahl gehören. Andernfalls ist der Start für diese FC gesperrt. Ändere das betroffene Item auf **Auto** oder eines der ausgewählten Fächer.
 
@@ -208,6 +208,17 @@ Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung g
 | Ringe | 3 | 4 | 10 |
 | Armreife | 5 | 6 und 7 | 15 |
 | Ohrringe | 8 | 9 und 10 | 15 |
+
+**Letzte Zeile freihalten** setzt die Endzeilen auf 2 / 4 / 7 / 9. Die Reihenfolge und Fachwahl bleiben erhalten. Bei der Standardreihenfolge ergibt sich im gemeinsamen Fach folgende Belegung.
+
+| Schmuckart | Silber | Gold |
+|---|---|---|
+| Halsketten | 1 | 2 |
+| Ringe | 3 | 4 |
+| Armreife | 5–6 | 7 |
+| Ohrringe | 8 | 9 |
+
+Zeile 10 bleibt für manuelle Verwendung reserviert, auch im Überlauf. Der vierte Regler lässt sich bis Zeile 4 absenken. Frühere Grenzen rücken bei Bedarf mit, sodass für jede Schmuckart mindestens eine Zeile bleibt. Die Reservierung gilt bei eingeschalteter Reihensortierung. Abrechnungsfächer und Materialzählung bleiben unverändert.
 
 Mit **Hoch** verschiebst du eine Schmuckart in den vorherigen Bereich. **Standardreihenfolge** stellt die Tabelle wieder her. Die Reihenfolge gilt für beide Boxen der jeweiligen FC.
 

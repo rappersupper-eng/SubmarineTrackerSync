@@ -127,7 +127,7 @@ internal sealed class Simulation
         // Enabling storage on this copy is deliberate: test every step even in travel-only mode.
         var rules=new DepositRules {Enabled=true,OnlyNew=original.OnlyNew,Keep=new(original.Keep),
             Tabs=new(original.Tabs),UseRows=original.UseRows,FirstBox=original.FirstBox,SecondBox=original.SecondBox,
-            RowOrder=original.RowOrder.ToArray(),Boundaries=original.Boundaries.ToArray(),Overflow=original.Overflow};
+            RowOrder=original.RowOrder.ToArray(),Boundaries=original.Boundaries.ToArray(),LastRow=original.LastRow,Overflow=original.Overflow};
         Require(rules.ValidLayout() && Catalog.Prices.Keys.All(id=>rules.Tab(id) is >=-1 and <=5),"Fächer und Reihen prüfen");
         Act(AutomationAction.Wegsuche);
         Act(AutomationAction.Bewegung);
@@ -147,6 +147,11 @@ internal sealed class Simulation
         int page=1;
         while(DepositPlan.Next(bags,pages,rules,limits,loot) is {} move)
         {
+            if(rules.UseRows)
+            {
+                var range=rules.Range(move.Source.Id);
+                Require(move.Slot>=range.Start && move.Slot<range.End && !rules.Reserved(move.Slot/5),"Zeile nicht freigegeben");
+            }
             Require(Moves.Count<16 && guard.Matches(bags) && rules.Allows(move.Source.Id,move.Page),"Ungültige Verschiebung");
             if(page!=move.Page) { Act(AutomationAction.Fachwechsel); page=move.Page; }
             Act(AutomationAction.Einlagerung);

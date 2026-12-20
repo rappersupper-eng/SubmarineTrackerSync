@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.33** · [Einlagerung](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) mit vier Endzeilen pro FC. Im gemeinsamen Fach liegt Silber oben und Gold unten. Die Vorlage „Letzte Zeile freihalten“ setzt 2 / 4 / 7 / 9.
+
 **0.7.32** · Teleportentscheidung anhand des horizontalen Abstands zur FC-Tür. Eigene Mengendialoge bei Einlagerungen werden einmal mit der geplanten Stückzahl bestätigt.
 
 **0.7.31** · Kürzere Pausen nach lokaler Wegsuche und Zielwahl. Im Schonmodus ist der Mindestabstand ab 250 ms einstellbar. Vorhandene Werte bleiben erhalten.
