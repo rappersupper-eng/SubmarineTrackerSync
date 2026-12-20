@@ -33,6 +33,21 @@ internal sealed class VesselBatch
     private readonly List<string> sailing=[];
     internal IReadOnlyList<string> Sailing=>sailing;
     private static bool Same(string? left,string right)=>string.Equals(left?.Trim().Normalize(),right.Trim().Normalize(),StringComparison.OrdinalIgnoreCase);
+    // The enabled name remains the key for the plan. Match timer rows consistently
+    // across preparation, panel evidence and resend confirmation.
+    private static int Timers(List<VesselTimer>? rows,string name,out uint timer)
+    {
+        timer=0;
+        int matches=0;
+        if(rows!=null)
+            foreach(var row in rows)
+                if(row!=null && row.Name.AsSpan().Trim().Equals(name.AsSpan().Trim(),StringComparison.OrdinalIgnoreCase))
+                {
+                    matches++;
+                    timer=row.ReturnTime;
+                }
+        return matches;
+    }
     private static Boat? Named(Group? g,string name,string source)
     {
         if(g==null) return null;
@@ -56,12 +71,17 @@ internal sealed class VesselBatch
         var ids=new HashSet<uint>();
         foreach (var name in s.EnabledSubs)
         {
-            var rows=s.OfflineSubmarineData.Where(x=>x.Name==name).ToArray();
-            if (string.IsNullOrWhiteSpace(name) || rows.Length!=1 || rows[0].ReturnTime==0)
-                throw new InvalidOperationException("Unklares oder nicht entsandtes Boot in AutoRetainer. Auswahl prüfen.");
+            if(string.IsNullOrWhiteSpace(name))
+                throw new InvalidOperationException("AutoRetainer • Leerer Bootsname in der aktiven Auswahl. Auswahl prüfen.");
+            int matches=Timers(s.OfflineSubmarineData,name,out var timer);
+            if(matches==0)
+                throw new InvalidOperationException($"{name} • AutoRetainer hat keinen Bootseintrag. Name und Auswahl prüfen.");
+            if(matches>1)
+                throw new InvalidOperationException($"{name} • AutoRetainer meldet {matches} Einträge. Doppelte Namen prüfen.");
+            if(timer==0)
+                throw new InvalidOperationException($"{name} • AutoRetainer meldet keine Rückkehrzeit. Auftrag am Pult prüfen.");
             if (s.AdditionalSubmarineData.GetValueOrDefault(name)?.VesselBehavior is not (>=1 and <=4))
                 throw new InvalidOperationException($"{name} • in AutoRetainer eine Entsendung statt nur Abholung wählen.");
-            var timer=rows[0].ReturnTime;
             var team=Named(group,name,"Team");
             var tracker=Named(local,name,"lokalem Tracker");
             var live=Named(workshop,name,"Werkstatt");
@@ -125,11 +145,7 @@ internal sealed class VesselBatch
                 if(byId.Return==expected) awaiting.Remove(name);
                 continue;
             }
-            int matches=0;
-            uint timer=0;
-            if(snapshot.OfflineSubmarineData is {} rows)
-                foreach(var row in rows)
-                    if(row.Name==name) { matches++; timer=row.ReturnTime; }
+            int matches=Timers(snapshot.OfflineSubmarineData,name,out var timer);
             if(matches==1 && timer==expected) awaiting.Remove(name);
         }
     }
@@ -142,11 +158,7 @@ internal sealed class VesselBatch
         int mask=0, bit=1;
         foreach (var (name,oldTimer) in due)
         {
-            int matches=0;
-            uint timer=0;
-            if (s.OfflineSubmarineData is {} rows)
-                foreach (var row in rows)
-                    if (row.Name==name) { matches++; timer=row.ReturnTime; }
+            int matches=Timers(s.OfflineSubmarineData,name,out var timer);
             if (matches!=1 || timer<=utc || timer<=oldTimer || awaiting?.ContainsKey(name)==true) mask|=bit;
             bit<<=1;
         }

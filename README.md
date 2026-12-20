@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.27** · AutoRetainer-Timer werden bei eindeutigen Namen auch mit abweichender Großschreibung und Randabständen erkannt. Fehlende, mehrdeutige und leere Timer werden vor der Pultfreigabe getrennt gemeldet. Bei fehlender Rückkehrzeit den aktuellen Auftrag am Pult kontrollieren.
+
 **0.7.26 und Flottenlog 1.0.6** · Individuelle Fachverwaltung unter Lager. Vor der Nutzung [Migration 009](Supabase/migrations/009_company_capacity.sql) nach 008 einspielen. [Windows-Anleitung](Flottenlog/Anleitung.txt)
 
 **0.7.25** · Übersicht und Lager verwenden die Loot-Fächer jeder FC. Bei fehlenden Werten zeigt die Übersicht eine gekennzeichnete Teilsumme.

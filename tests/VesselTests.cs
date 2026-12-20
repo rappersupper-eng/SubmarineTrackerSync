@@ -32,6 +32,26 @@ internal static class VesselTests
         Reject(s=>s.AdditionalSubmarineData!.Remove("A"));
         Reject(_=>{},fleet with {Pickups=new(){[1]=new(90,"a","b")}});
         Reject(_=>{},fleet with {Labels=null});
+        void CheckReason(Action<VesselSnapshot> change,string reason)
+        {
+            var s=Sample();
+            change(s);
+            try { VesselBatch.Prepare(s,fleet,100); }
+            catch(InvalidOperationException ex) when(ex.Message.Contains(reason)) { return; }
+            throw new Exception("Missing diagnosis: "+reason);
+        }
+        CheckReason(s=>s.EnabledSubs=[" "],"Leerer Bootsname");
+        CheckReason(s=>s.OfflineSubmarineData!.RemoveAt(0),"A • AutoRetainer hat keinen Bootseintrag");
+        CheckReason(s=>s.OfflineSubmarineData![1].ReturnTime=0,"B • AutoRetainer meldet keine Rückkehrzeit");
+        CheckReason(s=>s.OfflineSubmarineData!.Add(new(){Name=" a ",ReturnTime=80}),"A • AutoRetainer meldet 2 Einträge");
+        var spaced=Sample();
+        spaced.OfflineSubmarineData![0].Name=" a ";
+        var spacedBatch=VesselBatch.Prepare(spaced,fleet,100);
+        spaced.OfflineSubmarineData[0].ReturnTime=350;
+        if(spacedBatch.Count!=2 || !spacedBatch.Pending(spaced,100).SequenceEqual(new[]{"B"}))
+            throw new Exception("Timer matching across handoff");
+        spaced.OfflineSubmarineData.Add(new(){Name="A",ReturnTime=350});
+        if(spacedBatch.Pending(spaced,100).Length!=2) throw new Exception("Ambiguous resend");
         var local=fleet with {Labels=new(){[1]="TestVessel",[2]="B",[3]="C"}};
         VesselSnapshot TestVessel(uint timer=80)
         {
