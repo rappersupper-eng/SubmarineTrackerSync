@@ -1,6 +1,6 @@
 # Submarine Tracker Sync
 
-**0.7.34 und Flottenlog 1.0.7** · Gemeinsames U-Boot-Symbol in Dalamud und Windows. Für die Desktopverknüpfung in `Installieren.cmd` die entsprechende Frage mit **J** beantworten. [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/Flottenlog-1.0.7-Windows-x64.zip)
+**0.7.35 und Flottenlog 1.0.8** · Neues U-Boot-Symbol in Weiß und Türkis in Dalamud und Windows. Für die Desktopverknüpfung in `Installieren.cmd` die entsprechende Frage mit **J** beantworten. [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/Flottenlog-1.0.8-Windows-x64.zip)
 
 **0.7.33** · [Einlagerung](AUTOMATISIERUNG.md#nach-schmuckart-in-reihen-sortieren) mit vier Endzeilen pro FC. Im gemeinsamen Fach liegt Silber oben und Gold unten. Die Vorlage „Letzte Zeile freihalten“ setzt 2 / 4 / 7 / 9.
 

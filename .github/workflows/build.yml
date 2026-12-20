@@ -9,6 +9,7 @@ on:
       - 'Flottenlog/**'
       - 'tests/*.py'
       - 'SubmarineTrackerSync.json'
+      - 'images/icon.png'
       - '.github/workflows/build.yml'
   workflow_dispatch:
 concurrency:
@@ -96,7 +97,7 @@ jobs:
           Write-Host "Windows icon resources embedded"
           Remove-Item -LiteralPath flottenlog_windows_amd64.syso
           Pop-Location
-          $desktop = "output/Flottenlog-1.0.7-Windows-x64.zip"
+          $desktop = "output/Flottenlog-1.0.8-Windows-x64.zip"
           Compress-Archive -Path Flottenlog/* -DestinationPath $desktop
           Expand-Archive $desktop "$env:RUNNER_TEMP/desktop"
           if ((Get-FileHash "$env:RUNNER_TEMP/desktop/Flottenlog.exe").Hash -ne (Get-FileHash Flottenlog/Flottenlog.exe).Hash) { throw 'Windows archive invalid' }
@@ -153,9 +154,9 @@ jobs:
           if ($env:PROMOTE_108 -eq 'true') {
             $notes = "Fachverwaltung je FC unter Lager in Plugin und Flottenlog 1.0.6 (Windows x64, unsigniert). Materialprüfung über alle freigeschalteten Fächer. Migration 009 nach 008 erforderlich. Versionen automatisiert getestet, kein Praxistest im Spiel. [Anleitung]($base/blob/$tag/ANLEITUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
           }
-          $desktop = 'output/Flottenlog-1.0.7-Windows-x64.zip'
+          $desktop = 'output/Flottenlog-1.0.8-Windows-x64.zip'
           $desktopHash = (Get-FileHash $desktop).Hash
-          $notes += [Environment]::NewLine + [Environment]::NewLine + "Flottenlog 1.0.7 ZIP SHA256 $desktopHash"
+          $notes += [Environment]::NewLine + [Environment]::NewLine + "Flottenlog 1.0.8 ZIP SHA256 $desktopHash"
           gh release create $tag $zip $desktop repo.json images/icon.png Flottenlog/Quellcode/Flottenlog.ico --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
           if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
           $verified = $false
@@ -168,7 +169,7 @@ jobs:
               if ((Get-FileHash $download).Hash -ne (Get-FileHash $zip).Hash) { throw 'Package hash mismatch' }
               Write-Host "Verified public manifest and ZIP SHA256 for $version $((Get-FileHash $download).Hash)"
               $desktopDownload = "$env:RUNNER_TEMP/flottenlog.zip"
-              Invoke-WebRequest "$base/releases/download/$tag/Flottenlog-1.0.7-Windows-x64.zip" -OutFile $desktopDownload -TimeoutSec 45
+              Invoke-WebRequest "$base/releases/download/$tag/Flottenlog-1.0.8-Windows-x64.zip" -OutFile $desktopDownload -TimeoutSec 45
               if ((Get-FileHash $desktopDownload).Hash -ne $desktopHash) { throw 'Windows hash mismatch' }
               Write-Host "Verified Windows ZIP SHA256 $desktopHash"
               if ($public[0].IconUrl -ne $m.IconUrl) { throw 'Plugin icon URL mismatch' }
