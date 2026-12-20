@@ -68,16 +68,16 @@ Mit diesem Dalamud-Plugin behaltet ihr die U-Boote von bis zu **zehn Freien Gese
 
 ## Installation
 
-1. Installiere und aktiviere den Originaltracker **SubmarineTracker**. Lass ihn aktiviert. Ohne ihn pausiert der Abgleich.
-2. Öffne im Spiel `/xlsettings` und gehe zu **Experimental → Custom Plugin Repositories**.
-3. Füge die folgende Adresse hinzu, aktiviere den Eintrag und speichere die Einstellungen.
+1. Öffne im Spiel `/xlsettings` und gehe zu **Experimental → Custom Plugin Repositories**.
+2. Füge die folgende Adresse hinzu, aktiviere den Eintrag und speichere die Einstellungen.
 
    ```text
    https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/repo.json
    ```
 
-4. Öffne `/xlplugins`, suche **Submarine Tracker Sync** und installiere das Plugin.
-5. Öffne `/sm` → **Einstellungen**. Trage deinen Anzeigenamen ein und klicke auf **Anzeigenamen speichern**.
+3. Öffne `/xlplugins`, suche **Submarine Tracker Sync** und installiere das Plugin.
+4. Bei einer Neuinstallation öffnet sich die Ersteinrichtung automatisch. Mit `/sm` kannst du sie erneut aufrufen. Fehlt **Submarine Tracker**, wähle **Schnellinstallation** und bestätige in Dalamud. Ist er deaktiviert, nutze **In Dalamud verwalten**. Eine weitere Quelle ist nicht nötig.
+5. Sobald der Tracker geladen ist, erscheinen die **Einstellungen**. Trage deinen Anzeigenamen ein und klicke auf **Anzeigenamen speichern**.
 
 ## Änderungen in 0.6.1
 

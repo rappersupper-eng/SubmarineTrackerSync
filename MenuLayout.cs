@@ -38,3 +38,22 @@ internal static class MenuLayout
         return keywords.Contains(filter,StringComparison.OrdinalIgnoreCase);
     }
 }
+
+// Follow the installer only while the guided page is still open.
+internal sealed class TeamSetup
+{
+    internal bool Waiting { get; private set; }
+    internal void Cancel()=>Waiting=false;
+    internal Page Begin(bool active,bool needsSetup,Page current)
+    {
+        Waiting=needsSetup && !active;
+        return Waiting?Page.Plugins:needsSetup?Page.Settings:current;
+    }
+    internal bool Continue(bool active,bool needsSetup,bool open,Page current)
+    {
+        if (!open || current!=Page.Plugins || !needsSetup) Waiting=false;
+        if (!Waiting || !active) return false;
+        Waiting=false;
+        return true;
+    }
+}

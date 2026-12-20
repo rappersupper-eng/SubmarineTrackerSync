@@ -19,6 +19,22 @@ internal static class MenuTests
            !MenuLayout.Matches(Page.Plugins,"repo") || !MenuLayout.Matches(Page.Automation,"TRUHE") || !MenuLayout.Matches(Page.Statistics,"reparatur") ||
            MenuLayout.Matches(Page.Storage,"xxxx") || !MenuLayout.Compact(46,45,13) ||
            !MenuLayout.Compact(80,30,13) || MenuLayout.Compact(65,42,13)) throw new Exception("Layout/filter");
+        var setup=new TeamSetup();
+        if (setup.Begin(false,true,Page.Home)!=Page.Plugins || !setup.Waiting ||
+            setup.Continue(false,true,true,Page.Plugins) || !setup.Continue(true,true,true,Page.Plugins) ||
+            setup.Continue(true,true,true,Page.Plugins)) throw new Exception("Tracker handoff");
+        if (setup.Begin(true,true,Page.Home)!=Page.Settings || setup.Waiting ||
+            setup.Begin(false,false,Page.Boats)!=Page.Boats || setup.Waiting)
+            throw new Exception("Existing tracker or existing team");
+        foreach (var (needs,open,page) in new[]{(true,false,Page.Plugins),(true,true,Page.Home),(false,true,Page.Plugins)})
+        {
+            setup.Begin(false,true,Page.Home);
+            if (setup.Continue(true,needs,open,page) || setup.Waiting) throw new Exception("Unexpected menu switch");
+        }
+        setup.Begin(false,true,Page.Home);
+        setup.Cancel();
+        if (setup.Continue(true,true,true,Page.Plugins)) throw new Exception("Manual navigation");
+        Console.WriteLine("Team setup OK: tracker handoff, existing team, cancellation");
         Console.WriteLine("Menu OK: 13 pages, 4 sections, saved IDs, admin access, keyword search and compact layout");
     }
 }

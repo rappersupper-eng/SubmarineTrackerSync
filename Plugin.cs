@@ -75,7 +75,9 @@ public sealed partial class Plugin : IDalamudPlugin
         this.commands=commands;
         this.framework=framework;
         safety.OnFault=CountFault;
-        config=pi.GetPluginConfig() as Config??new Config();
+        var previousConfig=pi.GetPluginConfig() as Config;
+        firstSetup=previousConfig==null;
+        config=previousConfig??new Config();
         config.GentleDelayMs=ServerPacing.Fixed(true,config.GentleDelayMs);
         config.ActionSeconds=Math.Clamp(config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds);
         config.RoundLimit=Math.Clamp(config.RoundLimit,1,AutomationSafety.MaxActions);
@@ -101,13 +103,20 @@ public sealed partial class Plugin : IDalamudPlugin
         commands.AddHandler("/stteam",toggleOverlay);
         susRegistered = commands.AddHandler("/sus",toggleOverlay);
         snRegistered=commands.AddHandler("/sn",new CommandInfo((_,_)=>noteOpen=true){HelpMessage="Eigene Teamnotiz bearbeiten"});
-        if (config.Code!="" && !HasName(config.Alias)) Navigate(Page.Settings);
+        if (config.Code!="" && !HasName(config.Alias)) firstSetup=true;
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Show;
         pi.UiBuilder.OpenMainUi+=Show;
         framework.Update+=Tick;
     }
-    private void Show()=>Navigate(config.Code=="" || !HasName(config.Alias)?Page.Settings:page);
+    private readonly TeamSetup teamSetup=new();
+    private bool firstSetup;
+    private bool NeedsSetup=>config.Code=="" || !HasName(config.Alias);
+    private void Show()
+    {
+        firstSetup=false;
+        Navigate(teamSetup.Begin(active,NeedsSetup,page));
+    }
     private void Stop()
     {
         CancelTrip("Verbindung beendet.",manual:true);
@@ -205,6 +214,8 @@ public sealed partial class Plugin : IDalamudPlugin
             check=now+1000;
             var wasActive=active;
             active=pi.InstalledPlugins.Any(p=>p.InternalName=="SubmarineTracker" && p.IsLoaded);
+            if (firstSetup) Show();
+            else if (teamSetup.Continue(active,NeedsSetup,open,page)) Navigate(Page.Settings);
             if (!active) { if (wasActive) Stop(); AutomationTick(now); return; }
             if (watcher==null && config.Code!="" && Directory.Exists(Path.GetDirectoryName(path)))
             {

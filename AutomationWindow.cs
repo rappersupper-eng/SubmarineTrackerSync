@@ -118,7 +118,9 @@ public sealed partial class Plugin
 
     private void PluginManagement()
     {
-        Hint("Submarine Tracker ist für die Synchronisierung erforderlich. Die anderen drei Plugins unterstützen die Automatisierung.");
+        if (teamSetup.Waiting)
+            Hint("Ersteinrichtung • Installiere oder aktiviere nur Submarine Tracker. Sobald er geladen ist, öffnen sich die Einstellungen für den Teambeitritt.");
+        else Hint("Submarine Tracker ist für die Synchronisierung erforderlich. Die anderen drei Plugins unterstützen die Automatisierung.");
         if (ImGui.Button("Jetzt prüfen"))
         {
             nextAutomationCheck=0;

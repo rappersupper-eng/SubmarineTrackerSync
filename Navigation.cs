@@ -12,6 +12,8 @@ public sealed partial class Plugin
     private void Navigate(Page target)
     {
         if (target==Page.Admin && state?.Pending==true) target=Page.Team;
+        firstSetup=false;
+        if (target!=Page.Plugins) teamSetup.Cancel();
         menuFilter="";
         if (page!=target || !open)
         {

@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <VersionPrefix>0.7.36</VersionPrefix>
+    <VersionPrefix>0.7.37</VersionPrefix>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Authors>SubmarineTrackerSync</Authors>
     <ImplicitUsings>enable</ImplicitUsings>
