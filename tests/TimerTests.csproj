@@ -21,4 +21,5 @@
     <Compile Include="../AutomationSafety.cs" Link="AutomationSafety.cs"/>
     <Compile Include="../AutomationChecks.cs" Link="AutomationChecks.cs"/>
   </ItemGroup>
+  <ItemGroup><Compile Include="../OneTimeInvite.cs" Link="OneTimeInvite.cs"/></ItemGroup>
 </Project>

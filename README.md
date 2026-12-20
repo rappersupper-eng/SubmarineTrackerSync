@@ -1,5 +1,14 @@
 # Submarine Tracker Sync
 
+**0.7.41 · Einmaleinladungen** · [Migration 011](Supabase/migrations/011_one_time_invites.sql) nach 010 anwenden. Voraussetzung sind aktive FC-Rechte und pgcrypto im Schema extensions. Windows-App 1.0.9 bleibt unverändert.
+
+1. Unter **/sadmin → Einmaleinladungen** Startnamen, Gilden und 1 bis 168 Stunden Gültigkeit wählen. Standard sind 24 Stunden. Ohne Auswahl erfolgt die Aufnahme ohne Gilden. Nur die Leitung kann Offiziere einladen. Offiziere dürfen Mitglieder für ihre eigenen Gilden einladen.
+2. **Einmaleinladung erstellen** und anschließend den Link oder den STS2-Code kopieren. Beides gehört zur selben einmaligen Einladung. Nur die zuletzt erstellte Einladung ist in der aktuellen Sitzung kopierbar. Bei Verlust die alte Einladung widerrufen und eine neue ausstellen. Unter **Einladungen aktualisieren** sieht die Leitung die Einladungen des Teams, Offiziere sehen ihre eigenen.
+3. Schicke die Einladung privat. Wer sie zuerst einlöst, erhält den vorbereiteten Zugang. Der Name ist keine Identitätsprüfung. Öffnen des Links zeigt eine Anleitung. In **/sm → Einstellungen → Einladung** den vollständigen Link oder den STS2-Code einfügen und **Einladung einlösen** wählen. Die Aufnahme erfolgt sofort. Mit **Anzeigenamen speichern** lässt sich der Name später ändern.
+4. Bereits verbundene Geräte bleiben verbunden. Für Gerätewechsel und klassische Anfragen ist STS1 weiterhin verfügbar. Bei unklarer Antwort erst die Mitgliedschaft und den Einladungsstatus prüfen. Eine eingelöste Einladung bleibt verbraucht.
+
+Das Plugin verwendet nach dem Beitritt die bestehende lokale Teamkonfiguration mit Zugangsdaten. Die Konfigurationsdatei niemals weitergeben. Bei der Einladungsverwaltung werden erledigte Einträge nach 90 Tagen bereinigt.
+
 **0.7.40 und Flottenlog 1.0.9** · [Windows x64](https://github.com/rappersupper-eng/SubmarineTrackerSync/releases/latest/download/Flottenlog-1.0.9-Windows-x64.zip)
 
 - Betreiber spielen nach 009 die [Migration 010](Supabase/migrations/010_shared_layout.sql) ein.

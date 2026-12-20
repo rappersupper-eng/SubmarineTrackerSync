@@ -55,7 +55,9 @@ public sealed partial class Plugin
         }
         if (rights.Admin)
         {
-            if (ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
+            if(rights.Secured) InvitePanel(rights);
+            if(inviteTask!=null) return;
+            if (ImGui.Button("Klassische Einladung kopieren (STS1)")) ImGui.SetClipboardText(Invitation());
             foreach (var (id,alias) in rights.Requests)
             {
                 ImGui.TextUnformatted($"Anfrage von {alias} • {id[..12]}");

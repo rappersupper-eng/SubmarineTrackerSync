@@ -120,6 +120,7 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     private void Stop()
     {
+        ResetInvites();
         CancelTrip("Verbindung beendet.",manual:true);
         trip=null;
         ResetAutomationView();
@@ -229,6 +230,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         AutomationTick(now);
         if (!active) return;
+        FinishInvite();
         reader.CheckVisit();
         // Consume all simultaneous arrivals once, independently of network activity.
         var utc=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -327,7 +329,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         // Consume sync errors and permission changes before the next game action.
         SafetyTick(now);
-        if (job==null && HasName(config.Alias) && config.Code!="" &&
+        if (inviteTask==null && job==null && HasName(config.Alias) && config.Code!="" &&
             (service?.Pacing.BlockedFor(now)??0)==0)
         {
             var due=health.Due(now,config.PollSeconds,config.RetrySeconds);
@@ -484,6 +486,26 @@ public sealed partial class Plugin : IDalamudPlugin
             pi.SavePluginConfig(config);
         }
         Hint(config.AutomationEnabled?"Start nur per Klick im Overlay. Externe Plugins laufen unabhängig.":"Automatisierung und Startknöpfe ausgeblendet. Team-Fachregeln stehen unter Lager.");
+        if(config.Code=="")
+        {
+            if(inviteTask!=null) { Hint("Einladung wird eingelöst …"); return; }
+            Hint("Privaten Einladungslink oder STS2-Code einfügen. Der Startname wird übernommen.");
+            ImGui.InputText("Einladung",ref input,1024,ImGuiInputTextFlags.Password);
+            if(inviteNotice!="") Hint(inviteNotice);
+            if(!input.TrimStart().StartsWith("STS1:",StringComparison.Ordinal))
+            {
+                if(ImGui.Button("Einladung einlösen"))
+                {
+                    if(InviteCode.Parse(input) is {} code)
+                        RequestInvite("redeem",new {code.Ticket},code);
+                    else inviteNotice="Vollständigen Link oder STS2-Code einfügen.";
+                    return;
+                }
+                if(input.Length>0) return;
+            }
+            Hint("Für eine klassische STS1-Anfrage oder ein neues Team zuerst den Anzeigenamen speichern.");
+            ImGui.Separator();
+        }
         ImGui.InputText("Anzeigename *",ref aliasDraft,133);
         if (!HasName(aliasDraft))
             ImGui.TextUnformatted("Pflichtfeld • 1 bis 32 Zeichen ohne # und Steuerzeichen");
@@ -515,9 +537,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         if (config.Code=="")
         {
-            ImGui.TextUnformatted("Einladung aus der Zwischenablage mit Strg+V einfügen.");
-            ImGui.InputText("Einladung",ref input,1024,ImGuiInputTextFlags.Password);
-            if (ImGui.Button("Team beitreten"))
+            if (input.TrimStart().StartsWith("STS1:",StringComparison.Ordinal) && ImGui.Button("Team beitreten"))
             {
                 var parts=input.Trim().Split(':');
                 if (parts.Length!=4 || parts[0]!="STS1" || !ValidProject(parts[1],parts[2])
@@ -585,7 +605,7 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (state==null) { ConnectHint(); return; }
         if (state.Pending) { AdminBody(); return; }
-        if (state.Rights?.Admin==true && ImGui.Button("Einladung kopieren")) ImGui.SetClipboardText(Invitation());
+        if (state.Rights?.Admin==true && ImGui.Button("Klassische Einladung kopieren (STS1)")) ImGui.SetClipboardText(Invitation());
         if (state.Rights?.Admin==false) DeviceControls();
         if (ImGui.CollapsingHeader($"Mitglieder ({state.Members.Count})###members",ImGuiTreeNodeFlags.DefaultOpen))
         {

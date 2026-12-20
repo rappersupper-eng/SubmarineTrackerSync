@@ -1,0 +1,10 @@
+Submarine Tracker Sync   |   Einmaleinladung
+
+1. Kopiere den vollständigen privaten Link aus der Nachricht, einschließlich des Teils hinter dem Zeichen #.
+2. Öffne in FFXIV /sm → Einstellungen. Du brauchst Submarine Tracker Sync ab 0.7.41 und den Originaltracker.
+3. Füge den Link in „Einladung“ ein und wähle „Einladung einlösen“.
+4. Die Rolle, die zugewiesenen Gilden und der Startname kommen vom Team. Den Anzeigenamen kannst du jederzeit ändern.
+
+Beim bloßen Öffnen dieser Anleitung wird die Einladung nicht eingelöst.
+Wenn der Link gekürzt wurde, bitte die einladende Person um den STS2-Code.
+Gib den Link und den Code nicht weiter. Sie berechtigen zur Aufnahme ins Team.

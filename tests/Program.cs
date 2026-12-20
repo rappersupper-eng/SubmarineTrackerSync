@@ -1,4 +1,12 @@
 using SubmarineTrackerSync;
+{
+    var ticketText = "STS2:abcdefghij:sb_publishable_0123456789:"+new string('A',64);
+    Check(InviteCode.Parse(ticketText)?.Code==ticketText && InviteCode.Parse(" "+InviteCode.Prefix+ticketText+" ")?.Code==ticketText,"STS2 link and code");
+    foreach(var badInvite in new[]{ticketText+"!",ticketText.Replace("STS2","STS1"),ticketText.Replace("abcdefghij","evil.example"),
+        "https://example.org/#"+ticketText,ticketText[..^1],ticketText.Replace("sb_publishable_","sb_secret_")})
+        Check(InviteCode.Parse(badInvite)==null,"invalid invite");
+    Console.WriteLine("Invitation format OK");
+}
 VesselTests.Run();
 DepositTests.Run();
 RowTests.Run();
