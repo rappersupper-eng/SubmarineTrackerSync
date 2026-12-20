@@ -38,7 +38,7 @@ public sealed partial class Plugin
             CancelTrip(safety.Locked?safety.Reason:"Abgleich fehlgeschlagen oder veraltet.");
             return;
         }
-        if(!CheckReservation(now)) return;
+        if(!CurrentRound()) { CancelTrip("Lokaler Auftrag oder Teamzugriff geändert."); return; }
         WorkshopTick(now);
         // Keep longer travel holds intact, but wake at the end of a short safety delay.
         long wait=safety.Delay(now);
@@ -51,12 +51,11 @@ public sealed partial class Plugin
         long now=Environment.TickCount64;
         bool fresh=health.State(now,config.PollSeconds)==SyncState.Connected &&
             !arrivals.Pending && !preLoginJob && active && !connecting && !leaving;
-        if(reservation==null || !reservation.Window.Valid(now))
-        { CancelTrip("Keine gültige Gildenreservierung."); return false; }
+        if(!CurrentRound())
+        { CancelTrip("Lokaler Auftrag oder Teamzugriff geändert."); return false; }
         if(trip?.Visit!=null && !WorkshopVisit.Allows(action))
         { CancelTrip("Wegtest blockiert eine unzulässige Aktion."); return false; }
         var verdict=safety.Reserve(now,action,fresh,doorTarget);
-        if(verdict==SafetyDecision.Allow) reservation.Window.Record(action);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;
     }

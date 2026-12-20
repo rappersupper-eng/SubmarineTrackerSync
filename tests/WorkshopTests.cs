@@ -59,38 +59,19 @@ internal static class WorkshopTests
         Check(WorkshopEntrance.Find(["Kammer","Werkstatt","Zurück"],"Werkstatt")==1 &&
             WorkshopEntrance.Find(["Kammer"],"Werkstatt")==-1 &&
             WorkshopEntrance.Find(["Werkstatt","Werkstatt"],"Werkstatt")==-1,"unique workshop option");
-        var lease=new LeaseWindow();
-        lease.Record(AutomationAction.Zielwahl);
-        Check(lease.CanRelease(false),"manual target only");
-        lease.Record(AutomationAction.Werkstattpult);
-        Check(!lease.CanRelease(false) && lease.CanRelease(true),"retain after dispatch");
-        var arrived=new LeaseWindow();
-        foreach(var action in new[]{AutomationAction.Zielwahl,AutomationAction.Eingang,
-            AutomationAction.WerkstattBetreten,AutomationAction.Wegsuche,AutomationAction.Bewegung,
-            AutomationAction.Zielwahl}) arrived.Record(action);
-        arrived.Settled(false);
-        Check(!arrived.CanRelease(false),"active movement protected");
-        arrived.Settled(true);
-        Check(arrived.CanRelease(false),"release after six actions before panel");
-        arrived.Record(AutomationAction.Werkstattpult);
-        arrived.Settled(true);
-        Check(!arrived.CanRelease(false),"never undo the handoff guard");
         var guard=new AutomationSafety();
-        for(int i=0;i<5;i++)
-        {
-            guard.Begin(i*10000,2,300);
-            if(i==0) guard.Fail(SafetyFault.Werkstatt);
-            else if(LeaseWindow.OccupiedBeforeStart("busy",0,guard.Count)) guard.Finish(false);
-        }
-        Check(!guard.Locked && guard.Failures==1 && !LeaseWindow.OccupiedBeforeStart("failed",0,0) &&
-            !LeaseWindow.OccupiedBeforeStart("busy",1000,1),"contention is not a failed trip");
+        var roundGuard=new LocalRound();
+        Check(guard.Begin(0,2,300) && roundGuard.Begin(42),"local start");
+        guard.Fail(SafetyFault.Werkstatt);
+        roundGuard.End();
+        Check(!guard.Locked && guard.Failures==1 && guard.Begin(1,2,300) && roundGuard.Begin(42),"retry without FC timeout");
         var late=New();
         late.Tick(1,at);
         late.Dispatched(1,false);
         Check(late.ObservingTravel(250),"delayed busy response");
         late.EndObservation();
         Check(!late.ObservingTravel(3000),"later foreign request");
-        Console.WriteLine("Interior OK: 15 houses x 2 modes, ownership, no teleport, menu, lease contention, delayed busy");
+        Console.WriteLine("Interior OK: 15 houses x 2 modes, ownership, no teleport, menu, local retry, delayed busy");
         foreach(uint district in new uint[]{339,340,341,641,979})
         foreach(bool test in new[]{true,false})
         {
@@ -162,14 +143,7 @@ internal static class WorkshopTests
             !saved.Fits(12,340,yard with {Ward=1},player) && !saved.Fits(12,340,yard,yard.Position),"FC saved path identity");
         saved.IsPrivate=true;
         Check(!saved.Fits(12,340,yard,player),"private route blocked");
-        var failedPath=new LeaseWindow();
-        failedPath.Record(AutomationAction.Werkstattreise);
-        failedPath.Record(AutomationAction.Wegsuche);
-        failedPath.Settled(true);
-        Check(failedPath.CanRelease(false),"finished query without movement releases FC");
-        failedPath.Record(AutomationAction.Bewegung);
-        Check(!failedPath.CanRelease(false),"ongoing movement protected");
-        Console.WriteLine("Approach OK: area 340 ward 1 plot 16, mesh projection, alternatives, fallback, lease release");
+        Console.WriteLine("Approach OK: area 340 ward 1 plot 16, mesh projection, alternatives, fallback");
         var yardStart=new System.Numerics.Vector3(4.9f,1,1);
         var straight=GardenRoute.Plan(yardStart,yard.Position,p=>p.Y,(_,_)=>true,out _);
         Check(straight?.Count==1 && PanelReach.Close(System.Numerics.Vector3.Distance(straight[0],yard.Position)),"15.1m yard");

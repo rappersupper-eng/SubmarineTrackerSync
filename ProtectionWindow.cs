@@ -12,15 +12,7 @@ public sealed partial class Plugin
 {
     private bool simulate;
     private readonly List<string> preview=new();
-    private sealed class Reservation(ulong fc)
-    {
-        internal readonly ulong Fc=fc;
-        internal readonly string Ticket=Guid.NewGuid().ToString("N");
-        internal readonly LeaseWindow Window=new();
-        internal Task<string>? Pending;
-        internal long Sent;
-    }
-    private Reservation? reservation;
+    private readonly LocalRound localRound=new();
 
     private void InventoryReserve()
     {
@@ -29,7 +21,7 @@ public sealed partial class Plugin
             config.MinimumFreeSlots=Math.Clamp(config.MinimumFreeSlots,1,140);
             SaveSafety();
         }
-        Hint("Echte Aufträge erfordern die Team-Datenbankmigration 007. Bei Eingriff oder Stillstand neu prüfen und starten.");
+        Hint("Nur ein Auftrag pro Plugin. Gleichzeitige Starts auf anderen Rechnern werden nicht gesperrt.");
     }
 
     private void DetectInput()
@@ -46,54 +38,14 @@ public sealed partial class Plugin
         }
     }
 
-    private bool CheckReservation(long now)
-    {
-        if(trip==null || service==null || reservation==null || reservation.Fc!=trip.Fc)
-        { CancelTrip("Keine Gildenreservierung.",fault:SafetyFault.Reservierung); return false; }
-        var r=reservation;
-        var w=r.Window;
-        if(w.Deadline!=0 && !w.Valid(now))
-        { CancelTrip("Gildenreservierung abgelaufen.",fault:SafetyFault.Reservierung); return false; }
-        if(r.Pending!=null && now-r.Sent>=30000)
-        { CancelTrip("Keine rechtzeitige Antwort auf die Gildenreservierung.",fault:SafetyFault.Reservierung); return false; }
-        if(r.Pending is {IsCompleted:true} result)
-        {
-            r.Pending=null;
-            string status=result.GetAwaiter().GetResult();
-            if(status!="ok" || !w.Accept(r.Sent,now))
-            {
-                bool taken=LeaseWindow.OccupiedBeforeStart(status,w.Deadline,safety.Count);
-                CancelTrip(taken?"Gilde belegt. Nach Abbruch kann die letzte Reservierung bis zu 150 s gelten. Danach erneut starten.":
-                    status=="busy"?"Gildenfreigabe verloren.":"Reservierung fehlgeschlagen. Verbindung, Rechte und Migration 007 prüfen.",
-                    manual:taken,fault:SafetyFault.Reservierung);
-                return false;
-            }
-            safety.Note("Gildenreservierung bestätigt");
-        }
-        if(r.Pending==null && now>=w.RenewAt)
-        {
-            r.Sent=now;
-            r.Pending=service.Lease(w.Deadline==0?"lease_start":"lease_extend",r.Fc,r.Ticket);
-        }
-        return w.Valid(now);
-    }
+    private bool CurrentRound()=>trip!=null && service!=null && localRound.Matches(trip.Fc) &&
+        state is { Rights.Secured:true } && state.Team.ContainsKey(trip.Fc);
 
-    private void EndReservation(bool completed)
-    {
-        var r=reservation;
-        reservation=null;
-        if(r!=null && service!=null && r.Window.Valid(Environment.TickCount64) && r.Window.CanRelease(completed))
-        {
-            _=service.Lease("lease_finish",r.Fc,r.Ticket);
-            if(!completed) safety.Note("Keine ausstehende Aktion • Freigabe der eigenen Reservierung angefordert");
-        }
-        // After dispatch another plugin may still be active. Only release unused, settled or completed leases.
-    }
     private void CloseRound()
     {
-        if(AutomationRunning || reservation==null || !config.UnfinishedRound) return;
+        if(AutomationRunning || !localRound.Active || !config.UnfinishedRound) return;
         RoundSummary(!safety.Locked && safety.Running);
-        EndReservation(!safety.Locked && safety.Running);
+        localRound.End();
         if(safety.Running) safety.Finish(true);
         config.UnfinishedRound=false;
         SaveSafety();

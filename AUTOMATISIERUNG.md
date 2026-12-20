@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.29
+# Automatisierungszentrale · Version 0.7.30
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -17,7 +17,7 @@ Login, Rückkehr, Öffnen des Overlays, Synchronisierung und Entsperren starten 
 
 Unter **/sauto → Gilden** steht die Freigabe **Einlagerung für diese FC freigeben** direkt beim Auftrag. Sie ist unabhängig von der Sortierung. Für künftige Fahrten wähle **Abholen und einlagern** und prüfe im Overlay die Aufschrift **Start • Abholen + einlagern**.
 
-Für eine bereits abgeschlossene Runde bleibe mit dem zugeordneten Charakter in der eigenen Werkstatt. Prüfe zuerst die Behalten-Regeln und die Fachzuordnung. Nur wenn **Nur neue Beute** ausgeschaltet ist, kann der Tracker vorhandene Verkaufsartikel übertragen. Das schließt ältere Bestände der acht konfigurierten Artikel ein. Öffne **/sus**, deaktiviere bei Bedarf **Nur bereit** und drücke bei der Gilde **Vorhandene Beute einlagern**. Das funktioniert auch mit null fälligen Booten. Es gibt keinen Charakterwechsel, Teleport oder Pultzugriff. Reservierung, Sicherheitsprüfung, Mengenreserven und Bestätigung jeder Verschiebung bleiben aktiv.
+Für eine bereits abgeschlossene Runde bleibe mit dem zugeordneten Charakter in der eigenen Werkstatt. Prüfe zuerst die Behalten-Regeln und die Fachzuordnung. Nur wenn **Nur neue Beute** ausgeschaltet ist, kann der Tracker vorhandene Verkaufsartikel übertragen. Das schließt ältere Bestände der acht konfigurierten Artikel ein. Öffne **/sus**, deaktiviere bei Bedarf **Nur bereit** und drücke bei der Gilde **Vorhandene Beute einlagern**. Das funktioniert auch mit null fälligen Booten. Es gibt keinen Charakterwechsel, Teleport oder Pultzugriff. Sicherheitsprüfung, Mengenreserven und Bestätigung jeder Verschiebung bleiben aktiv.
 
 ## Höhenprüfung
 
@@ -41,7 +41,7 @@ Seit 0.7.28 entscheidet AutoRetainer am Pult selbst, welche Boote abgearbeitet w
 
 Der Tracker prüft Charakter, FC, Pultstart, Luftschiffe, Inventarschutz und freien Platz. Er öffnet das Pult einmal und lässt AutoRetainer arbeiten. Die lokale Zielwahl an beiden Türen hat 250 ms Wartezeit zuzüglich Schonmodus. Für die Interaktion und die Bestätigung bleibt der normale Abstand aktiv.
 
-Bricht die Vorprüfung nach abgeschlossener Bewegung vor der Übergabe ab, fordert der Tracker die Freigabe der eigenen Reservierung an. Bei unbestätigten Aktionen gilt weiterhin die Schutzfrist. Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
+Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
 
 ## Türsuche
 
@@ -69,7 +69,7 @@ Ohne Menü oder AutoRetainer-Aktivität endet die Überwachung nach 15 Sekunden.
 
 1. In AutoRetainer MultiMode und automatisches Entsenden beim Öffnen des Werkstattpults (SubsAutoResend2) ausschalten und während des Tests ausgeschaltet lassen. Andere automatische Menüaktionen vorher deaktivieren.
 2. Unter **/sauto → Gilden** die Simulation einschalten. Im Overlay **/sus** bei der gewünschten Gilde **Wegtest starten** drücken. Ein zugeordneter Charakter, Teamfreigabe mit Migration 007, Lifestream und vnavmesh werden benötigt. Auch bei 0 bereiten Booten möglich.
-3. Der Wegtest reserviert die Gilde und wechselt bei Bedarf den Charakter. Er reist wirklich zur Werkstatt (mögliche Gil-Kosten), öffnet die U-Boot-Verwaltung, prüft die Liste und geht zurück. Kein einzelnes Boot wird ausgewählt. Anschließend öffnet er die Gildentruhe und endet. Truhe selbst schließen. Bei unklaren Menüs oder Abbruch offene Fenster selbst schließen. Notstopp mit /sauto stop.
+3. Der Wegtest wechselt bei Bedarf den Charakter. Er reist wirklich zur Werkstatt (mögliche Gil-Kosten), öffnet die U-Boot-Verwaltung, prüft die Liste und geht zurück. Kein einzelnes Boot wird ausgewählt. Anschließend öffnet er die Gildentruhe und endet. Truhe selbst schließen. Bei unklaren Menüs oder Abbruch offene Fenster selbst schließen. Notstopp mit /sauto stop.
 4. Für den normalen Betrieb Simulation ausschalten und die ursprüngliche AutoRetainer-Einstellung bei geschlossenem Pult wiederherstellen. Der Wegtest ändert diese Einstellung nicht.
 
 ## Einmal alles simulieren
@@ -119,7 +119,7 @@ Unter **Einlagerung einrichten** wählst du pro FC die Endzeilen der ersten drei
 ## Schutzfunktionen
 
 1. **Simulation** bietet einen Prüfbericht und im Overlay einen separaten Wegtest. Der normale Teamabgleich bleibt aktiv.
-2. **Gildenreservierung** gilt pro Team und FC für teilnehmende Clients ab 0.7.6. Vor dem ersten echten Auftrag muss die Teamleitung [Migration 007](Supabase/migrations/007_automation.sql) nach 006 einrichten. Ohne Bestätigung bleibt die Aktion gesperrt. Die Reservierung wird nach 50 Sekunden erneuert. Nach bereits 110 Sekunden ohne Verlängerung verliert der Client seine Freigabe. Die Serverfrist beträgt 150 Sekunden. Bei Erfolg, nach reiner Zielwahl oder nach bestätigter Ankunft am Pult vor der Übergabe fordert der Client die Freigabe an. Eine belegte FC beim Start zählt nicht als Fehlversuch. Nach Abbruch oder Absturz kann die Sperre bis zum Ablauf bestehen bleiben. Andere Teams, ältere Clients, externe Plugin-Aufträge und manuelle Zugriffe werden nicht blockiert.
+2. **Lokaler Doppelstartschutz** lässt pro Plugin nur einen Auftrag zu. Ab 0.7.30 entfällt die gildenweite Reservierung. Nach einem Abbruch gibt es keine Wartefrist der Datenbank. Vor dem Neustart laufende Bewegungen und AutoRetainer prüfen. Starts auf mehreren Rechnern selbst abstimmen. Notstopp und Fehlersperre bleiben aktiv.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
 4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
 5. **Inventarreserve** verlangt vor Pultöffnung mindestens fünf freie Plätze, einstellbar von 1 bis 140. Der tatsächliche Platzbedarf der Fahrt kann höher sein.

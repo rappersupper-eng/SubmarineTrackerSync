@@ -13,12 +13,14 @@ internal static class ProtectionTests
         Check(!path.Stalled(0,Vector3.Zero) && !path.Stalled(7999,new(0.1f,0,0)) &&
             path.Stalled(8000,Vector3.Zero),"stationary");
         Check(!path.Stalled(8001,Vector3.One) && !path.Stalled(16000,Vector3.One),"progress");
-        var lease=new LeaseWindow();
-        Check(!lease.Valid(0) && !lease.Accept(0,30000),"late start");
-        Check(lease.Accept(10,100) && lease.Valid(110009) && !lease.Valid(110010),"expiry");
-        Check(!lease.Accept(105000,110010),"late renewal");
-        lease=new();
-        Check(lease.Accept(0,100) && lease.Accept(50000,51000) && lease.Valid(150000),"renew");
+        var localRound=new LocalRound();
+        var otherClient=new LocalRound();
+        Check(!localRound.Active && !localRound.Begin(0) && !localRound.Matches(0),"no unassigned round");
+        Check(localRound.Begin(42) && !localRound.Begin(42) && !localRound.Begin(43),"no local overlap");
+        Check(localRound.Matches(42) && !localRound.Matches(43) && otherClient.Begin(42),"independent clients");
+        localRound.End();
+        Check(!localRound.Active && localRound.Begin(42) && otherClient.Matches(42),"immediate restart");
+        Console.WriteLine("Local round: same FC on independent clients, immediate restart, local guard OK");
         var v=new VisitEvidence();
         for(int i=0;i<6;i++)
         {
@@ -57,6 +59,6 @@ internal static class ProtectionTests
             Check((move?.Quantity??0)==(old==0?added:0),"preserve mixed stack");
             cases++;
         }
-        Console.WriteLine($"Protection OK: {cases} stack cases, quality, expiry, tabs, walking");
+        Console.WriteLine($"Protection OK: {cases} stack cases, quality, local rounds, tabs, walking");
     }
 }

@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.30** · Keine serverseitige FC-Reservierung. Der lokale Doppelstartschutz bleibt aktiv. Auf mehreren Rechnern die Aufträge für dieselbe FC abstimmen.
+
 **0.7.29** · Geprüfte lokale Gartenwege über vnavmesh mit seitlichen Zielpunkten bei blockiertem Türvorplatz.
 
 **0.7.28** · Direkte Übergabe am Pult an AutoRetainer ohne Boots- und Timerabgleich. Kürzere Wartezeit nach der Türzielwahl. [Ablauf](AUTOMATISIERUNG.md#pultfreigabe-und-anreise)

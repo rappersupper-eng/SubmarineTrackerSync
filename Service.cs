@@ -4,11 +4,6 @@ internal sealed class Service(string path, string project, string key, string co
 {
     private readonly TeamApi api=new(project,key,code,token);
     internal TeamPacing Pacing=>api.Pacing;
-    internal async Task<string> Lease(string action,ulong fc,string ticket)
-    {
-        try { return (await api.Send(action,fc,payload:new {Ticket=ticket}).ConfigureAwait(false)).Status; }
-        catch(Exception) { return "failed"; }
-    }
     private TeamAccess access=new();
     private Dictionary<ulong,Group>? last;
     private Dictionary<string,string> members=new();

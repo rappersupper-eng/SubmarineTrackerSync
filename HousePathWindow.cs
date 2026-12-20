@@ -26,8 +26,6 @@ public sealed partial class Plugin
         run.Cancel?.Dispose();
         run.Cancel=null;
         run.Path=null;
-        if(run.Exterior!=null && !run.Walking && !travelOwnsRequest && !run.DoorOpened)
-            reservation?.Window.Settled(true);
         if(HouseApproach.Retry(run.Exterior!=null,run.SearchCount,canRetry))
         {
             safety.Note(reason+" • alternativen Zugang nach Sicherheitspause prüfen");

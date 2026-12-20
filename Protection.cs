@@ -60,35 +60,19 @@ internal sealed class LootGuard
     }
 }
 
-internal sealed class LeaseWindow
+// Local only. One round per plugin instance, still bound to the selected FC.
+internal sealed class LocalRound
 {
-    // A target selection is local. Never release an interrupted external operation early.
-    private bool dispatched,handoff;
-    // Confirmed quiet checkpoint after travel and walking, before dispatch to AutoRetainer.
-    internal void Settled(bool idle)
+    private ulong company;
+    internal bool Active=>company!=0;
+    internal bool Begin(ulong fc)
     {
-        if(idle && !handoff) dispatched=false;
-    }
-    internal void Record(AutomationAction action)
-    {
-        if(action!=AutomationAction.Zielwahl) dispatched=true;
-        if(action is AutomationAction.Werkstattpult or AutomationAction.Testpult or AutomationAction.Testtruhe
-            or AutomationAction.Gildentruhe or AutomationAction.Einlagerung or AutomationAction.Fachwechsel
-            or AutomationAction.TruheSchließen) handoff=true;
-    }
-    internal bool CanRelease(bool completed)=>completed || !dispatched;
-    internal static bool OccupiedBeforeStart(string status,long deadline,int actions)=>
-        status=="busy" && deadline==0 && actions==0;
-    internal long RenewAt {get;private set;}
-    internal long Deadline {get;private set;}
-    internal bool Valid(long now)=>now>=0 && now<Deadline;
-    internal bool Accept(long sent,long now)
-    {
-        if(now<sent || now-sent>=30000 || Deadline!=0 && !Valid(now)) return false;
-        RenewAt=sent+50000;
-        Deadline=sent+110000;
+        if(Active || fc==0) return false;
+        company=fc;
         return true;
     }
+    internal bool Matches(ulong fc)=>Active && company==fc;
+    internal void End()=>company=0;
 }
 
 // An inventory container may remain loaded even if the player never visited the tab.

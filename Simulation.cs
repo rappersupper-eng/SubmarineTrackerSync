@@ -40,10 +40,11 @@ internal sealed class Simulation
         used=true;
         // Continue testing after a low configured limit, but flag that it would stop a real run.
         gate.Begin(0,seconds,AutomationSafety.MaxActions,gentle,ms);
-        Step("Reservierung und Ablauf der Freigabe",()=>{
-            var lease=new LeaseWindow();
-            Require(lease.Accept(0,100) && lease.Valid(100) && lease.Accept(50000,50200) &&
-                !lease.Valid(160000),"Sperrfrist prüfen");
+        Step("Lokaler Doppelstartschutz",()=>{
+            var local=new LocalRound();
+            Require(local.Begin(1) && !local.Begin(2) && local.Matches(1),"Doppelstart prüfen");
+            local.End();
+            Require(local.Begin(1),"Neustart prüfen");
         });
         Step("Charakterwechsel, Gildenhaus und Werkstatt",Travel);
         Step("Weg zum Pult und Stillstanderkennung",()=>{

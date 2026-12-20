@@ -47,7 +47,7 @@ public sealed partial class Plugin
             health.State(Environment.TickCount64,config.PollSeconds)!=SyncState.Connected))
         { travelNotice="Einlagerung • Anmeldung, Werkstatt und Teamabgleich prüfen."; return; }
         if(test && !VisitReady()) return;
-        if(AutomationRunning || safety.Running || safety.Locked || simulate!=test || !overlay ||
+        if(localRound.Active || AutomationRunning || safety.Running || safety.Locked || simulate!=test || !overlay ||
            test && (vessels || deposit || preLoginJob || arrivals.Pending) ||
            !RouteAllowed(fc,cid,test,inventory) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
                config.RoundLimit,config.GentleMode,config.GentleDelayMs))
@@ -67,7 +67,8 @@ public sealed partial class Plugin
         }
         measuredFc=fc;
         measuredCharacter=cid;
-        reservation=new(fc);
+        if(!localRound.Begin(fc))
+        { safety.Lock("Lokaler Auftrag bereits aktiv oder Gilde ungültig."); SaveSafety(); return; }
         withVessels=vessels;
         withDeposit=deposit;
         if(!test && (vessels || deposit))
@@ -265,13 +266,11 @@ public sealed partial class Plugin
     }
 
     private string TravelProgress(WorkshopTrip route)=>
-        reservation is {} r && r.Window.Deadline==0 ? "Start angenommen • warte auf Gildenreservierung" :
         panelRun?.Status??route.Status;
 
     private void DrawTrip(bool showStop=true)
     {
         if(showStop) DrawSafety();
-        if(reservation is {} r && r.Window.Deadline==0) Hint("Warte auf Gildenreservierung …");
         if(safety.Running)
             Line($"Aktionen {safety.Count}/{safety.Limit} • Mindestpause noch {safety.Delay(Environment.TickCount64)/1000d:F1} s");
         if (panelRun is {} run)

@@ -344,7 +344,6 @@ public sealed partial class Plugin
                 }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
-                if(run.GardenUsed && !travelOwnsRequest && !moving) reservation?.Window.Settled(true);
                 if (!PanelReach.Close(distance)) { EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen."); return; }
                 if(run.Entrance)
                 {
@@ -467,8 +466,6 @@ public sealed partial class Plugin
                 return;
             }
             if(InventoryBusy()) { run.Status="Vor der Übergabe auf freies Inventar warten"; return; }
-            reservation?.Window.Settled(!run.Walking && !run.StreamMoving && run.Cancel==null &&
-                !travelOwnsRequest && !ChestShown() && !YesNoVisible() && !busy && !moving);
             run.Status="AutoRetainer • Charakterdaten abrufen";
             var snapshot=Snapshot(route);
             run.Status="AutoRetainer • Pultoptionen, Inventarplan und freie Plätze prüfen";
