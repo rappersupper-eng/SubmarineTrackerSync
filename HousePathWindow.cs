@@ -97,20 +97,24 @@ public sealed partial class Plugin
     {
         if(safety.Delay(now)>0 || InventoryBusy() || AnimationBlocked()) return;
         if(run.Exterior is not {} plot || (!plot.IsDoor(destination) && run.RawPlot?.IsDoor(destination)!=true) || run.GardenUsed ||
-           !pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").HasAction ||
-           !pi.GetIpcSubscriber<object>("Lifestream.Abort").HasAction ||
-           !pi.GetIpcSubscriber<bool>("Lifestream.IsBusy").HasFunction)
-        { EndPanel("Gartenweg • Ziel oder Lifestream-Steuerung nicht bestätigt."); return; }
+           automationRead.Loaded("vnavmesh")!=true || !automationRead.Flag("vnavmesh.Nav.IsReady") ||
+           !pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").HasAction ||
+           !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
+        { EndPanel("Gartenweg • Ziel oder vnavmesh-Steuerung nicht bestätigt."); return; }
+        if(SelectVisible() || YesNoVisible() || ChestShown())
+        { EndPanel("Gartenweg • offenes Menü vor Bewegung schließen."); return; }
         var path=GardenRoute.Plan(player,destination,GroundHeight,ClearLine,out string reason);
         if(path==null) { EndPanel($"Gartenweg • {reason}. Bitte FC-Hausweg in Lifestream speichern."); return; }
+        if(HouseApproach.Check(path,destination) is {} problem)
+        { EndPanel("Gartenweg • "+problem); return; }
         if(!Permit(AutomationAction.Bewegung)) return;
         run.GardenPending=false;
         run.GardenUsed=true;
-        run.Approach=null;
+        run.Approach=destination;
         run.Progress=new();
-        DoorState(run,path.Count==1?"Lifestream • geprüfter direkter Gartenweg":"Lifestream • Gartenweg mit Zwischenpunkt");
-        run.StreamMoving=true;
-        pi.GetIpcSubscriber<List<Vector3>,object>("Lifestream.Move").InvokeAction(path);
-        if(!IsTravelBusy()) EndPanel("Lifestream hat den Gartenweg nicht bestätigt.");
+        run.Walking=true;
+        DoorState(run,$"Gartenweg • vnavmesh direkt • {path.Count} Wegpunkte • Zielabstand {Vector3.Distance(path[^1],destination):F1} m");
+        // Use the exact collision-checked points, without requesting another mesh path or a second navigator.
+        pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(path,false);
     }
 }

@@ -146,15 +146,11 @@ public sealed partial class Plugin
                 {
                     if(IsTravelBusy())
                     {
-                        if(run.GardenUsed && (YesNoVisible() || automationRead.Flag("AutoRetainer.PluginState.IsBusy") ||
-                            automationRead.Flag("vnavmesh.Path.IsRunning") || CharacterOccupied()))
-                        { EndPanel("Gartenweg durch andere Aktion unterbrochen."); return; }
                         if(objects.LocalPlayer is {} actor && run.Progress.Stalled(now,actor.Position))
                             EndPanel("Lifestream • acht Sekunden ohne Fortschritt.");
                         return;
                     }
                     run.StreamMoving=false;
-                    if(run.GardenUsed && !travelOwnsRequest) reservation?.Window.Settled(true);
                     run.Approach=null;
                     run.Progress=new();
                     DoorState(run,run.Exterior!=null?"FC-Hausweg beendet • Haustür prüfen":"Innenweg beendet • Werkstatteingang erneut prüfen");
@@ -263,7 +259,13 @@ public sealed partial class Plugin
                 }
                 if(ChestShown()) { EndPanel("Bitte die bereits geöffnete Truhe prüfen."); return; }
             }
-            if (busy || CharacterOccupied())
+            if(run.GardenUsed && run.Walking)
+            {
+                if(busy) { EndPanel("Gartenweg • AutoRetainer aktiv."); return; }
+                if(CharacterOccupied()) { EndPanel("Gartenweg • Charakter beschäftigt."); return; }
+                if(YesNoVisible() || SelectVisible() || ChestShown()) { EndPanel("Gartenweg • Menü geöffnet."); return; }
+            }
+            else if (busy || CharacterOccupied())
             { EndPanel("Charakter oder AutoRetainer bereits beschäftigt."); return; }
 
             if (objects.LocalPlayer is not {} player) return;
@@ -342,6 +344,7 @@ public sealed partial class Plugin
                 }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
+                if(run.GardenUsed && !travelOwnsRequest && !moving) reservation?.Window.Settled(true);
                 if (!PanelReach.Close(distance)) { EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen."); return; }
                 if(run.Entrance)
                 {

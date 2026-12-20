@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.28
+# Automatisierungszentrale · Version 0.7.29
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -25,7 +25,7 @@ Der Verlauf zeigt die horizontale Entfernung und den Höhenunterschied zur Grund
 
 ## Gartenweg
 
-Liefert vnavmesh nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke und bei Bedarf zwei seitliche Varianten auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. Lifestream erhält höchstens einen Bewegungsauftrag für diesen Gartenweg. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
+Liefert vnavmesh nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke, zwei Wege mit Zwischenpunkt und bei Bedarf zwei seitliche Zielpunkte auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. vnavmesh erhält für den lokalen Gartenweg höchstens einen Bewegungsauftrag mit den geprüften Punkten. Lifestream bleibt für die Anreise und gespeicherte Hauswege zuständig. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
 
 ## Weg zur Haustür
 

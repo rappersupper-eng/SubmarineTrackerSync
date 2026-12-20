@@ -181,6 +181,23 @@ internal static class WorkshopTests
             GardenRoute.Plan(yardStart,yard.Position,p=>float.NaN,(_,_)=>true,out _)==null &&
             GardenRoute.Plan(new(-10,1,1),yard.Position,p=>p.Y,(_,_)=>true,out _)==null,"no blind yard movement");
         Console.WriteLine("Garden OK: 15.1m, detour, missing floor, step, wall, invalid height and distance");
+        // Ward 29, plot 52: 11.6 m to the door with a 1.7 m rise. Rotate and mirror the obstructed landing.
+        var start52=new System.Numerics.Vector3(34,5,-12);
+        foreach(var axis52 in new[]{System.Numerics.Vector3.UnitX,System.Numerics.Vector3.UnitZ,-System.Numerics.Vector3.UnitX,-System.Numerics.Vector3.UnitZ})
+        foreach(int sign52 in new[]{-1,1})
+        {
+            var side52=new System.Numerics.Vector3(-axis52.Z,0,axis52.X);
+            var door52=start52+axis52*11.47f+System.Numerics.Vector3.UnitY*1.7f;
+            int probes52=0;
+            var route52=GardenRoute.Plan(start52,door52,p=>{
+                probes52++;
+                return start52.Y+System.Numerics.Vector3.Dot(p-start52,axis52)*0.15f;
+            },(_,b)=>System.Numerics.Vector3.Dot(b-start52,axis52)<8.7f ||
+                sign52*System.Numerics.Vector3.Dot(b-start52,side52)>0.8f,out _);
+            Check(route52 is {Count:1} && HouseApproach.Check(route52,door52)==null &&
+                sign52*System.Numerics.Vector3.Dot(route52[0]-start52,side52)>1 && probes52<=100,"plot 52 side landing");
+        }
+        Console.WriteLine("Plot 52: rotated and mirrored uphill landings OK");
         // 12 horizontal and 6 vertical give 13.4 m in the previous 3D log.
         var elevated=yard with {Position=new(13,7,1)};
         Check(GardenRoute.Plan(player,elevated.Position,p=>p.Y,(_,_)=>true,out var heightError)==null &&
