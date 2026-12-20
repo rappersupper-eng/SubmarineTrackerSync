@@ -49,17 +49,17 @@ internal static class WorkshopTests
         Check(cold.Tick(3,lobby)==TravelStep.Wait && cold.Tick(4,at with {Busy=true})==TravelStep.Wait,"no duplicate login");
         Check(cold.Tick(5,at)==TravelStep.Refresh && cold.Tick(6,at with {Verified=false})==TravelStep.Wait,"invalidate title poll");
         Check(cold.Tick(7,at)==TravelStep.Travel,"verified destination");
-        foreach(var denied in new[]{at,lobby with {Busy=true},lobby with {Loading=true},lobby with {Authorized=false},lobby with {Occupied=true}})
+        foreach(var deniedFrame in new[]{at,lobby with {Busy=true},lobby with {Loading=true},lobby with {Authorized=false},lobby with {Occupied=true}})
         {
             var refused=New(0);
-            Check(refused.Tick(1,denied)==TravelStep.Wait && !refused.Running,"title changed or unavailable");
+            Check(refused.Tick(1,deniedFrame)==TravelStep.Wait && !refused.Running,"title changed or unavailable");
         }
         var mismatched=New(0);
         mismatched.Tick(1,lobby);
         Check(mismatched.Tick(2,at with {Character=77})==TravelStep.Wait && !mismatched.Running,"wrong title login");
-        var late=New(0);
-        late.Tick(1,lobby);
-        Check(late.Tick(180001,lobby)==TravelStep.Wait && !late.Running,"login timeout");
+        var titleTimeout=New(0);
+        titleTimeout.Tick(1,lobby);
+        Check(titleTimeout.Tick(180001,lobby)==TravelStep.Wait && !titleTimeout.Running,"login timeout");
         var revoked=New(0);
         revoked.Tick(1,lobby);
         revoked.Tick(2,at);
