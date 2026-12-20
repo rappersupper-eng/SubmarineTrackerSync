@@ -4,6 +4,10 @@ internal sealed record CompanyBuff(uint Id,string Name,long End);
 
 internal static class CompanyActionClock
 {
+    internal static string Normalize(string label) =>
+        string.Join(" ",label.Replace("\u200B","").Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries))
+            .Replace("Ⅲ","III").Replace("Ⅱ","II").Replace("Ⅰ","I");
+
     internal static string BaseName(string name) =>
         name.EndsWith(" III",StringComparison.Ordinal) ? name[..^4] :
         name.EndsWith(" II",StringComparison.Ordinal) ? name[..^3] :

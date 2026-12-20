@@ -53,6 +53,10 @@ public sealed partial class Plugin
     {
         static string Percent(double n)=>n<0?"unbekannt":$"{n:F1} %";
         if(highLoad.Active) Tint(new(1,.62f,.22f,1),"Hohe Last • CPU, Speicher oder Plugin-Laufzeit prüfen");
+        Heading("Gildenbuffs");
+        Hint(buffDiagnostic);
+        Hint(buffLastWindow);
+        Hint(buffTransfer);
         Heading("Lokale Leistung");
         Line($"Update • Ø {tickMeter.AverageMs:F3} ms • Spitze {tickMeter.MaxMs:F3} ms");
         Line($"Darstellung • Ø {drawMeter.AverageMs:F3} ms • Spitze {drawMeter.MaxMs:F3} ms");

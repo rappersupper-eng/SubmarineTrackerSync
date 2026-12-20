@@ -1,5 +1,7 @@
 using SubmarineTrackerSync;
 {
+    Check(CompanyActionClock.Normalize("  Kampfroutine-Bonus\u00a0Ⅱ ")=="Kampfroutine-Bonus II","command label spacing");
+    Check(CompanyActionClock.Normalize("Name\u200B   III")=="Name III","command label zero width");
     string[] effects=["Längere Nahrungseffekte","Kampfroutine-Bonus"];
     (uint,string)[] rows=[(31,"Kampfroutine-Bonus II"),(43,"Längere Nahrungseffekte II")];
     var pair=CompanyActionClock.Read(1000,effects,rows,[7200,6100])!;
