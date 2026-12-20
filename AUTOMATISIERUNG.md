@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.31
+# Automatisierungszentrale · Version 0.7.32
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -24,6 +24,8 @@ Für eine bereits abgeschlossene Runde bleibe mit dem zugeordneten Charakter in 
 Der Verlauf zeigt die horizontale Entfernung und den Höhenunterschied zur Grundstücksmarkierung getrennt. Weicht die Markierung um mehr als 4 m von der Spielerhöhe ab und liegt sie horizontal höchstens 22 m entfernt, sucht der Tracker vor dem Eingang nach dem Boden. Fehlt dort ein Treffer, dient die Spielerhöhe nur als Ausgangswert für die Wegsuche. Die Wegprüfung bleibt aktiv. Die ursprüngliche Markierung dient weiter der Grundstückskontrolle. Für die Interaktion zählen die echte Position der erkannten Tür, höchstens 3,5 m Abstand und das bestätigte eigene Gildengrundstück.
 
 ## Gartenweg
+
+Außerhalb des eigenen Grundstücks wird bei einer bestätigten Markierung über 22 m horizontaler Distanz einmal der FC-Teleport gewählt. Im eigenen Garten oder nach dieser Reise kann bei 22 bis 38 m ein einzelner bodengeprüfter Zwischenpunkt helfen. Anschließend wird die Tür neu gesucht. Ohne eindeutige Zuordnung wird kein Dialog bestätigt.
 
 Liefert vnavmesh nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke, zwei Wege mit Zwischenpunkt und bei Bedarf zwei seitliche Zielpunkte auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. vnavmesh erhält für den lokalen Gartenweg höchstens einen Bewegungsauftrag mit den geprüften Punkten. Lifestream bleibt für die Anreise und gespeicherte Hauswege zuständig. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
 
@@ -51,7 +53,7 @@ Wenn der Eingang im Haus fehlt oder vnavmesh noch keine Navigationsdaten hat, pr
 
 ## Start vor dem Gildenhaus
 
-Auf dem eigenen FC-Grundstück oder bis 65 Spielmeter von seiner Haustür entfernt startet der normale Auftrag oder Wegtest direkt zu Fuß. Dazu müssen Welt, Wohngebiet, Bezirk, Grundstück und die Position der Haustür erkennbar sein. Bei unklarer Zuordnung erfolgt kein Teleport aus dem Wohngebiet.
+Auf dem eigenen FC-Grundstück oder horizontal bis 22 Spielmeter von seiner bestätigten Haustür entfernt startet der normale Auftrag oder Wegtest direkt zu Fuß. Dazu müssen Welt, Wohngebiet, Bezirk, Grundstück und die Position der Haustür erkennbar sein. Bei unklarer Zuordnung erfolgt kein Teleport aus dem Wohngebiet.
 
 Endet Lifestream nach der Anreise vor dem Gildenhaus, kann der Tracker nach zwei Sekunden ohne aktiven Reiseauftrag mit vnavmesh weiterlaufen. Die Haustür muss am Eingang des eigenen Grundstücks liegen und die Nachfrage muss zum Hauseintritt passen. Im Haus wird die Zuordnung vor dem Weg zur Werkstatt erneut geprüft. Bei Abbruch gibt es keinen automatischen Neustart.
 
@@ -176,6 +178,8 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 **Das Pult wird einmal geöffnet.** Nach erkannter AutoRetainer-Aktivität wartet der Tracker bis zu fünf Minuten auf das Ende. AutoRetainer, Menüs, Charakter und Inventar müssen fünf Sekunden durchgehend frei sein. Jede neue Aktivität setzt diese Wartezeit zurück. Danach folgt bei erteilter Freigabe die Einlagerung. Der Verlauf zählt beendete AutoRetainer-Abläufe. Der Leerlauf bestätigt keine einzelne Entsendung. Ergebnisse in AutoRetainer prüfen.
 
 ## Verkaufsgegenstände einlagern
+
+Öffnet sich beim Verschieben ein Mengendialog, prüft das Plugin die Zuordnung zur Truhe, das aktive Fach, die Bestände und die geplante Menge. Die Bestätigung erfolgt höchstens einmal. Erst wenn beide Bestände die Verschiebung stabil bestätigen, wird weiter eingelagert. Bei einer Sperre zuerst Inventar und Zielfach prüfen. Den alten Dialog abbrechen, bevor du die Sperre manuell freigibst.
 
 1. Aktiviere unter **Gilden** die Freigabe für die gewünschte FC und prüfe unter **Einlagerung einrichten** jede Zuordnung. Die Einstellungen werden lokal pro FC gespeichert. Andere Mitglieder übernehmen sie nicht.
 2. **Auto** sucht in den zugänglichen Fächern zuerst gleichartige Stapel und dann freie Plätze. **Fach 1** bis **Fach 5** binden das Item an genau ein Fach. **Behalten** schließt das Item aus. HQ und NQ bleiben getrennt. Bei Platzmangel in einem festen Fach bleibt der Rest im Inventar.

@@ -159,7 +159,7 @@ public sealed partial class Plugin
                 live && InsideHousing());
             if(route.CheckPlot && live && !busy && !frame.Loading && frame.Company==route.Fc &&
                 cid==route.Target.CID && WorkshopTrip.District(frame.Zone) && !frame.Inside)
-                frame=frame with { Plot=TravelDistance() };
+                frame=frame with { Plot=TravelDistance(route.Phase==TravelPhase.Workshop) };
             if(inventory && (loading || !live || cid!=route.Target.CID || frame.Company!=route.Fc ||
                 !WorkshopTrip.IsWorkshop(frame.Zone) || busy || frame.Occupied))
             { CancelTrip("Truhenauftrag • Werkstatt verlassen oder Charakter beschäftigt."); return; }

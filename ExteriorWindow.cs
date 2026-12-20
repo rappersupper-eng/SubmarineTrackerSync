@@ -35,9 +35,11 @@ public sealed partial class Plugin
     private Vector3? gatePoint;
     private long nextGateRead;
 
-    private unsafe PlotProximity TravelDistance()
+    private unsafe PlotProximity TravelDistance(bool arrived=false)
     {
         var result=LocatePlot(out var door);
+        if(result==PlotProximity.Near && objects.LocalPlayer is {} local)
+            return HouseApproach.TravelChoice(result,OnOwnPlot(door),arrived,HouseApproach.Horizontal(local.Position,door.Position));
         if(result!=PlotProximity.Unknown || door.Id==0 || door.Position!=default ||
             objects.LocalPlayer is not {} player) return result;
         HouseId id=door.Id;

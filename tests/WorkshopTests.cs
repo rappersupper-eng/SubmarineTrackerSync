@@ -144,6 +144,23 @@ internal static class WorkshopTests
         saved.IsPrivate=true;
         Check(!saved.Fits(12,340,yard,player),"private route blocked");
         Console.WriteLine("Approach OK: area 340 ward 1 plot 16, mesh projection, alternatives, fallback");
+        var far16=yard with {Position=new(29,9.2f,1)};
+        var range16=HouseApproach.Horizontal(player,far16.Position);
+        var choice16=HouseApproach.TravelChoice(PlotProximity.Near,false,false,range16);
+        var trip16=New();
+        var frame16=at with {Zone=340,Plot=choice16};
+        Check(choice16==PlotProximity.Far && trip16.Tick(0,frame16)==TravelStep.Travel,"28 m outside plot 16");
+        var arrived16=frame16 with {Plot=HouseApproach.TravelChoice(PlotProximity.Near,false,true,range16)};
+        Check(trip16.Tick(5000,arrived16)==TravelStep.Wait && trip16.Tick(7500,arrived16)==TravelStep.FrontDoor,"no repeat teleport");
+        Check(HouseApproach.TravelChoice(PlotProximity.Near,true,false,range16)==PlotProximity.Near &&
+              HouseApproach.TravelChoice(PlotProximity.Near,false,false,22)==PlotProximity.Near &&
+              HouseApproach.TravelChoice(PlotProximity.Near,false,false,11.9f)==PlotProximity.Near &&
+              HouseApproach.TravelChoice(PlotProximity.Unknown,false,false,28)==PlotProximity.Unknown,"near and unknown");
+        var leg16=GardenRoute.FirstLeg(player,far16.Position,p=>p.Y,(_,_)=>true,out _);
+        Check(leg16 is {Count:1} && leg16[0].Y==player.Y && HouseApproach.Horizontal(leg16[0],far16.Position)<=13 &&
+            GardenRoute.FirstLeg(player,far16.Position,p=>null,(_,_)=>true,out _)==null &&
+            GardenRoute.FirstLeg(player,far16.Position,p=>p.Y,(_,_)=>false,out _)==null,"plot 16 verified leg");
+        Console.WriteLine("Plot 16 OK: 28 m, 8.2 m marker, once only, verified leg");
         var yardStart=new System.Numerics.Vector3(4.9f,1,1);
         var straight=GardenRoute.Plan(yardStart,yard.Position,p=>p.Y,(_,_)=>true,out _);
         Check(straight?.Count==1 && PanelReach.Close(System.Numerics.Vector3.Distance(straight[0],yard.Position)),"15.1m yard");

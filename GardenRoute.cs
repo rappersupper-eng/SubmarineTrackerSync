@@ -34,6 +34,24 @@ internal static class GardenRoute
         return null;
     }
 
+    // Never use the vertical coordinate of a distant housing marker for walking.
+    internal static List<Vector3>? FirstLeg(Vector3 start,Vector3 door,Func<Vector3,float?> floor,
+        Func<Vector3,Vector3,bool> clear,out string reason)
+    {
+        reason="Außerhalb des geprüften Zwischenbereichs";
+        if(!HouseApproach.Valid(start) || !HouseApproach.Valid(door)) return null;
+        float range=HouseApproach.Horizontal(start,door);
+        if(range<=HouseApproach.LocalRadius || range>38) return null;
+        var toward=door-start;
+        toward.Y=0;
+        var end=start+toward*(MathF.Min(18,range-12)/range);
+        var path=new List<Vector3>(1);
+        var point=start;
+        if(!Segment(ref point,end,floor,clear,path,out reason)) return null;
+        if(MathF.Abs(point.Y-start.Y)>4) { reason="Höhenunterschied der Teilstrecke über 4 m"; return null; }
+        return path;
+    }
+
     private static bool Segment(ref Vector3 point,Vector3 to,Func<Vector3,float?> floor,
         Func<Vector3,Vector3,bool> clear,List<Vector3> route,out string reason)
     {

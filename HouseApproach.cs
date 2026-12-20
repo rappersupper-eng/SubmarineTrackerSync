@@ -5,6 +5,13 @@ namespace SubmarineTrackerSync;
 internal static class HouseApproach
 {
     internal const int MaxQueries=3;
+    internal const float LocalRadius=22;
+    internal static PlotProximity TravelChoice(PlotProximity located,bool ownPlot,bool arrived,float horizontal)
+    {
+        if(located!=PlotProximity.Near || ownPlot || arrived) return located;
+        if(!float.IsFinite(horizontal) || horizontal<0) return PlotProximity.Unknown;
+        return horizontal>LocalRadius ? PlotProximity.Far : PlotProximity.Near;
+    }
     internal static bool Valid(Vector3 p)=>float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);
     internal static float Horizontal(Vector3 a,Vector3 b)=>new Vector2(a.X-b.X,a.Z-b.Z).Length();
 
@@ -14,7 +21,7 @@ internal static class HouseApproach
     {
         source="Markierung";
         if(!Valid(player) || !Valid(raw.Position) || MathF.Abs(raw.Position.Y-player.Y)<=4 ||
-           Horizontal(player,raw.Position)>22) return raw;
+           Horizontal(player,raw.Position)>LocalRadius) return raw;
         var level=raw.Position with {Y=player.Y};
         var probe=Horizontal(player,level)<3.5f ? level : Candidate(player,level,0);
         float? height=floor(probe);

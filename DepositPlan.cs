@@ -107,6 +107,16 @@ internal sealed class DepositReceipt(DepositMove move)
 {
     internal DepositMove Move=>move;
     private long? matchedAt;
+    internal bool AmountSent {get;private set;}
+    internal static bool OwnedDialog(ushort chest,ushort parent,ushort host,ushort blocked,bool openedWithMove)=>
+        chest!=0 && (parent==chest || host==chest || blocked==chest ||
+            (openedWithMove && parent==0 && host==0 && blocked==0));
+    internal bool AllowsAmount(uint min,uint max,uint initial,int shown,Cell source,Cell target)=>
+        !AmountSent && !matchedAt.HasValue && source==move.Source && target==move.Target &&
+        move.Quantity>0 && move.Quantity<=source.Count && min==1 &&
+        (max==source.Count || max==move.Quantity) && move.Quantity<=max &&
+        initial>=min && initial<=max && shown==initial;
+    internal void MarkAmountSent()=>AmountSent=true;
     internal ReceiptState Observe(long now,Cell source,Cell target)
     {
         if(!move.Confirmed(source,target))

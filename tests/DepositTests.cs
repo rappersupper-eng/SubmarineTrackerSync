@@ -20,6 +20,24 @@ internal static class DepositTests
         Check(!first.Confirmed(new(a,21),new(a,90)) && !first.Confirmed(new(a,30),new(a,99)),"one side only");
         Check(!first.Confirmed(new(a,21),new(a,99,true)) && !first.Confirmed(new(a,21),new(b,99)),"wrong quality or id");
         Check(first.Confirmed(new(a,21),new(a,99)),"exact confirmation");
+        var amount4=new DepositMove(3,4,25,new(a,4),default,4);
+        var prompt4=new DepositReceipt(amount4);
+        Check(DepositReceipt.OwnedDialog(20,20,0,0,false) && DepositReceipt.OwnedDialog(20,0,0,0,true) &&
+              !DepositReceipt.OwnedDialog(20,0,0,0,false) && !DepositReceipt.OwnedDialog(20,99,0,0,true) &&
+              !DepositReceipt.OwnedDialog(0,0,0,0,true),"only own modal");
+        Check(prompt4.AllowsAmount(1,4,4,4,new(a,4),default) &&
+            !prompt4.AllowsAmount(1,4,4,3,new(a,4),default) &&
+            !prompt4.AllowsAmount(1,3,3,3,new(a,4),default) &&
+            !prompt4.AllowsAmount(1,4,4,4,new(a,4,true),default) &&
+            !prompt4.AllowsAmount(1,4,4,4,new(a,4),new(b,2)),"amount and identity");
+        prompt4.MarkAmountSent();
+        Check(!prompt4.AllowsAmount(1,4,4,4,new(a,4),default) &&
+            prompt4.Observe(100,default,default)==ReceiptState.Waiting &&
+            prompt4.Observe(200,default,new(a,4))==ReceiptState.Waiting &&
+            prompt4.Observe(650,default,new(a,4))==ReceiptState.Stable,"one callback and stable receipt");
+        Check(new DepositReceipt(first).AllowsAmount(1,30,30,30,first.Source,first.Target) &&
+            !WorkshopVisit.Allows(AutomationAction.MengeBestätigen),"partial fill and simulation guard");
+        Console.WriteLine("Chest amount OK: own dialog, four items, partial stack, single confirmation and both sides");
         var receipt=new DepositReceipt(first);
         Check(receipt.Observe(0,new(a,30),new(a,90))==ReceiptState.Waiting,"no change");
         Check(receipt.Observe(500,new(a,21),new(a,99))==ReceiptState.Waiting,"one matching read");

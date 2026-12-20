@@ -19,7 +19,8 @@ public sealed partial class Plugin
         internal bool Opened,Settling,Closing,Seen;
         internal DepositReceipt? Pending;
         internal int LastPage;
-        internal ushort Addon;
+        internal ushort Addon,OpenedNumeric,BoundNumeric;
+        internal long SentAt;
         internal int Selected;
         internal bool WaitingForInventory;
         internal readonly BagGuard Guard=new();
@@ -135,6 +136,54 @@ public sealed partial class Plugin
         return agent!=null && agent->IsAgentActive() && agent->IsAddonShown();
     }
 
+    // The quantity modal may block normal inventory polling. Handle it before InventoryBusy.
+    private unsafe bool QuantityDialog(long now,PanelRun run,Transfer t)
+    {
+        var manager=RaptureAtkUnitManager.Instance();
+        if(manager==null) return true;
+        var dialog=manager->GetAddonByName("InputNumeric");
+        if(dialog==null || !dialog->IsVisible)
+        {
+            if(t.Pending is { AmountSent:false } && t.BoundNumeric!=0)
+            { EndPanel("Mengendialog vor Bestätigung geschlossen. Bestände kontrollieren."); return true; }
+            return false;
+        }
+        if(t.Pending is not {} receipt)
+        { EndPanel("Offener Mengendialog vor der Einlagerung. Keine Bestätigung."); return true; }
+        if(receipt.AmountSent) return true;
+        if(!dialog->IsReady || dialog->Id==0) return true;
+        var chest=manager->GetAddonByName("FreeCompanyChest");
+        var agent=AgentFreeCompanyChest.Instance();
+        var move=receipt.Move;
+        if(chest==null || !chest->IsVisible || chest->Id!=t.Addon || agent==null ||
+           agent->GetAddonId()!=t.Addon || t.Selected!=move.Page || t.Requested!=0 ||
+           (t.BoundNumeric!=0 && t.BoundNumeric!=dialog->Id) ||
+           (t.BoundNumeric==0 && now-t.SentAt>4000) ||
+           !DepositReceipt.OwnedDialog(t.Addon,dialog->ParentId,dialog->HostId,dialog->BlockedParentId,t.OpenedNumeric==dialog->Id))
+        { EndPanel("Mengendialog nicht eindeutig der Truhe zugeordnet. Keine Bestätigung."); return true; }
+        t.BoundNumeric=dialog->Id;
+        var input=(AddonInputNumeric*)dialog;
+        if(input->OkButton==null || !input->OkButton->IsEnabled || input->NumericInput==null ||
+           dialog->AtkValues==null || dialog->AtkValuesCount<5) return true;
+        var tab=chest->GetComponentNodeById((uint)(9+move.Page));
+        var radio=tab==null?null:tab->AtkResNode.GetAsAtkComponentRadioButton();
+        if(radio==null || radio->OwnerNode!=tab || !radio->IsSelected || !ReadBags(t) || !ReadCells(ChestTab(move.Page),t.Scratch)) return true;
+        var values=dialog->AtkValues;
+        if(!t.Guard.Matches(t.Bags) || !t.Scratch.AsSpan().SequenceEqual(t.Pages[move.Page]) ||
+           !receipt.AllowsAmount(values[2].UInt,values[3].UInt,values[4].UInt,input->NumericInput->Value,
+               t.Bags[move.BagIndex],t.Scratch[move.Slot]) ||
+           DepositPlan.Next(t.Bags,t.Pages,t.Rules,t.Limits,t.Loot)!=move)
+        { EndPanel("Mengendialog • Menge, Fach oder Bestand geändert. Keine Bestätigung."); return true; }
+        run.Status=$"Gildentruhe • {move.Quantity} Stück bestätigen";
+        if(!Permit(AutomationAction.MengeBestätigen)) return true;
+        receipt.MarkAmountSent();
+        t.Timeout=now+12000;
+        t.WaitUntil=now+500;
+        safety.Note($"Fach {move.Page} • {move.Quantity} Stück angefordert • warte auf beide Bestände");
+        dialog->FireCallbackInt(move.Quantity);
+        return true;
+    }
+
     private unsafe void TransferTick(long now,WorkshopTrip route,PanelRun run,Transfer t)
     {
         if(now>t.Timeout) { EndPanel("Zeitlimit bei der Einlagerung. Fachrechte und Bestände kontrollieren."); return; }
@@ -152,6 +201,7 @@ public sealed partial class Plugin
             return;
         }
         t.Seen=true;
+        if(QuantityDialog(now,run,t)) return;
         if(InventoryBusy())
         {
             if(!t.WaitingForInventory) safety.Note("Offene Inventaraktion • warten");
@@ -275,9 +325,13 @@ public sealed partial class Plugin
         if(health.State(now,config.PollSeconds)!=SyncState.Connected || arrivals.Pending) return;
         if(!Permit(AutomationAction.Einlagerung)) return;
         t.Pending=new(next);
-        t.Timeout=now+12000;
+        t.SentAt=now;
+        t.OpenedNumeric=t.BoundNumeric=0;
+        t.Timeout=now+18000;
         t.WaitUntil=now+500;
         agent->MoveItemInChest((InventoryType)(next.BagIndex/35),(uint)(next.BagIndex%35),
             ChestTab(next.Page),(uint)next.Slot);
+        var numeric=ui->GetAddonByName("InputNumeric");
+        if(numeric!=null && numeric->IsVisible) t.OpenedNumeric=numeric->Id;
     }
 }

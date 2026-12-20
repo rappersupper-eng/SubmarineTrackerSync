@@ -24,7 +24,7 @@ public sealed partial class Plugin
         internal bool StreamMoving,IndoorTried,ApproachOnly;
         internal Vector3? Approach;
         internal int SearchCount;
-        internal bool SavedTried,GardenPending,GardenUsed;
+        internal bool SavedTried,GardenPending,GardenUsed,LegActive,LegTried;
         internal EstatePath? SavedPath;
         internal readonly long DoorLoadUntil=now+2500;
         internal nint Panel;
@@ -337,13 +337,25 @@ public sealed partial class Plugin
             }
             if (run.Walking)
             {
-                if (moving && distance>3.0f)
+                if (moving && distance>(run.LegActive?0.8f:3.0f))
                 {
                     if(run.Progress.Stalled(now,player.Position)) EndPanel("Acht Sekunden ohne Bewegung. Weg prüfen.");
                     return;
                 }
                 if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
                 run.Walking=false;
+                if(run.LegActive)
+                {
+                    if(run.RawPlot is not {} raw || HouseApproach.Horizontal(player.Position,raw.Position)>HouseApproach.LocalRadius)
+                    { EndPanel("Zwischenpunkt nicht erreicht. Hausweg prüfen."); return; }
+                    run.Exterior=HouseApproach.ApproachMarker(raw,player.Position,EntranceGround,out var source);
+                    run.LegActive=run.GardenUsed=run.ApproachOnly=false;
+                    run.Approach=null;
+                    run.SearchCount=0;
+                    run.Progress=new();
+                    DoorState(run,$"Zwischenpunkt erreicht • Zielhöhe aus {source} • Haustür neu prüfen");
+                    return;
+                }
                 if (!PanelReach.Close(distance)) { EndPanel($"Weg endet bei {distance:F1} m • näher ans Ziel gehen."); return; }
                 if(run.Entrance)
                 {

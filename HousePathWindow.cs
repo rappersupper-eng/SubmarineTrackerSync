@@ -101,17 +101,23 @@ public sealed partial class Plugin
         { EndPanel("Gartenweg • Ziel oder vnavmesh-Steuerung nicht bestätigt."); return; }
         if(SelectVisible() || YesNoVisible() || ChestShown())
         { EndPanel("Gartenweg • offenes Menü vor Bewegung schließen."); return; }
-        var path=GardenRoute.Plan(player,destination,GroundHeight,ClearLine,out string reason);
+        bool staging=HouseApproach.Horizontal(player,destination)>HouseApproach.LocalRadius;
+        string reason;
+        var path=staging ? GardenRoute.FirstLeg(player,destination,GroundHeight,ClearLine,out reason)
+                         : GardenRoute.Plan(player,destination,GroundHeight,ClearLine,out reason);
         if(path==null) { EndPanel($"Gartenweg • {reason}. Bitte FC-Hausweg in Lifestream speichern."); return; }
-        if(HouseApproach.Check(path,destination) is {} problem)
+        if(staging && run.LegTried) { EndPanel("Gartenweg • Zwischenpunkt bereits angefahren."); return; }
+        if(!staging && HouseApproach.Check(path,destination) is {} problem)
         { EndPanel("Gartenweg • "+problem); return; }
         if(!Permit(AutomationAction.Bewegung)) return;
         run.GardenPending=false;
         run.GardenUsed=true;
-        run.Approach=destination;
+        run.LegActive=staging;
+        run.LegTried|=staging;
+        run.Approach=staging?path[^1]:destination;
         run.Progress=new();
         run.Walking=true;
-        DoorState(run,$"Gartenweg • vnavmesh direkt • {path.Count} Wegpunkte • Zielabstand {Vector3.Distance(path[^1],destination):F1} m");
+        DoorState(run,staging?"Gartenweg • geprüfter Zwischenpunkt, danach Tür neu suchen":$"Gartenweg • vnavmesh direkt • {path.Count} Wegpunkte • Zielabstand {Vector3.Distance(path[^1],destination):F1} m");
         // Use the exact collision-checked points, without requesting another mesh path or a second navigator.
         pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(path,false);
     }

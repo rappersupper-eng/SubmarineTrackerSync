@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.32** · Teleportentscheidung anhand des horizontalen Abstands zur FC-Tür. Eigene Mengendialoge bei Einlagerungen werden einmal mit der geplanten Stückzahl bestätigt.
+
 **0.7.31** · Kürzere Pausen nach lokaler Wegsuche und Zielwahl. Im Schonmodus ist der Mindestabstand ab 250 ms einstellbar. Vorhandene Werte bleiben erhalten.
 
 **0.7.30** · Keine serverseitige FC-Reservierung. Der lokale Doppelstartschutz bleibt aktiv. Auf mehreren Rechnern die Aufträge für dieselbe FC abstimmen.
