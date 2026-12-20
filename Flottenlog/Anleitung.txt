@@ -43,7 +43,8 @@ Nach Migration 013 unter Einstellungen die Überwachung pro FC aktivieren
 (Leitung oder Offizier). Die Auswahl gilt für das Team. Anzeige, Ton,
 Vorwarnung (5–120 Minuten), Ablauf und freie Plätze gelten für diesen PC.
 Der Ton verwendet die eingestellte WAV-Datei oder den Systemton.
-Das Plugin erfasst die Statuswerte des eingeloggten Mitglieds auf der
-Heimatwelt außerhalb von Inhalten. Für andere FCs ist ein entsprechend
+Auf der Heimatwelt außerhalb von Inhalten die aktiven Kommandos im
+Gesellschaftsfenster mindestens zehn Sekunden anzeigen. Bei einem Wechsel
+der Kommandos erneut öffnen. Das Plugin liest Namen und Kommandotimer. Für andere FCs ist ein entsprechend
 verbundenes Mitglied nötig. Nach 15 Minuten ohne Bestätigung erscheint
 „Veraltet“. Bei fehlenden oder veralteten Daten bleiben Warnungen aus.

@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.45 · Gildenkommandos** · Auf der Heimatwelt außerhalb von Inhalten die aktiven Kommandos im Gesellschaftsfenster zur Erfassung mindestens zehn Sekunden geöffnet lassen. Nach einem Wechsel der Kommandos erneut öffnen. Die Restzeit stammt aus dem Kommandotimer. Flottenlog 1.0.11 bleibt kompatibel.
+
 **0.7.44 · Flottenlog 1.0.11** · Beim Aktivieren und Ausschalten der Gildenbuffs übermittelt Flottenlog jetzt die Sitzungskennung. · Nach 012 die [Migration 013](Supabase/migrations/013_company_buffs.sql) einspielen. In Flottenlog unter Einstellungen einzelne FCs für das Team aktivieren. Nur die Windows-App zeigt Gildenbuffs und meldet freie Plätze oder Abläufe. [Anleitung](Flottenlog/Anleitung.txt)
 
 **0.7.42 · Einmaleinladungen** · [Migration 011](Supabase/migrations/011_one_time_invites.sql) nach 010 und danach [Migration 012](Supabase/migrations/012_copy_invites.sql) anwenden. Voraussetzung sind aktive FC-Rechte und pgcrypto im Schema extensions. Windows-App 1.0.9 bleibt unverändert.

@@ -1,5 +1,20 @@
 using SubmarineTrackerSync;
 {
+    string[] effects=["Längere Nahrungseffekte","Kampfroutine-Bonus"];
+    (uint,string)[] rows=[(31,"Kampfroutine-Bonus II"),(43,"Längere Nahrungseffekte II")];
+    var pair=CompanyActionClock.Read(1000,effects,rows,[7200,6100])!;
+    Check(pair.Length==2 && pair[0].Name=="Kampfroutine-Bonus II" && pair[0].End==8200 &&
+        pair[1].Id==43 && pair[1].End==7100,"action rank and slot order independent of player statuses");
+    Check(CompanyActionClock.Matches(pair,CompanyActionClock.Read(1003,effects,rows,[7197,6097])!,1),"countdown");
+    Check(!CompanyActionClock.Matches(pair,CompanyActionClock.Read(1003,effects,rows,[7200,6100])!,1),"frozen timer");
+    Check(CompanyActionClock.Read(1000,effects,rows,[0,7200])==null &&
+        CompanyActionClock.Read(1000,effects,rows,[uint.MaxValue,7200])==null &&
+        CompanyActionClock.Read(1000,effects,[],[0,0])==null,"missing and invalid slots");
+    Check(CompanyActionClock.Read(1000,[],[],[0,0])?.Length==0,"confirmed empty");
+    foreach(var suffix in new[]{""," II"," III"})
+        Check(CompanyActionClock.Read(1000,["Test"],[(1u,"Test"+suffix)],[30,0])?[0].Name=="Test"+suffix,"rank and genuine final seconds");
+}
+{
     var ticketText = "STS2:abcdefghij:sb_publishable_0123456789:"+new string('A',64);
     Check(InviteCode.Parse(ticketText)?.Code==ticketText && InviteCode.Parse(" "+InviteCode.Prefix+ticketText+" ")?.Code==ticketText,"STS2 link and code");
     foreach(var badInvite in new[]{ticketText+"!",ticketText.Replace("STS2","STS1"),ticketText.Replace("abcdefghij","evil.example"),
