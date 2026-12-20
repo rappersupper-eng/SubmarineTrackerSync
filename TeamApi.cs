@@ -13,12 +13,18 @@ internal sealed class TeamApi(string project,string key,string code,string token
     internal async Task<Reply> Send(string action,ulong id=0,Group? group=null,string? name=null,object? payload=null,int? revision=null)
     {
         await serial.WaitAsync(stop.Token).ConfigureAwait(false);
-        try { return await Dispatch(action,id,group,name,payload,revision).ConfigureAwait(false); }
+        try { return await Dispatch<Reply>(action,id,group,name,payload,revision).ConfigureAwait(false); }
         finally { serial.Release(); }
     }
-    private async Task<Reply> Dispatch(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null,int? revision=null)
+    internal async Task<BuffReply> Buffs(ulong id,object? payload=null,int rev=0)
     {
-        var endpoint=action.StartsWith("pay_",StringComparison.Ordinal)?"stracker_pay":action is "layout" or "capacity" or "limits" or "inventory" or "capture_checked" ? "stracker_chest" : action=="condition"?"stracker_condition":"stracker_v2";
+        await serial.WaitAsync(stop.Token).ConfigureAwait(false);
+        try { return await Dispatch<BuffReply>(payload==null?"buff_read":"buff_capture",id,payload:payload,revision:rev).ConfigureAwait(false); }
+        finally { serial.Release(); }
+    }
+    private async Task<T> Dispatch<T>(string action, ulong id=0, Group? group=null,string? name=null,object? payload=null,int? revision=null) where T:class
+    {
+        var endpoint=action is "buff_read" or "buff_capture"?"stracker_buffs":action.StartsWith("pay_",StringComparison.Ordinal)?"stracker_pay":action is "layout" or "capacity" or "limits" or "inventory" or "capture_checked" ? "stracker_chest" : action=="condition"?"stracker_condition":"stracker_v2";
         using var req = new HttpRequestMessage(HttpMethod.Post,
             $"https://{project}.supabase.co/rest/v1/rpc/{endpoint}");
         req.Headers.Add("apikey",key);
@@ -55,7 +61,7 @@ internal sealed class TeamApi(string project,string key,string code,string token
             res.EnsureSuccessStatusCode();
         }
         Pacing.Observe(Environment.TickCount64-start);
-        return await res.Content.ReadFromJsonAsync<Reply>(cancellationToken:cancellation).ConfigureAwait(false) ?? throw new InvalidDataException();
+        return await res.Content.ReadFromJsonAsync<T>(cancellationToken:cancellation).ConfigureAwait(false) ?? throw new InvalidDataException();
     }
     public void Dispose()
     {

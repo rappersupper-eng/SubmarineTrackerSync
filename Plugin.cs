@@ -330,6 +330,7 @@ public sealed partial class Plugin : IDalamudPlugin
         }
         // Consume sync errors and permission changes before the next game action.
         SafetyTick(now);
+        PollCompanyBuffs(now,utc);
         if (inviteTask==null && job==null && HasName(config.Alias) && config.Code!="" &&
             (service?.Pacing.BlockedFor(now)??0)==0)
         {
