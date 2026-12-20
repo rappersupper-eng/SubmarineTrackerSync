@@ -20,6 +20,19 @@ internal static class PacingTests
             run.Lock("Notstopp");
             Check(run.Reserve(ms+1,AutomationAction.Bewegung,true)==SafetyDecision.Block,"Stop");
         }
+        Check(AutomationSafety.IntervalMs(7,true,0)==7000 && AutomationSafety.IntervalMs(7,false,250)==7000 &&
+            AutomationSafety.IntervalMs(2,true,12000)==10000,"Legacy interval, toggle and maximum");
+        foreach(int configured in new[]{1,250,375,500,999,1000,2000,10000})
+        {
+            var fast=new AutomationSafety();
+            int gap=Math.Max(250,configured)+100;
+            Check(fast.Begin(0,2,300,true,100,configured) &&
+                  fast.Reserve(100,AutomationAction.Eingang,true)==SafetyDecision.Allow &&
+                  fast.Delay(100)==gap &&
+                  fast.Reserve(99+gap,AutomationAction.HausBetreten,true)==SafetyDecision.Wait &&
+                  fast.Reserve(100+gap,AutomationAction.HausBetreten,true)==SafetyDecision.Allow,"Door ms boundary");
+        }
+        Console.WriteLine("Gentle interval OK: legacy, toggle, 250 ms minimum and fixed delay");
         var s=new AutomationSafety();
         s.Begin(0,2,300,true,100);
         Check(s.Reserve(100,AutomationAction.Einlagerung,true)==SafetyDecision.Allow,"Transfer");

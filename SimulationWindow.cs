@@ -87,7 +87,7 @@ public sealed partial class Plugin
         else { unverified++; preview.Add("Offen • Kein aktueller vollständiger Truhenbestand"); }
         if(rules?.Enabled!=true) preview.Add("Hinweis • Einlagerung nur im Test aktiviert.");
         var result=new Simulation();
-        result.Run(group,observed,rules,utc,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs);
+        result.Run(group,observed,rules,utc,config.ActionSeconds,config.RoundLimit,config.GentleMode,config.GentleDelayMs,config.GentleIntervalMs);
         if(result.Boats>0) Note(true,$"{result.Boats} aktivierte Boote • Namen, Pläne und Timer für die virtuelle Rückkehr geprüft");
         preview.Add("Simulierter Ablauf");
         foreach(var step in result.Steps) preview.Add("Test • "+step);

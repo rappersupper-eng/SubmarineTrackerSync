@@ -1,4 +1,4 @@
-# Automatisierungszentrale · Version 0.7.30
+# Automatisierungszentrale · Version 0.7.31
 
 Unter **/sauto** findest du vier Bereiche.
 
@@ -39,7 +39,7 @@ Seit 0.7.28 entscheidet AutoRetainer am Pult selbst, welche Boote abgearbeitet w
 
 ## Pultfreigabe und Anreise
 
-Der Tracker prüft Charakter, FC, Pultstart, Luftschiffe, Inventarschutz und freien Platz. Er öffnet das Pult einmal und lässt AutoRetainer arbeiten. Die lokale Zielwahl an beiden Türen hat 250 ms Wartezeit zuzüglich Schonmodus. Für die Interaktion und die Bestätigung bleibt der normale Abstand aktiv.
+Der Tracker prüft Charakter, FC, Pultstart, Luftschiffe, Inventarschutz und freien Platz. Er öffnet das Pult einmal und lässt AutoRetainer arbeiten. Für Wegsuche und Zielwahl gelten jeweils 250 ms Wartezeit zuzüglich Schonmodus. Die Wegsuche muss abgeschlossen sein und das anvisierte Ziel wird vor dem Öffnen erneut geprüft. Für die Interaktion und die Bestätigung bleibt der normale Abstand aktiv.
 
 Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grundstückseingang aus Lifestream den Teleport bei mehr als 65 Spielmetern erlauben. Im eigenen Garten bleibt der Teleport gesperrt.
 
@@ -219,7 +219,7 @@ Unter **/sauto → Sicherheit** kannst du die Werte vor dem Start anpassen. Sie 
 
 | Einstellung | Standard | Verhalten |
 |---|---|---|
-| Mindestabstand | 2 Sekunden | 2 bis 10 Sekunden zwischen eigenen Aktionen. Keine nachgeholten Aktionen nach einer Pause. |
+| Mindestabstand | 2 Sekunden | Im Schonmodus 250 bis 10.000 ms, sonst 2 bis 10 Sekunden nach Bewegungsstart und Spielinteraktionen. Nach Wegsuche und Zielwahl gelten 250 ms. Die Zuschläge des Schonmodus kommen jeweils hinzu. Keine nachgeholten Aktionen nach einer Pause. |
 | Aktionslimit | 300 | 1 bis 300. Die nächste Aktion über dem Limit sperrt die Steuerung. |
 | Gesamtdauer | 30 Minuten | Eine längere Runde wird gesperrt. Die kürzeren Zeitlimits der einzelnen Schritte gelten weiter. |
 | Fehlerfolge | 3 | Jeder Fehler beendet die Runde. Drei fehlgeschlagene Runden in Folge sperren weitere Starts. Eine erfolgreiche Runde setzt den Zähler zurück. |
@@ -232,6 +232,8 @@ Ein fehlgeschlagener Teamabgleich beendet die Runde. Bei einem überfälligen Ab
 Das Diagnoseprotokoll hält bis zu 100 Einträge mit Uhrzeit, Rundennummer, Aktionszähler und Ereignis im Arbeitsspeicher. **Diagnose kopieren** schreibt es in die Zwischenablage. **Protokoll leeren** löscht die Einträge ohne die Sperre oder die Zähler aufzuheben. Keine automatische Übermittlung und kein Speichern dieses Protokolls auf der Festplatte. Das separate Einlagerungsprotokoll bleibt erhalten.
 
 ### Server-Schonmodus
+
+Unter **/sauto → Sicherheit** bei aktivem Schonmodus den **Mindestabstand (ms)** wählen. Der alte Sekundenwert gilt bis zur ersten Änderung. Danach bleiben beide Einstellungen getrennt. 250 ms plus 100 ms ergeben mindestens 350 ms. Menüs, Bestätigungen, Ladevorgänge und langsame Antworten können die Wartezeit verlängern.
 
 Unter **/sauto → Sicherheit** ist der Modus standardmäßig mit **100 ms** aktiv. Stelle vor dem Start einen festen Zuschlag von **30 bis 400 ms** ein. Die Einstellung gilt ab der nächsten Automatisierungsrunde und ab dem nächsten Teamabgleich. Der Notstopp bleibt sofort verfügbar.
 

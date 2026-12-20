@@ -21,7 +21,7 @@ internal static class VesselTests
            handoff.Tick(13000,false,false,false)!=HandoffPhase.Finished) throw new Exception("AutoRetainer idle guard");
         var gate=new AutomationSafety();
         if(!gate.Begin(0,2,5,true,100) ||
-           gate.Reserve(100,AutomationAction.Zielwahl,true,true)!=SafetyDecision.Allow ||
+           gate.Reserve(100,AutomationAction.Zielwahl,true)!=SafetyDecision.Allow ||
            gate.Reserve(449,AutomationAction.Eingang,true)!=SafetyDecision.Wait ||
            gate.Reserve(450,AutomationAction.Eingang,true)!=SafetyDecision.Allow ||
            gate.Reserve(2549,AutomationAction.HausBetreten,true)!=SafetyDecision.Wait ||

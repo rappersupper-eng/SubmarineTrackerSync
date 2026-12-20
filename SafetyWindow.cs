@@ -8,6 +8,7 @@ public partial class Config
     public bool AutomationLocked;
     public bool GentleMode=true;
     public int GentleDelayMs=ServerPacing.DefaultMs;
+    public int GentleIntervalMs;
     public int ActionSeconds=2, RoundLimit=300;
 }
 
@@ -46,7 +47,7 @@ public sealed partial class Plugin
         CloseRound();
     }
 
-    private bool Permit(AutomationAction action,bool doorTarget=false)
+    private bool Permit(AutomationAction action)
     {
         long now=Environment.TickCount64;
         bool fresh=health.State(now,config.PollSeconds)==SyncState.Connected &&
@@ -55,7 +56,7 @@ public sealed partial class Plugin
         { CancelTrip("Lokaler Auftrag oder Teamzugriff geändert."); return false; }
         if(trip?.Visit!=null && !WorkshopVisit.Allows(action))
         { CancelTrip("Wegtest blockiert eine unzulässige Aktion."); return false; }
-        var verdict=safety.Reserve(now,action,fresh,doorTarget);
+        var verdict=safety.Reserve(now,action,fresh);
         if(verdict==SafetyDecision.Block) CancelTrip(safety.Reason);
         return verdict==SafetyDecision.Allow;
     }
@@ -103,11 +104,22 @@ public sealed partial class Plugin
                 config.GentleDelayMs=ServerPacing.Fixed(true,config.GentleDelayMs);
                 SaveSafety();
             }
-            if(ImGui.SliderInt("Mindestabstand (Sek.)",ref config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds))
+            if(config.GentleMode)
+            {
+                int intervalMs=AutomationSafety.IntervalMs(config.ActionSeconds,true,config.GentleIntervalMs);
+                if(ImGui.SliderInt("Mindestabstand (ms)",ref intervalMs,AutomationSafety.MinGentleIntervalMs,AutomationSafety.MaxSeconds*1000))
+                {
+                    config.GentleIntervalMs=intervalMs=Math.Clamp(intervalMs,AutomationSafety.MinGentleIntervalMs,AutomationSafety.MaxSeconds*1000);
+                    SaveSafety();
+                }
+                Hint($"Spielaktionen ab {intervalMs+ServerPacing.Fixed(true,config.GentleDelayMs)} ms inkl. Zuschlag • bei langsamer Antwort länger.");
+            }
+            else if(ImGui.SliderInt("Mindestabstand (Sek.)",ref config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds))
             {
                 config.ActionSeconds=Math.Clamp(config.ActionSeconds,AutomationSafety.MinSeconds,AutomationSafety.MaxSeconds);
                 SaveSafety();
             }
+            Hint("Nach Wegsuche und Zielwahl gelten 250 ms plus Schonmodus. Für Bewegung und Spielaktionen gilt der eingestellte Abstand.");
             if(ImGui.SliderInt("Aktionen pro Runde",ref config.RoundLimit,1,AutomationSafety.MaxActions))
             {
                 config.RoundLimit=Math.Clamp(config.RoundLimit,1,AutomationSafety.MaxActions);

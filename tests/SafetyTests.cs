@@ -73,6 +73,30 @@ internal static class SafetyTests
             s.Lock("Notstopp");
             Check(s.Reserve(5000,action,true)==SafetyDecision.Block && !s.Begin(5000,2,2),"halt every action");
         }
+        foreach(int extra in new[]{0,30,100,400})
+        foreach(int seconds in new[]{2,5,10})
+        foreach(var action in Enum.GetValues<AutomationAction>())
+        {
+            var pacing=new AutomationSafety();
+            Check(pacing.Begin(0,seconds,10,extra!=0,extra),"begin pacing");
+            Check(pacing.Reserve(extra,action,true)==SafetyDecision.Allow,"first dispatch");
+            int gap=(action is AutomationAction.Wegsuche or AutomationAction.Zielwahl ? 250 : seconds*1000)+extra;
+            Check(pacing.Delay(extra)==gap,"per action delay "+action);
+            Check(pacing.Reserve(extra+gap-1,AutomationAction.Wegsuche,true)==SafetyDecision.Wait &&
+                  pacing.Reserve(extra+gap,AutomationAction.Wegsuche,false)==SafetyDecision.Wait &&
+                  pacing.Reserve(extra+gap,AutomationAction.Wegsuche,true)==SafetyDecision.Allow &&
+                  pacing.Count==2,"no early local action");
+        }
+        var yard=new AutomationSafety();
+        yard.Begin(0,2,10,true,100);
+        foreach(int at in new[]{100,450,800})
+            Check(yard.Reserve(at,AutomationAction.Wegsuche,true)==SafetyDecision.Allow,"plot 52 retry");
+        Check(yard.Reserve(1150,AutomationAction.Bewegung,true)==SafetyDecision.Allow &&
+              yard.Reserve(3249,AutomationAction.Zielwahl,true)==SafetyDecision.Wait &&
+              yard.Reserve(3250,AutomationAction.Zielwahl,true)==SafetyDecision.Allow &&
+              yard.Reserve(3600,AutomationAction.Eingang,true)==SafetyDecision.Allow &&
+              yard.Delay(3600)==2100,"plot 52 cadence");
+        Console.WriteLine("Local pacing OK: 3 searches to movement 1050 ms, entrance cooldown 2100 ms");
         var load=new AutomationSafety();
         load.Begin(0,2,300);
         int allowed=0;

@@ -34,12 +34,12 @@ internal sealed class Simulation
     }
 
     internal void Run(Group group,VesselSnapshot? observed,DepositRules? configured,long utc,
-        int seconds,int limit,bool gentle,int ms)
+        int seconds,int limit,bool gentle,int ms,int gentleIntervalMs=0)
     {
         if(used) throw new InvalidOperationException("Neuen Testlauf anlegen.");
         used=true;
         // Continue testing after a low configured limit, but flag that it would stop a real run.
-        gate.Begin(0,seconds,AutomationSafety.MaxActions,gentle,ms);
+        gate.Begin(0,seconds,AutomationSafety.MaxActions,gentle,ms,gentleIntervalMs);
         Step("Lokaler Doppelstartschutz",()=>{
             var local=new LocalRound();
             Require(local.Begin(1) && !local.Begin(2) && local.Matches(1),"Doppelstart prüfen");

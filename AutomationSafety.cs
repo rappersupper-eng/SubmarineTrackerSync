@@ -16,6 +16,13 @@ internal readonly record struct SafetyEntry(DateTimeOffset Time,int Round,int Co
 // All mutations occur on the plugin's framework thread. Wall time is only for display.
 internal sealed class AutomationSafety
 {
+    internal const int MinGentleIntervalMs=250;
+    internal static int IntervalMs(int seconds,bool gentle,int gentleIntervalMs)
+    {
+        int standard=1000*Math.Clamp(seconds,MinSeconds,MaxSeconds);
+        // Zero means no separate millisecond value has been saved yet.
+        return gentle && gentleIntervalMs>0 ? Math.Clamp(gentleIntervalMs,MinGentleIntervalMs,MaxSeconds*1000) : standard;
+    }
     internal const int MinSeconds=2,MaxSeconds=10,MaxActions=300,MaxFailures=3,HistorySize=100;
     internal Action<SafetyFault>? OnFault {get;set;}
     private readonly Queue<SafetyEntry> history=new(HistorySize);
@@ -49,13 +56,13 @@ internal sealed class AutomationSafety
         history.Enqueue(new(DateTimeOffset.Now,round,Count,description));
     }
     internal void Clear()=>history.Clear();
-    internal bool Begin(long now,int seconds,int limit,bool gentle=false,int delayMs=ServerPacing.DefaultMs)
+    internal bool Begin(long now,int seconds,int limit,bool gentle=false,int delayMs=ServerPacing.DefaultMs,int gentleIntervalMs=0)
     {
         if(Locked || Running) return false;
         round++;
         Count=0;
         Limit=Math.Clamp(limit,1,MaxActions);
-        interval=1000*Math.Clamp(seconds,MinSeconds,MaxSeconds);
+        interval=IntervalMs(seconds,gentle,gentleIntervalMs);
         FixedMs=ServerPacing.Fixed(gentle,delayMs);
         ExtraMs=0;
         transferStarted=null;
@@ -63,7 +70,7 @@ internal sealed class AutomationSafety
         Running=true;
         started=now;
         Reason="";
-        Note(FixedMs==0?"Gestartet":$"Gestartet • Schonmodus +{FixedMs} ms");
+        Note(FixedMs==0?"Gestartet":$"Gestartet • Schonmodus {interval} ms +{FixedMs} ms");
         return true;
     }
     internal void Lock(string reason)
@@ -114,7 +121,7 @@ internal sealed class AutomationSafety
         }
         return true;
     }
-    internal SafetyDecision Reserve(long now,AutomationAction action,bool fresh,bool doorTarget=false)
+    internal SafetyDecision Reserve(long now,AutomationAction action,bool fresh)
     {
         if(!Running || Locked) return SafetyDecision.Block;
         if(Count>=Limit)
@@ -125,8 +132,10 @@ internal sealed class AutomationSafety
         }
         if(!fresh || now<next) return SafetyDecision.Wait;
         // Reserve before dispatch, including failed attempts. No catch-up bursts after a stalled frame.
-        // Only local door targeting has a shorter settling time. Both interactions retain the full interval.
-        next=now+(doorTarget && action==AutomationAction.Zielwahl ? 250 : interval)+FixedMs+ExtraMs;
+        // A pending path must finish and a selected target must still match before dispatch.
+        // Never shorten the previous reservation, movement or world interaction.
+        bool local=action is AutomationAction.Wegsuche or AutomationAction.Zielwahl;
+        next=now+(local ? 250 : interval)+FixedMs+ExtraMs;
         if(action==AutomationAction.Einlagerung) transferStarted=now;
         Count++;
         Note(action.ToString());

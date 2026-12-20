@@ -50,7 +50,7 @@ public sealed partial class Plugin
         if(localRound.Active || AutomationRunning || safety.Running || safety.Locked || simulate!=test || !overlay ||
            test && (vessels || deposit || preLoginJob || arrivals.Pending) ||
            !RouteAllowed(fc,cid,test,inventory) || !safety.Begin(Environment.TickCount64,config.ActionSeconds,
-               config.RoundLimit,config.GentleMode,config.GentleDelayMs))
+               config.RoundLimit,config.GentleMode,config.GentleDelayMs,config.GentleIntervalMs))
         {
             travelNotice="Keine Startfreigabe. Sicherheitssteuerung prüfen.";
             return;

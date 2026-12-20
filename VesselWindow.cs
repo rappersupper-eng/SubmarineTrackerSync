@@ -417,7 +417,7 @@ public sealed partial class Plugin
             if(run.Entrance) run.Panel=panel.Address;
             if (!run.Targeted)
             {
-                if(!Permit(AutomationAction.Zielwahl,doorTarget:run.Entrance)) return;
+                if(!Permit(AutomationAction.Zielwahl)) return;
                 targets.Target=panel;
                 run.Targeted=true;
                 run.Deadline=Math.Max(run.Deadline,now+30000);
