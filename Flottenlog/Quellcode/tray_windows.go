@@ -34,9 +34,10 @@ type iconData struct {
 }
 
 var wnd atomic.Uintptr
+var appIcon atomic.Uintptr
 
 func icon(op uintptr, s string, sound bool) bool {
-	d := iconData{Wnd: wnd.Load(), ID: 1, Flags: 7, Message: 0x8100, Icon: call("LoadIconW", 0, 32516)}
+	d := iconData{Wnd: wnd.Load(), ID: 1, Flags: 7, Message: 0x8100, Icon: appIcon.Load()}
 	d.Size = uint32(unsafe.Sizeof(d))
 	copy(d.Tip[:], syscall.StringToUTF16("Flottenlog • Öffnen / Rechtsklick zum Beenden"))
 	if op == 1 {
@@ -214,6 +215,11 @@ func run() {
 	}
 	wc.Name = title
 	wc.Instance, _, _ = syscall.NewLazyDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
+	wc.Icon = call("LoadIconW", wc.Instance, 1)
+	if wc.Icon == 0 {
+		wc.Icon = call("LoadIconW", 0, 32516)
+	}
+	appIcon.Store(wc.Icon)
 	restart := call("RegisterWindowMessageW", uintptr(unsafe.Pointer(str("TaskbarCreated"))))
 	wc.Proc = syscall.NewCallback(func(h, m, w, l uintptr) uintptr {
 		if restart != 0 && m == restart {

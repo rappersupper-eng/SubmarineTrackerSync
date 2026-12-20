@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-//go:embed index.html app.js style.css
+//go:embed index.html app.js style.css Flottenlog.ico
 var files embed.FS
 
 type Config struct {
