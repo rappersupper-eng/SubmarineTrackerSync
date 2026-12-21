@@ -1,0 +1,41 @@
+name: Flottenlog MSI
+on:
+  push:
+    branches: [windows/flottenlog-msi-1013]
+    paths: ['Flottenlog/Installer/**', '.github/workflows/flottenlog-msi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 50767750819
+          github-token: ${{ github.token }}
+          name: SubmarineTrackerSync
+          path: incoming
+      - name: Package verified Windows app
+        shell: pwsh
+        run: |
+          Expand-Archive incoming/Flottenlog-1.0.12-Windows-x64.zip payload
+          if ((Get-FileHash payload/Flottenlog.exe).Hash -ne '34ED1C941593670F91017BFCE21EBCBF86661B268CBAE87F6B2E685E84A7D706') { throw 'Unexpected app binary' }
+          Copy-Item Flottenlog/Installer/Anleitung.txt payload/Anleitung.txt -Force
+          dotnet tool install --tool-path .tools wix --version 4.0.6
+          if ($LASTEXITCODE) { throw 'WiX install failed' }
+          .\.tools\wix.exe extension add WixToolset.UI.wixext/4.0.6
+          if ($LASTEXITCODE) { throw 'WiX UI install failed' }
+          .\.tools\wix.exe build Flottenlog/Installer/Flottenlog.wxs -arch x64 -culture de-DE -ext WixToolset.UI.wixext -o Flottenlog-1.0.13-Windows-x64.msi
+          if ($LASTEXITCODE) { throw 'MSI build failed' }
+      - name: Verify install, options, repair and removal
+        shell: pwsh
+        run: ./Flottenlog/Installer/Test.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Flottenlog-MSI
+          path: Flottenlog-1.0.13-Windows-x64.msi
+          if-no-files-found: error
