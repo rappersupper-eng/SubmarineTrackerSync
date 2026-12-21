@@ -168,37 +168,7 @@ func open() {
 	}
 	syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW").Call(0, 0, uintptr(unsafe.Pointer(str(url))), 0, 0, 1)
 }
-func pin(o Options) {
-	for i := 0; i < 20; i++ {
-		found := false
-		for h := call("GetTopWindow", 0); h != 0; h = call("GetWindow", h, 2) {
-			var b [512]uint16
-			call("GetWindowTextW", h, uintptr(unsafe.Pointer(&b[0])), 512)
-			if !strings.Contains(syscall.UTF16ToString(b[:]), "Flottenlog Mini "+token[:8]) {
-				continue
-			}
-			z := ^uintptr(1)
-			if o.Pin {
-				z = ^uintptr(0)
-			}
-			call("SetWindowPos", h, z, 0, 0, 0, 0, 19)
-			style := call("GetWindowLongW", h, ^uintptr(19))
-			if o.Pass {
-				style |= 32
-			} else {
-				style &^= 32
-			}
-			call("SetWindowLongW", h, ^uintptr(19), style|0x80000)
-			call("SetLayeredWindowAttributes", h, 0, uintptr(o.Opacity*255/100), 2)
-			found = true
-			break
-		}
-		if found || o.Color == "" {
-			return
-		}
-		time.Sleep(150 * time.Millisecond)
-	}
-}
+func toggleOverlay() { call("PostMessageW", wnd.Load(), 0x8102, 0, 0) }
 func run() {
 	runtime.LockOSThread()
 	title := str("Flottenlog.Private.1")
@@ -222,6 +192,13 @@ func run() {
 	appIcon.Store(wc.Icon)
 	restart := call("RegisterWindowMessageW", uintptr(unsafe.Pointer(str("TaskbarCreated"))))
 	wc.Proc = syscall.NewCallback(func(h, m, w, l uintptr) uintptr {
+		if h == miniHWND && h != 0 {
+			return miniProc(h,m,w,l)
+		}
+		if m == 0x8102 {
+			toggleMini()
+			return 0
+		}
 		if restart != 0 && m == restart {
 			icon(0, "", false)
 			return 0
@@ -266,7 +243,7 @@ func run() {
 			return 0
 		}
 		if m == 16 {
-			pin(Options{Opacity: 100})
+			if miniHWND != 0 { call("DestroyWindow", miniHWND) }
 			icon(2, "", false)
 			call("PostQuitMessage", 0)
 			return 0

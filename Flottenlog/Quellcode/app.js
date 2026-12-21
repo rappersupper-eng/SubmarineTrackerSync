@@ -1,7 +1,7 @@
 'use strict'
 const $=q=>document.querySelector(q),esc=x=>String(x??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';'),entries=x=>Object.entries(x||{}),values=x=>Object.values(x||{}),now=()=>Math.floor(Date.now()/1000),fmt=x=>x.toLocaleString('de-DE'),gil=x=>x==null?'–':fmt(x)+' Gil',date=x=>x?new Date(x*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}):'–',sum=(a,f)=>a.reduce((s,x)=>s+f(x),0)
-const token=location.hash.slice(1),mini=location.search==='?mini',pages=['Übersicht','U-Boote','Lager','Abrechnung','Statistik','Team','Einstellungen'],icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M2 12h5l3-4h5l2 4h5q-9 13-20 0M12 8V4h3M3 20h18','M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10','M3 5h18v14H3zM3 9h18M7 15h4','M4 20V9M12 20V4M20 20v-7','M4 21q0-12 12-6l2 6M6 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M18 5q5 3 0 6M19 14l3 5','M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4']
-let v={},d={},a={},fleet=[],boats=[],admin,boss,page=0,fc='',sort='time',period=30,actions=[],busy=false,timer,dirty=false,miniWin
+const token=location.hash.slice(1),pages=['Übersicht','U-Boote','Lager','Abrechnung','Statistik','Team','Einstellungen'],icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M2 12h5l3-4h5l2 4h5q-9 13-20 0M12 8V4h3M3 20h18','M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10','M3 5h18v14H3zM3 9h18M7 15h4','M4 20V9M12 20V4M20 20v-7','M4 21q0-12 12-6l2 6M6 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M18 5q5 3 0 6M19 14l3 5','M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4']
+let v={},d={},a={},fleet=[],boats=[],admin,boss,page=0,fc='',sort='time',period=30,actions=[],busy=false,timer,dirty=false
 const prices={22500:8000,22501:9000,22502:10000,22503:13000,22504:27000,22505:28500,22506:30000,22507:34500}
 function inventory(s={},at=now()){
 const n=s.PageCount??5,open=[1,2,3,4,5].slice(0,n)
@@ -25,8 +25,7 @@ return !!(q&&!q.Error&&sale&&JSON.stringify(q.LootPages)===JSON.stringify(v.Bill
 function duration(x){return [Math.floor(x/3600),Math.floor(x%3600/60),x%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function countdown(b){return b.picked?'Abgeholt':!b.t?'Im Hafen':`<span data-t="${b.t}"></span>`}
 function tick(refresh=true){
-if(mini&&$('#buffs'))$('#buffs').innerHTML=buffPanel()
-if(refresh&&!dirty&&v.Data&&((!mini&&page===0&&boats.some(b=>!b.picked&&b.t&&!b.ready&&b.t<=now()))||
+if(refresh&&!dirty&&v.Data&&((page===0&&boats.some(b=>!b.picked&&b.t&&!b.ready&&b.t<=now()))||
  fleet.some(g=>g.inv.ok&&now()-g.s.At>86400||g.sale?.value!=null&&now()-g.sale.captured>86400))){render();return}
 document.querySelectorAll('[data-t]').forEach(x=>{let t=x.dataset.t-now();x.textContent=t>0?duration(t):'Abholbereit';x.className=t>0?'':'good'})
 document.querySelectorAll('[data-start]').forEach(x=>{let s=+x.dataset.start,t=+x.dataset.end;x.style.width=Math.max(0,Math.min(100,(now()-s)*100/Math.max(1,t-s)))+'%'})
@@ -146,29 +145,6 @@ return row(esc(n)+(id===a.Me?' (du)':'')+' · '+role+' <small>'+esc(id.slice(0,8
 (admin&&(boss||id!==a.Me)?'<details><summary>FC-Zuweisung und Gewinnbeteiligung</summary><div class="line">'+entries(a.Catalog).map(([i,label])=>a.Assignments?.[id]?.[i]?controls(id,n,label+' entziehen','revoke',i):controls(id,n,label+' zuweisen','grant',i)).join('')+'</div></details>':'')
 }).join(''))+(boss?btn('Team umbenennen',()=>{let n=prompt('Teamname',d.TeamName);if(n)change('rename',n,0,null,'Team in '+n+' umbenennen?')}):'')
 }
-function buffPanel(){
-if(!v.Options.BuffShow)return ''
-if(v.BuffError)return '<p>'+esc(v.BuffError)+'</p>'
-const t=now()
-return fleet.map(g=>{
- const b=v.Buffs?.[g.id]
- if(!b?.Enabled)return ''
- const ready=g.list.filter(x=>x.t&&!x.picked&&x.t<=t).length
- const title=g.name+' · '+ready+'/4 Boote bereit'
- if(!b.At||b.At>t+5)return panel(title,'<small>Noch keine Buff-Daten</small>')
- const estimated=b.Stale||t-b.At>=900
- const note=estimated?'<small>Berechnet · Stand '+esc(date(b.At))+'</small>':''
- if(estimated&&!b.Slots?.some(x=>x.End>t-900))return panel(title,'<small>Keine aktuelle Messung · Stand '+esc(date(b.At))+'</small>')
- const rows=[0,1].map(i=>{
-  const x=b.Slots?.[i]
-  if(estimated&&(!x||x.End<=t-900))return ['Keine aktuelle Messung','–']
-  if(!x)return ['🔴 Kein Buff aktiv','–']
-  const left=x.End-t
-  return [(left<=0?'🔴 ':left<=v.Options.BuffLead*60?'🟠 ':'🟢 ')+esc(x.Name),left<=0?'Abgelaufen':duration(left)]
- })
- return panel(title,table(['Gildenbuff','Restlaufzeit'],rows)+note,'buffs')
-}).join('')
-}
 function buffSettings(){
 if(v.BuffError)return esc(v.BuffError)
 return '<p>Teamweit · Leitung und Offiziere können die Überwachung ändern.</p>'+fleet.map(g=>{
@@ -197,7 +173,7 @@ document.body.style.setProperty('--a',c);document.body.style.setProperty('--ink'
 $('#team').textContent=d.TeamName||'FLOTTENLOG';$('#status').textContent=v.At?'Stand '+date(v.At):'Offline';$('#error').textContent=v.Error||''
 $('h1').textContent=pages[page];$('nav').innerHTML=pages.map((n,i)=>`<button data-page="${i}" class="${page===i?'active':''}"><svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>${n}</button>`).join('')
 let groups=fleet.filter(x=>!fc||x.id===fc)
-$('article').innerHTML=mini?'<div id="buffs"></div>'+panel(d.TeamName||'Flottenlog',warnings()+boats.map(x=>row(esc(x.label)+' <small>'+esc(x.name)+'</small>',countdown(x))).join('')+'<small>'+esc($('#status').textContent)+'</small>'):page===6?settings():!v.Data?panel('Verbindung einrichten','<p>Plugin auf diesem PC einrichten und das Team mit aktiven FC-Rechten verbinden.</p><br>'+btn('Einstellungen',()=>go(6))):[home,ships,()=>selector()+'</div>'+warnings()+groups.map(storage).join(''),()=>selector()+'</div>'+mine()+groups.map(pay).join(''),stats,team][page]()
+$('article').innerHTML=page===6?settings():!v.Data?panel('Verbindung einrichten','<p>Plugin auf diesem PC einrichten und das Team mit aktiven FC-Rechten verbinden.</p><br>'+btn('Einstellungen',()=>go(6))):[home,ships,()=>selector()+'</div>'+warnings()+groups.map(storage).join(''),()=>selector()+'</div>'+mine()+groups.map(pay).join(''),stats,team][page]()
 document.querySelectorAll('details').forEach(e=>e.open=details.includes(e.querySelector('summary').textContent))
 tick(false);window.scrollTo(0,y)
 }
@@ -235,7 +211,7 @@ if(q.Action==='state'&&x.Session===v.Session&&x.Error===v.Error&&dirty){
 v=x;render()
 if(v.Result&&!v.Error)info(({changed:'Stand geändert. Verlauf prüfen.',conflict:'Konflikt. Eingaben erneut prüfen.',closed:'Abgerechnet. Beute jetzt entnehmen.',paid:'Zahlung dokumentiert.',resolved:'Klärung dokumentiert.'})[v.Result]||'Gespeichert.')
 if(q.Action==='settings')info('Einstellungen gespeichert.')
-}catch(e){$('#error').textContent=e.message+' Vor erneutem Buchen Verlauf prüfen.';if(q.Action==='state'){v={};$('article').replaceChildren();if(mini)window.close()}}
+}catch(e){$('#error').textContent=e.message+' Vor erneutem Buchen Verlauf prüfen.';if(q.Action==='state'){v={};$('article').replaceChildren()}}
 finally{busy=false;document.body.classList.remove('busy')}
 }
 document.onclick=e=>{
@@ -243,11 +219,10 @@ let x=e.target.closest('button');if(!x||(busy&&x.textContent!=='Testmeldung'))re
 if(x.dataset.page!=null)return go(+x.dataset.page)
 if(x.dataset.n!=null)return actions[x.dataset.n]()
 if(x.id==='sync'&&(!dirty||confirm('Änderungen verwerfen?')))request({Action:'sync'})
-if(x.id==='quit'&&confirm('App und Benachrichtigungen beenden?')){miniWin?.close();request({Action:'quit'})}
-if(x.id==='mini'){miniWin=window.open('/?mini#'+token,'mini','popup,width=430,height=610');if(!miniWin)info('Pop-up für das Overlay zulassen.')}
+if(x.id==='quit'&&confirm('App und Benachrichtigungen beenden?')){request({Action:'quit'})}
+if(x.id==='mini')request({Action:'overlay'})
 }
 document.oninput=e=>{if(e.target.id!=='fc')dirty=true}
 document.onchange=e=>{if(e.target.id==='fc'){fc=e.target.value;render()}}
-if(mini){document.body.className='mini';document.title='Flottenlog Mini '+token.slice(0,8)}
-request({Action:'state'}).then(()=>{if(mini)request({Action:'overlay'})})
+request({Action:'state'})
 setInterval(tick,1000);const poll=setInterval(()=>request({Action:'state'}),5000)

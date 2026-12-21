@@ -137,7 +137,7 @@ func publish() {
 	view.Version++
 	snapshot := view
 	snapshot.Result = ""
-	snapshot.alarmsData = nil
+	// Retain the immutable fleet snapshot for the native mini overlay.
 	published.Store(&snapshot)
 }
 func syncData(q Command) {
@@ -361,7 +361,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	switch q.Action {
 	case "overlay":
-		go pin(view.Options)
+		toggleOverlay()
 
 	case "settings":
 		o := q.Options
@@ -377,7 +377,6 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		view.Options = o
-		go pin(o)
 		syncData(Command{Action: "sync"})
 	default:
 		syncData(q)

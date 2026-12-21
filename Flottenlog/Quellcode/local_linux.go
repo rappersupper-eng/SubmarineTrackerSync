@@ -16,4 +16,4 @@ func notify(s string, o Options, test bool) string {
 }
 func run()          { fmt.Println(url); select {} }
 func quit()         { os.Exit(0) }
-func pin(o Options) {}
+func toggleOverlay() {}
