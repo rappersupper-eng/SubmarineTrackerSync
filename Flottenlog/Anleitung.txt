@@ -1,4 +1,4 @@
-﻿FLOTTENLOG   /   Windows x64   /   1.0.11
+﻿FLOTTENLOG   /   Windows x64   /   1.0.12
 Persönliche Ausgabe für den PC mit SubmarineTrackerSync
 
 START
@@ -46,5 +46,10 @@ Der Ton verwendet die eingestellte WAV-Datei oder den Systemton.
 Auf der Heimatwelt außerhalb von Inhalten die aktiven Kommandos im
 Gesellschaftsfenster mindestens zehn Sekunden anzeigen. Bei einem Wechsel
 der Kommandos erneut öffnen. Das Plugin liest Namen und Kommandotimer. Für andere FCs ist ein entsprechend
-verbundenes Mitglied nötig. Nach 15 Minuten ohne Bestätigung erscheint
-„Veraltet“. Bei fehlenden oder veralteten Daten bleiben Warnungen aus.
+verbundenes Mitglied nötig. Nach 15 Minuten ohne Bestätigung zeigt das Mini-Overlay
+„Berechnet“ mit dem letzten Stand. Flottenlog nutzt die gespeicherten
+Endzeiten auch bei geschlossenem Spiel, solange die App läuft und die
+Teamdaten abrufen kann. Vorwarnung und Ablaufmeldung bleiben aktiv,
+sofern eingeschaltet. Freie Plätze werden nur bei aktuellen Daten gemeldet.
+Nach Ablauf bleiben berechnete Einträge noch 15 Minuten sichtbar.
+Eine neue Messung ersetzt die bisherigen Werte.

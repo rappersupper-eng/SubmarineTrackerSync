@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**Flottenlog 1.0.12** · Das Mini-Overlay zeigt die Restlaufzeit auch bei geschlossenem Spiel. Ab 15 Minuten ohne Bestätigung kennzeichnet „Berechnet“ die gespeicherten Zeiten. Vorwarnungen und Ablaufmeldungen nutzen diese Zeiten. Meldungen über freie Plätze setzen eine aktuelle Messung voraus.
+
 **0.7.47 · Gildenbuffs** · Sichtbare Listenzeilen werden auf Kommandoname und Zeitangabe geprüft. Unter **/sm → Diagnose** enthält die Kopierfunktion nun auch die Gildenbuff-Messwerte.
 
 **0.7.46 · Gildenbuffs** · Die Erfassung prüft auch verschachtelte Texte im Kommandofenster. Unter **/sm → Diagnose → Gildenbuffs** bleiben die Messwerte des zuletzt erkannten Fensters nach dem Schließen sichtbar. Die Serverrevision zeigt, ob die Datenbank eine neue Messung erhalten hat.

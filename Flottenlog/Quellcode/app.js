@@ -155,15 +155,18 @@ return fleet.map(g=>{
  if(!b?.Enabled)return ''
  const ready=g.list.filter(x=>x.t&&!x.picked&&x.t<=t).length
  const title=g.name+' · '+ready+'/4 Boote bereit'
- if(!b.At)return panel(title,'<small>Noch keine Buff-Daten</small>')
- if(b.Stale||t-b.At>=900||b.At>t+5)return panel(title,'<small>Veraltet · Stand '+esc(date(b.At))+'</small>')
+ if(!b.At||b.At>t+5)return panel(title,'<small>Noch keine Buff-Daten</small>')
+ const estimated=b.Stale||t-b.At>=900
+ const note=estimated?'<small>Berechnet · Stand '+esc(date(b.At))+'</small>':''
+ if(estimated&&!b.Slots?.some(x=>x.End>t-900))return panel(title,'<small>Keine aktuelle Messung · Stand '+esc(date(b.At))+'</small>')
  const rows=[0,1].map(i=>{
   const x=b.Slots?.[i]
+  if(estimated&&(!x||x.End<=t-900))return ['Keine aktuelle Messung','–']
   if(!x)return ['🔴 Kein Buff aktiv','–']
   const left=x.End-t
   return [(left<=0?'🔴 ':left<=v.Options.BuffLead*60?'🟠 ':'🟢 ')+esc(x.Name),left<=0?'Abgelaufen':duration(left)]
  })
- return panel(title,table(['Gildenbuff','Restlaufzeit'],rows),'buffs')
+ return panel(title,table(['Gildenbuff','Restlaufzeit'],rows)+note,'buffs')
 }).join('')
 }
 function buffSettings(){

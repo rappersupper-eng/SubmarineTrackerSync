@@ -48,17 +48,25 @@ func companyAlarms(now int64, fleet *Fleet) {
 	}
 	for id, state := range view.Buffs {
 		g, ok := fleet.Fleet[id]
-		if !ok || !state.Enabled || state.Stale || state.At <= 0 || now-state.At >= 900 || state.At > now+5 {
+		if !ok || !state.Enabled || state.At <= 0 || state.At > now+5 {
 			continue
 		}
+		estimated := state.Stale || now-state.At >= 900
 		name := g.Labels["0"]
 		if name == "" {
 			name = "FC " + id
+		}
+		if estimated {
+			name += " (berechnet)"
 		}
 		for _, list := range [][]CompanyAction{state.Slots, state.Ended} {
 			for _, b := range list {
 				key := fmt.Sprintf("%s/%d/%d", id, b.Id, b.End)
 				left := b.End-now
+				// Ignore old expirations after a long absence or a history cleanup.
+				if left <= -900 || b.End > state.At+86405 {
+					continue
+				}
 				if left <= 0 && o.BuffExpire {
 					emit(key, name+" · "+b.Name+" abgelaufen", b.End+86400)
 				} else if left > 0 && o.BuffWarn && left <= int64(o.BuffLead)*60 {
@@ -66,7 +74,7 @@ func companyAlarms(now int64, fleet *Fleet) {
 				}
 			}
 		}
-		if o.BuffEmpty && state.EmptySince > 0 && len(state.Slots) < 2 {
+		if !estimated && o.BuffEmpty && state.EmptySince > 0 && len(state.Slots) < 2 {
 			emit(fmt.Sprintf("%s/empty/%d", id, state.EmptySince), fmt.Sprintf("%s · %d von 2 Buff-Plätzen frei", name, 2-len(state.Slots)), now+86400)
 		}
 	}

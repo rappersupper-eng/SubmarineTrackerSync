@@ -11,7 +11,22 @@ assert.ok(!html.includes('Andere'))
 b.Slots.pop()
 assert.ok(buffPanel().includes('Kein Buff aktiv'))
 b.At-=900
-assert.ok(buffPanel().includes('Veraltet')&&!buffPanel().includes('Kein Buff aktiv'))
+assert.ok(buffPanel().includes('Berechnet')&&buffPanel().includes('01:00:00')&&!buffPanel().includes('Kein Buff aktiv'))
+b.At=t-14*3600
+b.Stale=true
+b.Slots=[{Name:'Kampfroutine-Bonus II',End:t+3661},{Name:'Längere Nahrungseffekte II',End:t+3664}]
+for(const x of ['Kampfroutine-Bonus II','01:01:01','01:01:04','Berechnet'])assert.ok(buffPanel().includes(x),x)
+b.Slots[0].End=t
+assert.ok(buffPanel().includes('Abgelaufen')&&buffPanel().includes('01:01:04'))
+b.Slots[1].End=t-901
+b.Slots[0].End=t-900
+assert.ok(!buffPanel().includes('Kampfroutine')&&buffPanel().includes('Keine aktuelle Messung'))
+b.At=t+10
+assert.ok(!buffPanel().includes('Abgelaufen'))
+b.At=t
+b.Stale=false
+b.Slots=[{Name:'Neu',End:t+7200}]
+assert.ok(buffPanel().includes('02:00:00')&&!buffPanel().includes('Berechnet'))
 b.At=0
 assert.ok(buffPanel().includes('Noch keine'))
 admin=true

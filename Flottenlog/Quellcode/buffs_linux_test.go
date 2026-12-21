@@ -28,9 +28,27 @@ func TestCompanyAlarms(t *testing.T) {
 	b.Slots[0].End = 1200
 	view.Buffs["2"] = b
 	alarms(1000)
-	if len(notices)!=3 { t.Fatal("stale") }
+	if len(notices)!=4 || !strings.Contains(notices[3],"berechnet") { t.Fatal(notices) }
 	b.At = 1000
 	view.Buffs["2"] = b
 	alarms(1000)
-	if len(notices)!=4 { t.Fatal("renewal") }
+	if len(notices)!=4 { t.Fatal("duplicate after confirmation") }
+	b.Stale=true
+	b.EmptySince=1001
+	b.Slots=[]CompanyAction{{31,"Kampfroutine-Bonus II",51700}}
+	view.Buffs["2"]=b
+	alarms(51399)
+	if len(notices)!=4 { t.Fatal("unexpected empty or early warning",notices) }
+	alarms(51400)
+	history=nil
+	alarms(51401)
+	if len(notices)!=5 || !strings.Contains(notices[4],"5 Min.") { t.Fatal(notices) }
+	alarms(51700)
+	history=nil
+	alarms(51701)
+	if len(notices)!=6 || !strings.Contains(notices[5],"abgelaufen") { t.Fatal(notices) }
+	b.Slots=[]CompanyAction{{43,"Alt",2000}}
+	view.Buffs["2"]=b
+	alarms(51702)
+	if len(notices)!=6 { t.Fatal("old expiration",notices) }
 }
