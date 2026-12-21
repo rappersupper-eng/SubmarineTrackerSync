@@ -19,6 +19,38 @@ internal static class VesselTests
            handoff.Tick(8000,false,false,false)!=HandoffPhase.Settling ||
            handoff.Tick(12999,false,false,false)!=HandoffPhase.Settling ||
            handoff.Tick(13000,false,false,false)!=HandoffPhase.Finished) throw new Exception("AutoRetainer idle guard");
+        foreach(var unavailable in new[]{"Lifestream.IsBusy","AutoRetainer.PluginState.GetMultiModeStatus","AutoRetainer.PluginState.IsBusy"})
+        {
+            var h=new PanelHandoff(0);
+            bool? Down(string channel)=>channel==unavailable ? null : false;
+            if(h.Probe(100,c=>c=="AutoRetainer.PluginState.IsBusy")!=HandoffProbe.Busy ||
+               h.Tick(100,true,false,false)!=HandoffPhase.Working ||
+               h.Tick(1000,false,false,false)!=HandoffPhase.Settling ||
+               h.Probe(5999,Down)!=HandoffProbe.Waiting || h.MissingChannel!=unavailable ||
+               h.Probe(8000,_=>false)!=HandoffProbe.Idle || h.MissingChannel!=null ||
+               h.Tick(8000,false,false,false)!=HandoffPhase.Settling ||
+               h.Tick(12999,false,false,false)!=HandoffPhase.Settling ||
+               h.Tick(13000,false,false,false)!=HandoffPhase.Finished)
+                throw new Exception("IPC recovery must restart idle guard: "+unavailable);
+            h=new(0);
+            if(h.Probe(200,Down)!=HandoffProbe.Waiting || h.ActiveSeen ||
+               h.Probe(10199,Down)!=HandoffProbe.Waiting ||
+               h.Probe(10200,_=>false)!=HandoffProbe.Timeout || h.ActiveSeen)
+                throw new Exception("IPC timeout: "+unavailable);
+        }
+        handoff=new(0);
+        if(handoff.Probe(50,_=>null)!=HandoffProbe.Waiting ||
+           handoff.Probe(100,_=>false)!=HandoffProbe.Idle ||
+           handoff.Tick(15000,false,false,false)!=HandoffPhase.NoPanel)
+            throw new Exception("IPC recovery is not proof of takeover");
+        foreach(var blocker in new[]{"Lifestream.IsBusy","AutoRetainer.PluginState.GetMultiModeStatus"})
+        {
+            var h=new PanelHandoff(0);
+            if(h.Probe(0,_=>null)!=HandoffProbe.Waiting ||
+               h.Probe(500,c=>c==blocker)!=HandoffProbe.Blocked)
+                throw new Exception("IPC recovery must respect "+blocker);
+        }
+        Console.WriteLine("Panel IPC recovery, timeout and interlocks OK");
         var gate=new AutomationSafety();
         if(!gate.Begin(0,2,5,true,100) ||
            gate.Reserve(100,AutomationAction.Zielwahl,true)!=SafetyDecision.Allow ||

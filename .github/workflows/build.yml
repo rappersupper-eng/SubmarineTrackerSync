@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, feature/company-buffs-0744]
+    branches: [main, feature/company-buffs-0744, fix/panel-ipc-0748]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -117,6 +117,7 @@ jobs:
             }
           } finally { $archive.Dispose() }
       - name: Package Flottenlog x64
+        if: ${{ !startsWith(env.PLUGIN_VERSION, '0.7.48.') }}
         shell: pwsh
         run: |
           Push-Location Flottenlog/Quellcode
@@ -196,10 +197,15 @@ jobs:
           if ($env:PROMOTE_108 -eq 'true') {
             $notes = "Fachverwaltung je FC unter Lager in Plugin und Flottenlog 1.0.6 (Windows x64, unsigniert). Materialprüfung über alle freigeschalteten Fächer. Migration 009 nach 008 erforderlich. Versionen automatisiert getestet, kein Praxistest im Spiel. [Anleitung]($base/blob/$tag/ANLEITUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
           }
-          $desktop = 'output/Flottenlog-1.0.11-Windows-x64.zip'
-          $desktopHash = (Get-FileHash $desktop).Hash
-          $notes += [Environment]::NewLine + [Environment]::NewLine + "Flottenlog 1.0.11 ZIP SHA256 $desktopHash"
-          gh release create $tag $zip $desktop repo.json images/icon.png Flottenlog/Quellcode/Flottenlog.ico --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
+          if ($version -like '0.7.48.*') {
+            $notes += [Environment]::NewLine + "Werkstatt: kurze Unterbrechungen der IPC-Statusabfrage werden bis zu 10 Sekunden abgewartet. Flottenlog bleibt unverändert."
+            gh release create $tag $zip repo.json images/icon.png --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
+          } else {
+            $desktop = 'output/Flottenlog-1.0.11-Windows-x64.zip'
+            $desktopHash = (Get-FileHash $desktop).Hash
+            $notes += [Environment]::NewLine + [Environment]::NewLine + "Flottenlog 1.0.11 ZIP SHA256 $desktopHash"
+            gh release create $tag $zip $desktop repo.json images/icon.png Flottenlog/Quellcode/Flottenlog.ico --target $env:GITHUB_SHA --title "$name $version" --latest --notes "$notes"
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Release failed' }
           $verified = $false
           foreach ($attempt in 1..6) {
@@ -210,10 +216,12 @@ jobs:
               Invoke-WebRequest $url -OutFile $download -TimeoutSec 30
               if ((Get-FileHash $download).Hash -ne (Get-FileHash $zip).Hash) { throw 'Package hash mismatch' }
               Write-Host "Verified public manifest and ZIP SHA256 for $version $((Get-FileHash $download).Hash)"
-              $desktopDownload = "$env:RUNNER_TEMP/flottenlog.zip"
-              Invoke-WebRequest "$base/releases/download/$tag/Flottenlog-1.0.11-Windows-x64.zip" -OutFile $desktopDownload -TimeoutSec 45
-              if ((Get-FileHash $desktopDownload).Hash -ne $desktopHash) { throw 'Windows hash mismatch' }
-              Write-Host "Verified Windows ZIP SHA256 $desktopHash"
+              if ($version -notlike '0.7.48.*') {
+                $desktopDownload = "$env:RUNNER_TEMP/flottenlog.zip"
+                Invoke-WebRequest "$base/releases/download/$tag/Flottenlog-1.0.11-Windows-x64.zip" -OutFile $desktopDownload -TimeoutSec 45
+                if ((Get-FileHash $desktopDownload).Hash -ne $desktopHash) { throw 'Windows hash mismatch' }
+                Write-Host "Verified Windows ZIP SHA256 $desktopHash"
+              }
               if ($public[0].IconUrl -ne $m.IconUrl) { throw 'Plugin icon URL mismatch' }
               Invoke-WebRequest $m.IconUrl -OutFile "$env:RUNNER_TEMP/public-icon.png" -TimeoutSec 30
               if ((Get-FileHash "$env:RUNNER_TEMP/public-icon.png").Hash -ne (Get-FileHash images/icon.png).Hash) { throw 'Plugin icon hash mismatch' }

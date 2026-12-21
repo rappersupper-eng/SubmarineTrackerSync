@@ -1,5 +1,7 @@
 # Submarine Tracker Sync
 
+**0.7.48 · Werkstattpult** · Ist eine Statusabfrage während der Übergabe an AutoRetainer vorübergehend nicht verfügbar, nennt das Protokoll den Kanal. Das Plugin wartet bis zu zehn Sekunden. Erst nach bestätigter Übernahme und fünf durchgehend freien Sekunden geht es weiter. Bei Zeitüberschreitung endet der Auftrag ohne Einlagerung. Pultklicks und Inventaraktionen werden nicht wiederholt.
+
 **0.7.47 · Gildenbuffs** · Sichtbare Listenzeilen werden auf Kommandoname und Zeitangabe geprüft. Unter **/sm → Diagnose** enthält die Kopierfunktion nun auch die Gildenbuff-Messwerte.
 
 **0.7.46 · Gildenbuffs** · Die Erfassung prüft auch verschachtelte Texte im Kommandofenster. Unter **/sm → Diagnose → Gildenbuffs** bleiben die Messwerte des zuletzt erkannten Fensters nach dem Schließen sichtbar. Die Serverrevision zeigt, ob die Datenbank eine neue Messung erhalten hat.

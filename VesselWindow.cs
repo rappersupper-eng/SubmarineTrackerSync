@@ -122,6 +122,12 @@ public sealed partial class Plugin
         condition[ConditionFlag.Casting] || condition[ConditionFlag.WatchingCutscene] ||
         condition[ConditionFlag.OccupiedInCutSceneEvent];
 
+    private bool? ReadHandoffFlag(string channel)
+    {
+        try { return automationRead.Flag(channel); }
+        catch (Dalamud.Plugin.Ipc.Exceptions.IpcNotReadyError) { return null; }
+    }
+
     private void PanelTick(long now,WorkshopTrip route,PanelRun run)
     {
         try
@@ -135,8 +141,9 @@ public sealed partial class Plugin
                 state is not { Pending:false, Incomplete:false, Rights.Secured:true } || health.Failures!=0 ||
                 !active || connecting || leaving || !config.AutomationChecksEnabled ||
                 config.AutomationCharacters.GetValueOrDefault(route.Fc)!=route.Target.CID ||
-                !state.Team.ContainsKey(route.Fc) || (!run.StreamMoving && IsTravelBusy()) ||
-                automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))
+                !state.Team.ContainsKey(route.Fc) ||
+                (run.Handoff==null && ((!run.StreamMoving && IsTravelBusy()) ||
+                    automationRead.Flag("AutoRetainer.PluginState.GetMultiModeStatus"))))
             { EndPanel("Werkstatt, Freigabe oder aktiver Auftrag geändert."); return; }
             if(run.Entrance)
             {
@@ -170,11 +177,29 @@ public sealed partial class Plugin
                 if(!visit.Navigating) { VisitMenu(now,route,run,visit); return; }
                 if(ChestShown() || SelectVisible()) { EndPanel("Offenes Menü vor Wegtest schließen."); return; }
             }
-            bool busy=automationRead.Flag("AutoRetainer.PluginState.IsBusy");
             if(run.Handoff is {} handoff)
             {
+                var previous=handoff.MissingChannel;
+                var probe=handoff.Probe(now,ReadHandoffFlag);
+                switch(probe)
+                {
+                    case HandoffProbe.Waiting:
+                        run.Status=$"Pult • {handoff.MissingChannel} nicht bereit • warte bis zu 10 s";
+                        if(previous!=handoff.MissingChannel) safety.Note(run.Status);
+                        return;
+                    case HandoffProbe.Timeout:
+                        EndPanel($"Pult • {handoff.MissingChannel} seit 10 s nicht bereit • keine Einlagerung.");
+                        return;
+                    case HandoffProbe.Blocked:
+                        EndPanel("Lifestream aktiv oder AutoRetainer-Mehrfachmodus eingeschaltet.");
+                        return;
+                    case HandoffProbe.Idle:
+                    case HandoffProbe.Busy: break;
+                    default: EndPanel("Unbekannter Pultstatus."); return;
+                }
+                if(previous!=null) safety.Note("Pult • Status wieder verfügbar • Ruhezeit beginnt neu");
                 bool wasActive=handoff.ActiveSeen;
-                var phase=handoff.Tick(now,busy,SelectVisible(),CharacterOccupied() || InventoryBusy() || YesNoVisible() || ChestShown());
+                var phase=handoff.Tick(now,probe==HandoffProbe.Busy,SelectVisible(),CharacterOccupied() || InventoryBusy() || YesNoVisible() || ChestShown());
                 if(!wasActive && handoff.ActiveSeen) safety.Note("AutoRetainer hat übernommen • warte auf Abschluss");
                 switch(phase)
                 {
@@ -217,6 +242,7 @@ public sealed partial class Plugin
                 travelNotice="AutoRetainer wieder frei • Bootsergebnisse in AutoRetainer prüfen.";
                 return;
             }
+            bool busy=automationRead.Flag("AutoRetainer.PluginState.IsBusy");
             var chest=run.Chest;
             if(chest!=null)
             {

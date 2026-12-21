@@ -187,6 +187,7 @@ internal sealed class CleanupPlan
         (!AdditionModeDiscardList || defaults.IMDiscardList is {Count:0});
 }
 
+internal enum HandoffProbe { Waiting, Timeout, Blocked, Busy, Idle }
 internal enum HandoffPhase { Opening, Menu, Working, Settling, NoPanel, NoWorker, Finished }
 
 // Observe AutoRetainer only. An open menu alone never authorizes a chest transfer.
@@ -194,8 +195,38 @@ internal sealed class PanelHandoff(long openedAt)
 {
     internal bool ActiveSeen { get; private set; }
     private long? menuAt,freeSince;
+    private long? unavailableSince;
+    internal string? MissingChannel { get; private set; }
+
+    // Only the three read-only status calls may wait. No panel or inventory
+    // action is ever retried. Missing time cannot count toward five idle seconds.
+    internal HandoffProbe Probe(long now,Func<string,bool?> read)
+    {
+        if(unavailableSince is long start && now-start>=10000) return HandoffProbe.Timeout;
+        const string travel="Lifestream.IsBusy";
+        const string multi="AutoRetainer.PluginState.GetMultiModeStatus";
+        const string worker="AutoRetainer.PluginState.IsBusy";
+        if(read(travel) is not bool moving) return Missing(travel);
+        if(moving) return HandoffProbe.Blocked;
+        if(read(multi) is not bool enabled) return Missing(multi);
+        if(enabled) return HandoffProbe.Blocked;
+        if(read(worker) is not bool busy) return Missing(worker);
+        MissingChannel=null;
+        unavailableSince=null;
+        return busy ? HandoffProbe.Busy : HandoffProbe.Idle;
+
+        HandoffProbe Missing(string channel)
+        {
+            freeSince=null;
+            unavailableSince??=now;
+            MissingChannel=channel;
+            return HandoffProbe.Waiting;
+        }
+    }
+
     internal HandoffPhase Tick(long now,bool busy,bool menu,bool occupied)
     {
+        if(MissingChannel!=null) throw new InvalidOperationException("Statusabfrage unvollständig.");
         if(menu) menuAt??=now;
         if(busy) ActiveSeen=true;
         if(!ActiveSeen)
