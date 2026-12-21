@@ -211,6 +211,10 @@ func run() {
 			}
 			return 0
 		}
+		if m == 0x113 && w == 72 {
+			updateMiniVisibility()
+			return 0
+		}
 		if m == 0x113 && w == 42 {
 			call("KillTimer", h, 42)
 			if popup != 0 {
@@ -243,7 +247,11 @@ func run() {
 			return 0
 		}
 		if m == 16 {
-			if miniHWND != 0 { call("DestroyWindow", miniHWND) }
+			call("KillTimer", h, 72)
+			if miniHWND != 0 {
+				saveMiniPosition(miniHWND)
+				call("DestroyWindow", miniHWND)
+			}
 			icon(2, "", false)
 			call("PostQuitMessage", 0)
 			return 0
@@ -258,6 +266,9 @@ func run() {
 	wnd.Store(h)
 	icon(0, "", false)
 	close(trayReady)
+	miniPref = loadMiniPreference(dir)
+	call("SetTimer", h, 72, 1000, 0)
+	updateMiniVisibility()
 	go open()
 	var msg [8]uintptr
 	for int32(call("GetMessageW", uintptr(unsafe.Pointer(&msg)), 0, 0, 0)) > 0 {

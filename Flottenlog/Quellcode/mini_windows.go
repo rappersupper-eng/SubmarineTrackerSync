@@ -40,11 +40,29 @@ func saveMiniPosition(h uintptr) {
 	}
 }
 
+var miniPref miniPreference
+var gameWindowClass = str("FFXIVGAME")
+
 func toggleMini() {
-	if miniHWND != 0 {
-		call("DestroyWindow",miniHWND)
+	if err := miniPref.set(!miniPref.enabled); err != nil {
+		ownPopup("Mini-Overlay: Einstellung für den nächsten Start konnte nicht gespeichert werden.")
+	}
+	updateMiniVisibility()
+}
+
+func updateMiniVisibility() {
+	if !miniPref.enabled && miniHWND == 0 { return }
+	// Find the game on this desktop even when minimized or out of focus.
+	// The launcher has a different window class.
+	gameOpen := call("FindWindowW", uintptr(unsafe.Pointer(gameWindowClass)), 0) != 0
+	if !miniPref.visible(gameOpen) {
+		if miniHWND != 0 {
+			saveMiniPosition(miniHWND)
+			call("DestroyWindow", miniHWND)
+		}
 		return
 	}
+	if miniHWND != 0 { return }
 	v := published.Load()
 	if v == nil { return }
 	height := miniHeight(v.Options)
@@ -86,7 +104,7 @@ func miniProc(h,m,w,l uintptr) uintptr {
 		refreshMini()
 		return 0
 	case 0xa5,16: // right click on caption or WM_CLOSE
-		call("DestroyWindow",h)
+		toggleMini()
 		return 0
 	case 2:
 		call("KillTimer",h,71)
