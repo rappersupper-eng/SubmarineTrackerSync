@@ -205,9 +205,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var now=Environment.TickCount64;
         // Only allow the visible title-screen overlay to bypass hidden game UI.
         pi.UiBuilder.DisableUserUiHide=!client.IsLoggedIn && overlay && active && !InDuty;
-        if (arrivals.Transition(client.IsLoggedIn))
+        if (arrivals.Transition(client.IsLoggedIn,InDuty))
         {
-            // A request started on the title screen cannot settle this login.
+            // An in-flight poll started before login or duty exit cannot confirm current pickups.
             preLoginJob=job!=null;
             changes.Signal(now-200);
         }
@@ -237,9 +237,9 @@ public sealed partial class Plugin : IDalamudPlugin
         if (utc>=nextReturn)
         {
             if (config.ChatReturn) changes.Signal(now-200);
-            if (arrivals.Online && !arrivals.Pending && state!=null)
+            if (arrivals.Online && !arrivals.Pending && !InDuty && state!=null)
             {
-                if (config.AutoOpenOnReturn && !InDuty) overlay=true;
+                if (config.AutoOpenOnReturn) overlay=true;
                 arrivals.Observe(config.HandledReturns,state.Team,utc,true,InDuty,false,out var changedReady);
                 if (changedReady) pi.SavePluginConfig(config);
             }

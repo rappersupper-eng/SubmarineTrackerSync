@@ -112,19 +112,23 @@ internal sealed class LoginArrivals
     internal bool Pending { get; private set; }
     internal bool Online { get; private set; }
 
-    internal bool Transition(bool online)
+    private bool wasInDuty;
+
+    internal bool Transition(bool online, bool inDuty=false)
     {
-        if (Online==online) return false;
+        // Keep the pre-duty handled set intact until a fresh post-duty poll.
+        bool refresh=online && (!Online || (wasInDuty && !inDuty));
         Online=online;
-        Pending=online;
-        return online;
+        wasInDuty=online && inDuty;
+        Pending=online && (Pending || refresh);
+        return refresh;
     }
 
     internal bool Observe(HashSet<string> handled, Dictionary<ulong,Group> fleet, long now,
         bool complete, bool inDuty, bool enabled, out bool changed)
     {
         changed=false;
-        if (!Online || !complete || (Pending && inDuty)) return false;
+        if (!Online || !complete || inDuty) return false;
         changed=UpdateHandled(handled,fleet,now,out var fresh);
         var open=Pending && enabled && fresh;
         Pending=false;

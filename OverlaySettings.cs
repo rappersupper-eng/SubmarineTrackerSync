@@ -25,6 +25,7 @@ public sealed partial class Plugin
             pi.SavePluginConfig(config);
         Hint("Einmalig nach dem ersten erfolgreichen Abgleich, auch ohne abholbereite Boote.");
         if (ImGui.Checkbox("Bei Rückkehr öffnen",ref config.AutoOpenOnReturn)) pi.SavePluginConfig(config);
+        Hint("Nach einem Inhalt öffnet sich das Overlay beim nächsten vollständigen Abgleich, wenn ein neu zurückgekehrtes Boot noch abholbereit ist.");
         if (ImGui.Button(overlay?"Overlay ausblenden":"Overlay einblenden")) overlay=!overlay;
         ImGui.Separator();
         Heading("Darstellung");

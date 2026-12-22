@@ -264,6 +264,42 @@ loginGate.Transition(false);loginGate.Transition(true);
 arrivalsFleet[2]=new(3,[new(4,1,100)]);
 Check(!LoginCheck(enabled:false) && !LoginCheck(),"respect disabled auto-open");
 
+{
+    var gateDuty=new LoginArrivals();
+    var seenDuty=new HashSet<string>();
+    var boatsDuty=new Dictionary<ulong,Group>{{1,new(1,[new(1,1,80),new(2,1,120),new(3,1,130)])}};
+    bool DutyPoll(long at,bool duty=false,bool valid=true,bool auto=true)=>
+        gateDuty.Observe(seenDuty,boatsDuty,at,valid,duty,auto,out _);
+    Check(gateDuty.Transition(true) && DutyPoll(100),"existing ready boat shown before duty");
+    Check(!gateDuty.Transition(true,true) && !DutyPoll(120,true) && !DutyPoll(135,true) &&
+        seenDuty.Count==1,"timer and sync in duty must not consume returns");
+    Check(gateDuty.Transition(true,false) && !gateDuty.Transition(true,false) && gateDuty.Pending,
+        "duty exit requests a single fresh poll");
+    Check(!DutyPoll(136,valid:false) && gateDuty.Pending,"ignore stale or incomplete response");
+    Check(DutyPoll(137) && !DutyPoll(138) && seenDuty.Count==3,"reopen once for simultaneous arrivals");
+    gateDuty.Transition(true,true);
+    Check(gateDuty.Transition(true,false) && !DutyPoll(150),"do not reopen dismissed boats");
+    gateDuty.Transition(true,true);
+    boatsDuty[2]=new(1,[new(4,1,151)]);
+    Check(!DutyPoll(152,true),"return in second FC");
+    boatsDuty[2]=new(2,[new(4,1,151)],Pickups:new(){{4,new(153,"A","a")}});
+    Check(gateDuty.Transition(true,false) && !DutyPoll(154),"skip already collected boat");
+    gateDuty.Transition(true,true);
+    boatsDuty[2]=new(3,[new(4,1,155)]);
+    Check(gateDuty.Transition(true,false) && !DutyPoll(160,auto:false) && !DutyPoll(161),
+        "disabled option consumes the return without opening");
+    var closed=new LoginArrivals();
+    var none=new HashSet<string>();
+    var one=new Dictionary<ulong,Group>{{1,new(1,[new(1,1,220)])}};
+    closed.Transition(true);
+    Check(!closed.Observe(none,one,200,true,false,true,out _),"overlay closed before duty");
+    closed.Transition(true,true);
+    Check(!closed.Observe(none,one,220,true,true,true,out _) && none.Count==0,"hidden in duty");
+    Check(closed.Transition(true,false) && closed.Observe(none,one,240,true,false,true,out _),
+        "open previously closed overlay after duty");
+    Console.WriteLine("Duty exit overlay OK: closed, simultaneous, collected, stale, disabled and dismissed");
+}
+
 var titleStart=new StartupOverlay();
 Check(!titleStart.TryOpen(false,false,true),"no startup overlay for pending or incomplete sync");
 Check(titleStart.TryOpen(true,false,true),"first successful title sync opens without boats");
