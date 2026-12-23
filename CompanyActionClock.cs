@@ -120,3 +120,36 @@ internal static class CompanyActionClock
         known!=null && known.Length==sample.Length &&
         sample.All(x=>known.Any(y=>x.Id==y.Id && Math.Abs(x.End-y.End)<=tolerance));
 }
+
+internal sealed class BuffSchedule
+{
+    private long due;
+    private int attempts;
+    private bool wasOpen;
+
+    internal void Trigger()
+    {
+        due=0;
+        attempts=0;
+    }
+
+    internal bool Ready(long now,bool open)
+    {
+        if(open && !wasOpen && attempts==0) Trigger();
+        wasOpen=open;
+        return now>=due;
+    }
+
+    internal bool Measured(long now,bool confirmed)
+    {
+        // Allow loading and one confirmation, but never poll a frozen clock indefinitely.
+        if(!confirmed && ++attempts<4)
+        {
+            due=now+2000;
+            return true;
+        }
+        attempts=0;
+        due=now+300000;
+        return false;
+    }
+}

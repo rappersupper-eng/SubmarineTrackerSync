@@ -29,7 +29,7 @@ public sealed partial class Plugin
     private Dictionary<int,(uint Id,string Name)>? actionIcons;
     private readonly Dictionary<string,(uint Id,string Name,long At)> activations=new();
     private long previousAt;
-    private long lastActivation;
+    private readonly BuffSchedule buffSchedule=new();
     private bool sawLiveTimers;
 
     // Dalamud supplies the event on the game thread. Keep only the action
@@ -37,6 +37,7 @@ public sealed partial class Plugin
     private void OnCompanyAction(Dalamud.Game.Chat.ILogMessage message)
     {
         if(message.LogMessageId is not (3126 or 3127 or 3128 or 3129 or 3130 or 3131)) return;
+        buffSchedule.Trigger();
         nextBuffCheck=0;
         previousBuffs=null;
         if(buffOwner==null || buffState is not {Enabled:true} || actionNames==null) return;
@@ -52,7 +53,7 @@ public sealed partial class Plugin
                 name=CompanyActionClock.Normalize(text.ExtractText());
             else if(message.TryGetIntParameter(0,out int id) && id>0)
                 name=actionNames.FirstOrDefault(x=>x.Value==(uint)id).Key;
-            lastActivation=Environment.TickCount64;
+            var lastActivation=Environment.TickCount64;
             if(name!=null && actionNames.TryGetValue(name,out var action))
                 activations[CompanyActionClock.BaseName(name)]=(action,name,lastActivation);
         }
@@ -245,7 +246,7 @@ public sealed partial class Plugin
                 previousBuffs=confirmedActions=null;
                 activations.Clear();
                 sawLiveTimers=false;
-                lastActivation=0;
+                buffSchedule.Trigger();
                 buffOwner=null;
                 return;
             }
@@ -267,8 +268,14 @@ public sealed partial class Plugin
                 previousBuffs=confirmedActions=null;
                 activations.Clear();
                 sawLiveTimers=false;
-                lastActivation=0;
+                buffSchedule.Trigger();
                 refreshBuffConfig=0;
+            }
+            if (buffState is {Enabled:true})
+            {
+                var manager=RaptureAtkUnitManager.Instance();
+                var window=manager==null ? null : manager->GetAddonByName("FreeCompanyAction");
+                if(!buffSchedule.Ready(now,window!=null && window->IsVisible)) return;
             }
             if (now>=refreshBuffConfig)
             {
@@ -281,11 +288,10 @@ public sealed partial class Plugin
                 previousBuffs=confirmedActions=null;
                 activations.Clear();
                 sawLiveTimers=false;
-                lastActivation=0;
+                buffSchedule.Trigger();
                 return;
             }
             lastBuffSample=now;
-            nextBuffCheck=now+(now-lastActivation<15000 ? 2000 : 3000);
             var effects=new List<string>();
             foreach (var status in player.StatusList)
             {
@@ -294,17 +300,15 @@ public sealed partial class Plugin
                 if (row.IsFcBuff) effects.Add(CompanyActionClock.Normalize(row.Name.ToString()));
             }
             var sample=ReadActions(utc,effects.ToArray());
-            if (sample==null)
-            {
-                previousBuffs=null;
-                return;
-            }
-            var stable=now-previousAt is >=1900 and <=15000 && CompanyActionClock.Matches(previousBuffs,sample,1);
+            var stable=sample!=null && now-previousAt is >=1900 and <=15000 &&
+                CompanyActionClock.Matches(previousBuffs,sample,1);
+            var retry=buffSchedule.Measured(now,stable);
             previousAt=now;
-            previousBuffs=sample;
-            if (!stable)
+            previousBuffs=retry ? sample : null;
+            if (sample==null || !stable)
             {
-                buffDiagnostic="Warte auf zweite Messung mit gleicher Endzeit";
+                if(!retry) buffDiagnostic+=" • Nächste Prüfung in 5 Minuten";
+                else if(sample!=null) buffDiagnostic="Warte auf zweite Messung mit gleicher Endzeit";
                 return;
             }
             confirmedActions=sample;
@@ -322,7 +326,7 @@ public sealed partial class Plugin
             previousBuffs=confirmedActions=null;
             activations.Clear();
             sawLiveTimers=false;
-            lastActivation=0;
+            buffSchedule.Trigger();
             nextBuffCheck=now+60000;
         }
     }

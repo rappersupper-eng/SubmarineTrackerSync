@@ -29,6 +29,19 @@ using SubmarineTrackerSync;
           CompanyActionClock.Background(1005,effects,[7650,7650],[],null,[])==null,
           "unknown rank, no clock, invalid clock and loading must not overwrite data");
     Check(!CompanyActionClock.Matches(login,CompanyActionClock.Background(1003,effects,[7652,7655],rows,null,[])!,1),"frozen background clock");
+    var schedule=new BuffSchedule();
+    Check(schedule.Ready(0,false) && schedule.Measured(0,false) && !schedule.Ready(1999,false) &&
+        schedule.Ready(2000,false) && !schedule.Measured(2000,true),"login and confirmation");
+    Check(!schedule.Ready(301999,false) && schedule.Ready(302000,false),"five minute interval");
+    schedule.Measured(302000,true);
+    schedule.Trigger();
+    Check(schedule.Ready(302001,false),"renewal interrupts interval");
+    for(int i=0;i<4;i++)
+        Check(schedule.Ready(302001+i*2000,false) && schedule.Measured(302001+i*2000,false)==(i<3),"bounded loading");
+    Check(!schedule.Ready(310001,false) && schedule.Ready(310002,true),"manual window fallback");
+    schedule.Measured(310002,true);
+    Check(!schedule.Ready(314002,true),"open window does not repeat");
+    Console.WriteLine("Buff schedule OK: login, confirmation, 5 minutes, renewal, bounded retries, manual window");
     Console.WriteLine("Background buffs OK: login, renewal, rank change, slot swap, missing and frozen timers");
     var observed=CompanyActionClock.Read(1000,effects,rows,[7652,7655])!;
     Check(observed[0].End==8652 && observed[1].End==8655,"preserve distinct action timers");

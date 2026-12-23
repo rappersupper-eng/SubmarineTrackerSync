@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, feature/company-buffs-0744, fix/panel-ipc-0748, fix/duty-return-overlay-0749, feature/background-buffs-0750]
+    branches: [main, feature/company-buffs-0744, fix/panel-ipc-0748, fix/duty-return-overlay-0749, feature/background-buffs-0750, fix/buff-interval-0751]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -117,7 +117,7 @@ jobs:
             }
           } finally { $archive.Dispose() }
       - name: Package Flottenlog x64
-        if: ${{ !startsWith(env.PLUGIN_VERSION, '0.7.48.') && !startsWith(env.PLUGIN_VERSION, '0.7.49.') && !startsWith(env.PLUGIN_VERSION, '0.7.50.') }}
+        if: ${{ !startsWith(env.PLUGIN_VERSION, '0.7.48.') && !startsWith(env.PLUGIN_VERSION, '0.7.49.') && !startsWith(env.PLUGIN_VERSION, '0.7.50.') && !startsWith(env.PLUGIN_VERSION, '0.7.51.') }}
         shell: pwsh
         run: |
           Push-Location Flottenlog/Quellcode
@@ -197,9 +197,11 @@ jobs:
           if ($env:PROMOTE_108 -eq 'true') {
             $notes = "Fachverwaltung je FC unter Lager in Plugin und Flottenlog 1.0.6 (Windows x64, unsigniert). Materialprüfung über alle freigeschalteten Fächer. Migration 009 nach 008 erforderlich. Versionen automatisiert getestet, kein Praxistest im Spiel. [Anleitung]($base/blob/$tag/ANLEITUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
           }
-          $pluginOnly = $version -like '0.7.48.*' -or $version -like '0.7.49.*' -or $version -like '0.7.50.*'
+          $pluginOnly = $version -like '0.7.48.*' -or $version -like '0.7.49.*' -or $version -like '0.7.50.*' -or $version -like '0.7.51.*'
           if ($pluginOnly) {
-            $change = if ($version -like '0.7.50.*') {
+            $change = if ($version -like '0.7.51.*') {
+              "Gildenbuffs alle fünf Minuten prüfen, bei Anmeldung und Kommandoänderung sofort. Kurze Kontrollmessung vor der Übertragung."
+            } elseif ($version -like '0.7.50.*') {
               "Gildentimer bei Anmeldung und Kommandoänderung im Hintergrund prüfen. Bei fehlenden Clientdaten den letzten Stand behalten. Diagnose unter /sm."
             } elseif ($version -like '0.7.49.*') {
               "Bei Rückkehr öffnen: Nach dem Inhalt werden neue, noch abholbereite Boote auch bei zuvor geschlossenem Overlay angezeigt."
