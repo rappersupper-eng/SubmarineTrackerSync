@@ -11,6 +11,25 @@ using SubmarineTrackerSync;
     Check(CompanyActionClock.ActiveLabel(["Kampfroutine-Bonus III","2"],catalog)==null &&
           CompanyActionClock.ActiveLabel(["Kampfroutine-Bonus II","Kampfroutine-Bonus III","2st"],catalog)==null,
           "reject stock and ambiguous rank");
+    var login=CompanyActionClock.Background(1000,effects,[7652,7655],rows,null,[])!;
+    Check(login[0].Id==31 && login[1].End==8655,"closed login via action symbols");
+    var resumed=CompanyActionClock.Background(1003,effects,[7652,7649],[],login,[])!;
+    Check(resumed[0].Id==43 && resumed[1].Id==31 && CompanyActionClock.Matches(login,resumed,1),"reordered slots at relog");
+    var renewed=CompanyActionClock.Background(1005,effects,[86399,7650],[],login,[(31u,rows[0].Item2,1L)])!;
+    Check(renewed[0].End==87404 && renewed[1].End==8655 && !CompanyActionClock.Matches(login,renewed,5),"renew same action");
+    var rankUp=CompanyActionClock.Background(1005,effects,[86399,7650],[],login,[(61u,"Kampfroutine-Bonus III",1L)])!;
+    Check(rankUp[0].Id==61 && rankUp[1].Id==43,"activation rank wins over old rank");
+    var swap=CompanyActionClock.Background(1006,["Neu",effects[0]],[7649,86398],[],login,[(7u,"Neu II",2L)])!;
+    Check(swap[0].Id==43 && swap[1].Id==7,"changed effect with retained slot");
+    Check(CompanyActionClock.Background(1006,[effects[0]],[0,7649],[],login,[])![0].Id==43,"one slot remains");
+    Check(CompanyActionClock.Background(1000,effects,[0,0],rows,login,[])==null &&
+          CompanyActionClock.Background(1000,[],[0,0],[],null,[])==null &&
+          CompanyActionClock.Background(1005,effects,[86399,7650],[],login,[])==null &&
+          CompanyActionClock.Background(1005,effects,[86401,7650],rows,login,[])==null &&
+          CompanyActionClock.Background(1005,effects,[7650,7650],[],null,[])==null,
+          "unknown rank, no clock, invalid clock and loading must not overwrite data");
+    Check(!CompanyActionClock.Matches(login,CompanyActionClock.Background(1003,effects,[7652,7655],rows,null,[])!,1),"frozen background clock");
+    Console.WriteLine("Background buffs OK: login, renewal, rank change, slot swap, missing and frozen timers");
     var observed=CompanyActionClock.Read(1000,effects,rows,[7652,7655])!;
     Check(observed[0].End==8652 && observed[1].End==8655,"preserve distinct action timers");
     var pair=CompanyActionClock.Read(1000,effects,rows,[7200,6100])!;

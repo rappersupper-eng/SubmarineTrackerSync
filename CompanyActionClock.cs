@@ -56,6 +56,66 @@ internal static class CompanyActionClock
         return sample.ToArray();
     }
 
+    // The character effects prove membership, but their order and timers are unrelated
+    // to the FC slots. Keep each deadline attached to its own game slot.
+    internal static CompanyBuff[]? Background(long utc,string[] effects,uint[] timer,
+        (uint Id,string Name)[] live, CompanyBuff[]? known, (uint Id,string Name,long At)[] activations)
+    {
+        if(timer.Length!=2 || effects.Length>2 || timer.Any(t=>t>86400) ||
+           timer.Count(t=>t>0)!=effects.Length || effects.Distinct().Count()!=effects.Length) return null;
+        if(effects.Length==0) return null; // uninitialized arrays are not a confirmed empty FC
+        var seconds=timer.Where(t=>t>0).ToArray();
+        var rows=new (uint Id,string Name)[effects.Length];
+        var used=new HashSet<string>();
+        bool Assign(int i,uint id,string name)
+        {
+            var key=BaseName(name);
+            if(!effects.Contains(key) || !used.Add(key)) return false;
+            rows[i]=(id,name);
+            return true;
+        }
+
+        if(known!=null && known.Length==seconds.Length && activations.Length==0 &&
+           known.Select((x,i)=>x.End>utc && Math.Abs(x.End-(utc+seconds[i]))<=1).All(x=>x) &&
+           known.Select(x=>BaseName(x.Name)).Order().SequenceEqual(effects.Order()))
+            return Read(utc,effects,known.Select(x=>(x.Id,x.Name)).ToArray(),timer[0]==0?[timer[1],0]:timer);
+
+        // Match unchanged deadlines first, including after relog, slot compaction
+        // or a swap. Do not copy a rank from an expired slot onto a new action.
+        for(int i=0;i<seconds.Length;i++)
+        {
+            long end=utc+seconds[i];
+            var matches=known?.Where(x=>x.End>utc && Math.Abs(x.End-end)<=1 &&
+                effects.Contains(BaseName(x.Name))).ToArray();
+            if(matches is {Length:1} && (seconds.Length==1 ||
+               Math.Abs(matches[0].End-end)<Math.Abs(matches[0].End-(utc+seconds[1-i]))))
+                Assign(i,matches[0].Id,matches[0].Name);
+        }
+        // An activation is a name/rank hint only. The actual deadline must
+        // come from the agent, never from a 24h estimate or a status timer.
+        var recent=activations.Where(x=>effects.Contains(BaseName(x.Name)) &&
+            !used.Contains(BaseName(x.Name))).OrderBy(x=>x.At).ToArray();
+        var fresh=Enumerable.Range(0,seconds.Length).Where(i=>rows[i].Id==0 && seconds[i]>=86310)
+            .OrderBy(i=>seconds[i]).ToArray();
+        if(recent.Length>0 && fresh.Length==recent.Length &&
+           (recent.Length==1 || recent[0].At!=recent[1].At || seconds[0]==seconds[1]))
+        {
+            for(int j=0;j<fresh.Length;j++)
+                if(!Assign(fresh[j],recent[j].Id,recent[j].Name)) return null;
+        }
+        if(live.Length==rows.Length)
+        {
+            for(int i=0;i<rows.Length;i++)
+            {
+                if(rows[i].Id==0 && !Assign(i,live[i].Id,live[i].Name)) return null;
+            }
+        }
+        if(rows.Any(r=>r.Id==0)) return null;
+        foreach(var a in recent)
+            if(!rows.Any(r=>r.Id==a.Id)) return null;
+        return Read(utc,effects,rows,[seconds[0],seconds.Length==2?seconds[1]:0]);
+    }
+
     internal static bool Matches(CompanyBuff[]? known,CompanyBuff[] sample,int tolerance) =>
         known!=null && known.Length==sample.Length &&
         sample.All(x=>known.Any(y=>x.Id==y.Id && Math.Abs(x.End-y.End)<=tolerance));

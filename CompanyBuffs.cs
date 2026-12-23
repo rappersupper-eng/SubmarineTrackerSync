@@ -26,6 +26,54 @@ public sealed partial class Plugin
     private string buffTransfer="Noch keine Übertragung";
     private long lastBuffSample;
 
+    private Dictionary<int,(uint Id,string Name)>? actionIcons;
+    private readonly Dictionary<string,(uint Id,string Name,long At)> activations=new();
+    private long previousAt;
+    private long lastActivation;
+    private bool sawLiveTimers;
+
+    // Dalamud supplies the event on the game thread. Keep only the action
+    // identifier/name, never the chat text, sender, or a reference to the event.
+    private void OnCompanyAction(Dalamud.Game.Chat.ILogMessage message)
+    {
+        if(message.LogMessageId is not (3126 or 3127 or 3128 or 3129 or 3130 or 3131)) return;
+        nextBuffCheck=0;
+        previousBuffs=null;
+        if(buffOwner==null || buffState is not {Enabled:true} || actionNames==null) return;
+        if(message.LogMessageId is 3127 or 3130 or 3131)
+        {
+            activations.Clear();
+            return;
+        }
+        try
+        {
+            string? name=null;
+            if(message.TryGetStringParameter(0,out var text))
+                name=CompanyActionClock.Normalize(text.ExtractText());
+            else if(message.TryGetIntParameter(0,out int id) && id>0)
+                name=actionNames.FirstOrDefault(x=>x.Value==(uint)id).Key;
+            lastActivation=Environment.TickCount64;
+            if(name!=null && actionNames.TryGetValue(name,out var action))
+                activations[CompanyActionClock.BaseName(name)]=(action,name,lastActivation);
+        }
+        catch(Exception) { buffDiagnostic="Kommandoereignis erkannt • prüfe Timer"; }
+    }
+
+    private unsafe (uint Id,string Name)[] ActiveIcons()
+    {
+        var stage=AtkStage.Instance();
+        if(stage==null || actionIcons==null) return [];
+        var numbers=stage->GetNumberArrayData(NumberArrayType.FreeCompanyAction);
+        if(numbers==null || numbers->IntArray==null || numbers->Size<11) return [];
+        // Never scan the purchasable inventory (count at 11, rows from 12).
+        // Accept only unique CompanyAction icons in the active header.
+        var result=new List<(uint Id,string Name)>(2);
+        foreach(var value in numbers->Span[..11])
+            if(actionIcons.TryGetValue(value,out var action) && !result.Contains(action))
+                result.Add(action);
+        return result.Count<=2 ? result.ToArray() : [];
+    }
+
     private unsafe CompanyBuff[]? ReadActions(long utc,string[] effects)
     {
         var manager=RaptureAtkUnitManager.Instance();
@@ -37,20 +85,6 @@ public sealed partial class Plugin
             window=manager->GetAddonByName("FreeCompanyStatus");
             source="Status";
         }
-        if (window==null || !window->IsVisible)
-        {
-            var cached=confirmedActions;
-            if (cached==null || cached.Any(x=>x.End<=utc) ||
-                !cached.Select(x=>CompanyActionClock.BaseName(x.Name)).Order().SequenceEqual(effects.Order()))
-            {
-                confirmedActions=null;
-                buffDiagnostic=$"Fenster nicht erkannt • Effekte {effects.Length} • Kommandos öffnen";
-                return null;
-            }
-            buffDiagnostic="Bestätigte Endzeiten aus der letzten Messung";
-            return cached;
-        }
-        confirmedActions=null;
         var agent=AgentFreeCompany.Instance();
         var prefix=$"{DateTime.Now:HH:mm:ss} • {source} • Effekte {effects.Length}";
         buffLastWindow=prefix;
@@ -63,6 +97,40 @@ public sealed partial class Plugin
             .Where(x=>x.RowId!=0).Select(x=>(Name:CompanyActionClock.Normalize(x.Name.ToString()),x.RowId))
             .Where(x=>x.Name.Length!=0).GroupBy(x=>x.Name).Where(g=>g.Count()==1)
             .ToDictionary(g=>g.Key,g=>g.First().RowId);
+
+        actionIcons??=data.GetExcelSheet<Lumina.Excel.Sheets.CompanyAction>()
+            .Where(x=>x.RowId!=0 && x.Icon!=0)
+            .Select(x=>(Icon:(int)x.Icon,Id:x.RowId,Name:CompanyActionClock.Normalize(x.Name.ToString())))
+            .Where(x=>actionNames.ContainsKey(x.Name)).GroupBy(x=>x.Icon).Where(g=>g.Count()==1)
+            .ToDictionary(g=>g.Key,g=>(g.First().Id,g.First().Name));
+
+        var clock=agent->ActionTimeRemaining;
+        uint[] remaining=new uint[2];
+        for (int i=0;i<2;i++)
+        {
+            var raw=clock.TimeRemainingAtUpdate[i];
+            remaining[i]=raw>clock.TimeSinceUpdate ? raw-clock.TimeSinceUpdate : 0;
+        }
+        if(window==null || !window->IsVisible)
+        {
+            var icons=ActiveIcons();
+            var now=Environment.TickCount64;
+            var recent=activations.Values.Where(x=>now-x.At<=60000).ToArray();
+            buffLastWindow=$"{DateTime.Now:HH:mm:ss} • Hintergrund • Effekte {effects.Length} • Symbole {icons.Length} • Ereignisse {recent.Length} • Timer {remaining[0]} / {remaining[1]} • Takt {clock.TimeSinceUpdate}";
+            if(effects.Length==0 && remaining.All(x=>x==0) && sawLiveTimers &&
+               confirmedActions is {Length:>0} last && last.All(x=>x.End<=utc))
+            {
+                buffDiagnostic="Letztes bestätigtes Kommando abgelaufen";
+                return [];
+            }
+            var known=previousBuffs??confirmedActions??buffState?.Slots;
+            if(known!=null && !known.All(x=>actionNames.GetValueOrDefault(x.Name)==x.Id)) known=null;
+            var measured=CompanyActionClock.Background(utc,effects,remaining,icons,known,recent);
+            buffDiagnostic=measured!=null ? "Gildentimer im Hintergrund erkannt" :
+                remaining.All(x=>x==0) ? "Keine aktiven Gildentimer geladen • Serverstand bleibt erhalten" :
+                "Zuordnung von Rang und Timer unklar • Serverstand bleibt erhalten";
+            return measured;
+        }
 
         var names=new List<(float Y,uint Id,string Name)>();
         bool empty=false;
@@ -128,13 +196,6 @@ public sealed partial class Plugin
             }
         }
         Scan(&window->UldManager,0);
-        var clock=agent->ActionTimeRemaining;
-        uint[] remaining=new uint[2];
-        for (int i=0;i<2;i++)
-        {
-            var raw=clock.TimeRemainingAtUpdate[i];
-            remaining[i]=raw>clock.TimeSinceUpdate ? raw-clock.TimeSinceUpdate : 0;
-        }
         buffLastWindow=$"{prefix} • Texte {texts}/{nested} • Listen {lists} • Zeilen {seenRows.Count} • Zellen {cellCount} • Namen {catalogHits} • Treffer {names.Count} • Timer {remaining[0]} / {remaining[1]} • Takt {clock.TimeSinceUpdate}";
         if (names.Count==0 && !empty || names.Count>2 || names.Count==2 && names[0].Y==names[1].Y)
         {
@@ -182,6 +243,9 @@ public sealed partial class Plugin
                     service==null || connecting || leaving || health.Failures!=0 ? "Teamverbindung fehlt" :
                     "FC nicht im Team oder Rechte fehlen";
                 previousBuffs=confirmedActions=null;
+                activations.Clear();
+                sawLiveTimers=false;
+                lastActivation=0;
                 buffOwner=null;
                 return;
             }
@@ -201,6 +265,9 @@ public sealed partial class Plugin
                 buffPlayer=player.GameObjectId;
                 buffState=null;
                 previousBuffs=confirmedActions=null;
+                activations.Clear();
+                sawLiveTimers=false;
+                lastActivation=0;
                 refreshBuffConfig=0;
             }
             if (now>=refreshBuffConfig)
@@ -212,10 +279,13 @@ public sealed partial class Plugin
             {
                 buffDiagnostic="Überwachung für diese FC nicht aktiviert";
                 previousBuffs=confirmedActions=null;
+                activations.Clear();
+                sawLiveTimers=false;
+                lastActivation=0;
                 return;
             }
             lastBuffSample=now;
-            nextBuffCheck=now+3000;
+            nextBuffCheck=now+(now-lastActivation<15000 ? 2000 : 3000);
             var effects=new List<string>();
             foreach (var status in player.StatusList)
             {
@@ -229,7 +299,8 @@ public sealed partial class Plugin
                 previousBuffs=null;
                 return;
             }
-            var stable=CompanyActionClock.Matches(previousBuffs,sample,1);
+            var stable=now-previousAt is >=1900 and <=15000 && CompanyActionClock.Matches(previousBuffs,sample,1);
+            previousAt=now;
             previousBuffs=sample;
             if (!stable)
             {
@@ -237,6 +308,8 @@ public sealed partial class Plugin
                 return;
             }
             confirmedActions=sample;
+            sawLiveTimers=sample.Length>0;
+            activations.Clear();
             if (CompanyActionClock.Matches(current.Slots,sample,5) && utc-current.At<300) return;
             buffTransfer="Sende bestätigte Messung";
             buffRequest=service.BuffApi.Buffs(buffFc,new {At=utc,Slots=sample},current.Revision);
@@ -247,6 +320,9 @@ public sealed partial class Plugin
             // Optional migration or client data unavailable. Keep vessel sync independent and silent.
             buffOwner=null;
             previousBuffs=confirmedActions=null;
+            activations.Clear();
+            sawLiveTimers=false;
+            lastActivation=0;
             nextBuffCheck=now+60000;
         }
     }

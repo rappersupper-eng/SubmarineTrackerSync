@@ -108,6 +108,7 @@ public sealed partial class Plugin : IDalamudPlugin
         pi.UiBuilder.Draw+=Draw;
         pi.UiBuilder.OpenConfigUi+=Show;
         pi.UiBuilder.OpenMainUi+=Show;
+        chat.LogMessage+=OnCompanyAction;
         framework.Update+=Tick;
     }
     private readonly TeamSetup teamSetup=new();
@@ -146,6 +147,7 @@ public sealed partial class Plugin : IDalamudPlugin
     }
     public void Dispose()
     {
+        chat.LogMessage-=OnCompanyAction;
         framework.Update-=Tick;
         pi.UiBuilder.DisableUserUiHide=false;
         pi.UiBuilder.Draw-=Draw;
