@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="Flottenlog" Manufacturer="SubmarineTrackerSync" Version="1.0.13"
+  <Package Name="Flottenlog" Manufacturer="SubmarineTrackerSync" Version="1.0.14"
            Language="1031" Scope="perUser" InstallerVersion="500"
            UpgradeCode="598e9eef-f085-475a-8e79-c93e6a30881d">
     <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von Flottenlog ist bereits installiert." Schedule="afterInstallInitialize" />

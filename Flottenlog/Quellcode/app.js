@@ -9,14 +9,33 @@ const p=s.Pages||{},ok=(n===5?!!s.Complete&&Object.keys(p).length===5:[1,3,4].in
 const count=id=>sum(open,i=>p[i]?.Items?.[id]||0),mat=id=>count(id)+count(id+':HQ')
 return {ok,count,mat,value:ok&&!entries(prices).some(([i])=>count(i+':HQ'))?sum(entries(prices),([i,n])=>n*count(i)):null,low:[10155,10373].filter(i=>ok&&mat(i)<s.Limits?.[i])}
 }
+// Settlement always requires fresh data. Only the display may use older pages.
 function saleInventory(g,at=now()){
+const stock=stockSnapshot(g,at)
+return stock&&at-stock.captured<=86400?stock:null
+}
+function stockSnapshot(g,at=now()){
 const scope=v.Billing?.[g.id],s=g.s
-if(scope==null)return {...inventory(s,at),captured:s.At}
+if(scope==null){
+ if(!(s.At>0&&s.At<=at+5))return null
+ return {...inventory(s,s.At),captured:s.At}
+}
 if(!Array.isArray(scope)||!scope.length||!scope.every((n,i)=>Number.isInteger(n)&&n>=1&&n<=5&&(!i||n>scope[i-1])))return null
 const selected=scope.map(n=>s.Pages?.[n])
-if(!selected.every(p=>p?.Items&&p.Member&&p.Revision>0&&p.Revision<=s.Revision&&p.At>0&&at-p.At>=-5&&at-p.At<=86400))return null
+if(!selected.every(p=>p?.Items&&p.Member&&p.Revision>0&&p.Revision<=s.Revision&&p.At>0&&at-p.At>=-5))return null
 const count=id=>sum(selected,x=>x.Items[id]||0)
 return {captured:Math.min(...selected.map(p=>p.At)),count,value:entries(prices).some(([i])=>count(i+':HQ'))?null:sum(entries(prices),([i,n])=>n*count(i))}
+}
+function stockValue(groups,at=now()){
+if(!groups.length)return '–'
+const stale=groups.some(g=>at-g.stock.captured>86400)
+const tip=groups.map(g=>{
+ const scope=v.Billing?.[g.id]
+ const times=scope?scope.map(n=>'Fach '+n+' · '+date(g.s.Pages[n].At)).join(' / '):date(g.stock.captured)
+ return g.name+' · '+times
+}).join('\n')
+const title=(stale?'Älter als 24 Stunden':'Aktuell')+' · zuletzt erfasst\n'+tip
+return '<span class="stock-'+(stale?'old':'fresh')+'" tabindex="0" title="'+esc(title)+'">'+gil(sum(groups,g=>g.stock.value))+'</span>'
 }
 function valid(q,g){
 const sale=saleInventory(g)
@@ -31,7 +50,7 @@ document.querySelectorAll('[data-t]').forEach(x=>{let t=x.dataset.t-now();x.text
 document.querySelectorAll('[data-start]').forEach(x=>{let s=+x.dataset.start,t=+x.dataset.end;x.style.width=Math.max(0,Math.min(100,(now()-s)*100/Math.max(1,t-s)))+'%'})
 }
 function btn(label,fn,cls=''){return `<button class="${cls}" data-n="${actions.push(fn)-1}">${esc(label)}</button>`}
-function panel(title,body,cls=''){return `<section class="${cls}"><h2>${esc(title)}</h2>${body}</section>`}
+function panel(title,body,cls='',stockGroup=null){return `<section class="${cls}"><h2>${esc(title)}${stockGroup?' · '+stockValue(stockGroup):''}</h2>${body}</section>`}
 function tile(k,x){return `<div class="tile"><small>${esc(k)}</small><b>${esc(x)}</b></div>`}
 function grid(...x){return '<div class="grid">'+x.join('')+'</div>'}
 function table(cols,rows){return rows.length?'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>Keine Einträge vorhanden.</p>'}
@@ -41,8 +60,8 @@ function prepare(){
 d=v.Data||{};a=d.Access||{};boss=!!a.Me&&a.Leader===a.Me;admin=boss||!!a.Officers?.[a.Me]
 fleet=entries(d.Fleet).map(([id,g])=>{
 let s=d.Stock?.[id]||{},name=g.Labels?.[0]||'FC '+id
-const inv=inventory(s),sale=v.Billing?.[id]==null?{...inv,captured:s.At}:saleInventory({id,s})
-return {id,name,s,sale,inv,book:d.Ledger?.Books?.[id],list:(g.Boats||[]).map((b,j)=>{
+const inv=inventory(s),stock=stockSnapshot({id,s}),sale=saleInventory({id,s})
+return {id,name,s,sale,stock,inv,book:d.Ledger?.Books?.[id],list:(g.Boats||[]).map((b,j)=>{
 let t=b.Return,p=g.Pickups?.[b.Id],raw=g.Condition?.[b.Id],picked=!!t&&p?.At>=t
 return {id,name,label:g.Labels?.[b.Id]||'Boot '+(j+1),t,p,picked,level:b.Rank,ready:!!t&&!picked&&t<=now(),wear:raw!=null&&raw>=0&&raw<=30000?fmt(Math.round(raw/3)/100)+' %':'–',start:v.Starts?.[id+'/'+b.Id+'/'+t]}
 })}
@@ -52,13 +71,13 @@ boats=fleet.flatMap(g=>g.list).sort((x,y)=>(!x.t||x.picked?Infinity:x.t)-(!y.t||
 }
 function warnings(){return fleet.map(g=>g.inv.low.map(i=>`<p class="warn">${esc(g.name)} · ${i===10155?'Treibstoff':'Reparaturmaterial'}　${g.inv.mat(i)} / ${g.s.Limits[i]}</p>`).join('')).join('')}
 function home(){
-const known=fleet.filter(g=>g.sale?.value!=null)
+const known=fleet.filter(g=>g.stock?.value!=null)
 const caption=known.length&&known.length<fleet.length?'Lagerwert · Teilsumme ('+known.length+'/'+fleet.length+' FCs)':'Lagerwert'
 let next=boats.find(b=>!b.picked&&b.t>now()),mine=d.Ledger?.Mine||[]
-return grid(tile('U-Boote',boats.length),tile('Abholbereit',boats.filter(b=>b.ready).length),tile(caption,known.length?gil(sum(known,g=>g.sale.value)):'Unvollständig'),tile('Für mich offen',gil(sum(mine.filter(x=>!x.Payment),x=>x.Amount))))+
+return grid(tile('U-Boote',boats.length),tile('Abholbereit',boats.filter(b=>b.ready).length),`<div class="tile"><small>${esc(caption)}</small><b>${known.length?stockValue(known):'Unvollständig'}</b></div>`,tile('Für mich offen',gil(sum(mine.filter(x=>!x.Payment),x=>x.Amount))))+
 (next?panel('Nächste Rückkehr',`<div class="spread"><b>${esc(next.label)} <small> / ${esc(next.name)}</small></b><b><em>${countdown(next)}</em></b></div><p>${date(next.t)} · ${boats.filter(b=>!b.picked&&b.t>now()&&b.t<=now()+86400).length} innerhalb von 24 Stunden</p>`,'hero'):'')+
 (warnings()?panel('Material nachfüllen',warnings()):'')+
-panel('Freie Gesellschaften',table(['Gesellschaft','Bereit','Nächste Rückkehr','Lagerwert'],fleet.map(g=>{let n=boats.find(b=>b.id===g.id&&!b.picked&&b.t>now());return [btn(g.name,()=>{fc=g.id;go(1)}),g.list.filter(b=>b.ready).length+' / '+g.list.length,n?countdown(n):'–',gil(g.sale?.value)]})))
+panel('Freie Gesellschaften',table(['Gesellschaft','Bereit','Nächste Rückkehr','Lagerwert'],fleet.map(g=>{let n=boats.find(b=>b.id===g.id&&!b.picked&&b.t>now());return [btn(g.name,()=>{fc=g.id;go(1)}),g.list.filter(b=>b.ready).length+' / '+g.list.length,n?countdown(n):'–',stockValue(g.stock?.value!=null?[g]:[])]})))
 }
 function selector(){return `<div class="line" style="margin-bottom:16px"><select id="fc"><option value="">Alle FCs</option>${fleet.map(g=>`<option value="${esc(g.id)}" ${fc===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`}
 function ships(){
@@ -84,10 +103,10 @@ let display=inv.ok?inv:prior?.ok?prior:null
 let state=inv.ok?'Aktuell · '+cap+'/'+cap+' Fächer bestätigt':!display?'Unbekannt · keine vollständige Erfassung':(now()-old.At>86400?'Veraltet':'Gespeichert')+' · letzter vollständiger Stand vom '+date(old.At)
 let pages='<details><summary>Fachdetails</summary>'+table(['Fach','Zuletzt erfasst','Treibstoff','Kits'],[1,2,3,4,5].map(i=>{if(i>cap)return [i,'Gesperrt','–','–'];let p=s.Pages?.[i],n=id=>p?(p.Items?.[id]||0)+(p.Items?.[id+':HQ']||0):'–';return [i,date(p?.At),n(10155),n(10373)]}))+'</details>'
 const tabs=v.Billing?.[id]?.join(', ')??'1–5'
-return panel(name+' · '+gil(g.sale?.value),controls+`<p>Abrechnungsfächer · ${s.LayoutVersion?'Teamregel':'lokal'} · ${esc(tabs||'Zuordnung prüfen')}</p><p>Material · ${state}</p>${pages}`+table(['Material','Bestand','Minimum'],[10155,10373].map(i=>[i===10155?'Treibstoff':'Reparaturmaterial',display?display.mat(i)+(inv.ok?'':' (alter Stand)'):'–',s.Limits?.[i]||0]))+(admin?btn('Mindestbestand ändern',()=>{
+return panel(name,controls+`<p>Abrechnungsfächer · ${s.LayoutVersion?'Teamregel':'lokal'} · ${esc(tabs||'Zuordnung prüfen')}</p><p>Material · ${state}</p>${pages}`+table(['Material','Bestand','Minimum'],[10155,10373].map(i=>[i===10155?'Treibstoff':'Reparaturmaterial',display?display.mat(i)+(inv.ok?'':' (alter Stand)'):'–',s.Limits?.[i]||0]))+(admin?btn('Mindestbestand ändern',()=>{
 let f=askNum('Treibstoff',s.Limits?.[10155]||0,999999);if(f==null)return
 let r=askNum('Reparaturmaterial',s.Limits?.[10373]||0,999999);if(r!=null)change('limits',id,s.Revision||0,{10155:f,10373:r},name+' · Mindestbestände speichern?')
-}):'')+(g.sale?.captured&&now()-g.sale.captured<=86400&&g.sale.captured<=now()+5&&(v.Billing?.[id]!=null||inv.ok)?'<details><summary>Beute nach Gegenstands-ID</summary>'+table(['ID','Anzahl','HQ','Stückpreis'],entries(prices).map(([i,n])=>[i,g.sale.count(i),g.sale.count(i+':HQ'),gil(n)]))+'</details>':''))
+}):'')+(g.sale?.captured&&now()-g.sale.captured<=86400&&g.sale.captured<=now()+5&&(v.Billing?.[id]!=null||inv.ok)?'<details><summary>Beute nach Gegenstands-ID</summary>'+table(['ID','Anzahl','HQ','Stückpreis'],entries(prices).map(([i,n])=>[i,g.sale.count(i),g.sale.count(i+':HQ'),gil(n)]))+'</details>':''),'',g.stock?.value!=null?[g]:[])
 }
 function pay(g){
 if(!g.book)return ''

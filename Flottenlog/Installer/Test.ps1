@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Test only on disposable hosted Windows runner' }
-$msi = (Resolve-Path Flottenlog-1.0.13-Windows-x64.msi).Path
+$msi = (Resolve-Path Flottenlog-1.0.14-Windows-x64.msi).Path
 $dir = Join-Path $env:LOCALAPPDATA Flottenlog
 $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Flottenlog.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Flottenlog.lnk'
