@@ -43,8 +43,14 @@ public sealed partial class Plugin
     private VesselSnapshot Snapshot(WorkshopTrip route)
     {
         var s=pi.GetIpcSubscriber<ulong,VesselSnapshot>("AutoRetainer.GetOfflineCharacterData").InvokeFunc(route.Target.CID);
-        if (s==null || s.CID!=route.Target.CID || s.FCID!=route.Fc)
-            throw new InvalidOperationException("AutoRetainer • Charakter oder FC nicht bestätigt.");
+        if(s==null) throw new InvalidOperationException("AutoRetainer • Charakterdaten fehlen.");
+        if(route.IdentityError(s.CID,s.FCID,automationPlayer.ContentId,CurrentCompany()) is {} error)
+            throw new InvalidOperationException(error);
+        if(s.FCID==0 && !route.ReportedLiveFc)
+        {
+            route.ReportedLiveFc=true;
+            safety.Note("Pult • AutoRetainer ohne FC-ID • aktive FC im Spiel bestätigt");
+        }
         return s;
     }
 

@@ -26,9 +26,12 @@ public sealed partial class Plugin
     private TravelCharacter ReadDestination(ulong fc,ulong cid)
     {
         if (!automationRead.RegisteredCharacters().Contains(cid))
-            throw new InvalidOperationException();
+            throw new InvalidOperationException("Zielcharakter nicht bei AutoRetainer registriert.");
         var data=pi.GetIpcSubscriber<ulong,TravelCharacter>("AutoRetainer.GetOfflineCharacterData").InvokeFunc(cid);
-        if (data==null || !data.ValidFor(cid,fc)) throw new InvalidOperationException();
+        if (data==null) throw new InvalidOperationException("AutoRetainer liefert keine Charakterdaten.");
+        if(data.CID!=cid) throw new InvalidOperationException("AutoRetainer meldet eine andere Charakter-ID.");
+        if(data.FCID!=0 && data.FCID!=fc) throw new InvalidOperationException("AutoRetainer meldet eine andere FC.");
+        if(!data.ValidFor(cid,fc)) throw new InvalidOperationException("AutoRetainer • Name oder Heimatwelt fehlt.");
         return data;
     }
 
@@ -109,6 +112,7 @@ public sealed partial class Plugin
             nextTravelCheck=0;
             RequestTravelRead();
         }
+        catch (InvalidOperationException ex) { CancelTrip(ex.Message,fault:SafetyFault.Start); }
         catch (Exception) { CancelTrip("AutoRetainer-Daten fehlen oder widersprechen der FC. Zuordnung prüfen.",fault:SafetyFault.Start); }
     }
 
@@ -182,7 +186,10 @@ public sealed partial class Plugin
             if(inventory && (loading || !live || cid!=route.Target.CID || frame.Company!=route.Fc ||
                 !WorkshopTrip.IsWorkshop(frame.Zone) || busy || frame.Occupied))
             { CancelTrip("Truhenauftrag • Werkstatt verlassen oder Charakter beschäftigt."); return; }
+            var previousReason=route.PendingReason;
             var step=route.Tick(now,frame);
+            if(route.Running && route.PendingReason is {} waitReason && previousReason!=waitReason)
+                safety.Note(waitReason+" • warte bis zu 10 s");
             if(step==TravelStep.Wait && route.Running)
                 route.ExplainWait(frame,travelRead.Ready,arrivals.Pending || preLoginJob,safety.Delay(now)>0);
             if(route.Phase==TravelPhase.Workshop && route.TrackZone(frame))
@@ -220,12 +227,33 @@ public sealed partial class Plugin
                 automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
             { CancelTrip("vnavmesh bewegt den Charakter oder sucht bereits einen Weg."); return; }
             if(route.Visit!=null) VerifyVisit();
-            var target=ReadDestination(route.Fc,route.Target.CID);
+            TravelCharacter target;
+            try { target=ReadDestination(route.Fc,route.Target.CID); }
+            catch(InvalidOperationException ex) { CancelTrip(ex.Message); return; }
+            if(step is TravelStep.FrontDoor or TravelStep.Entrance)
+            {
+                if(route.IdentityError(target.CID,target.FCID,cid,frame.Company) is {} problem)
+                { CancelTrip(problem); return; }
+                if(target.Name!=route.Target.Name || target.World!=route.Target.World)
+                { CancelTrip("AutoRetainer • Name oder Heimatwelt des Zielcharakters geändert."); return; }
+                if(target.FCID==0 && !route.ReportedLiveFc)
+                {
+                    route.ReportedLiveFc=true;
+                    safety.Note("AutoRetainer ohne FC-ID • aktive FC und Charakter im Spiel bestätigt");
+                }
+            }
             if(step==TravelStep.FrontDoor)
             {
-                if(LocatePlot(out var plot)!=PlotProximity.Near || target.FCID!=route.Fc ||
-                    target.Name!=route.Target.Name || target.World!=route.Target.World)
-                { CancelTrip("Gildengrundstück nicht bestätigt • kein Teleport."); return; }
+                var proximity=LocatePlot(out var plot);
+                if(proximity==PlotProximity.Unknown)
+                {
+                    if(route.PendingReason==null) safety.Note("Grundstück wird geladen • warte bis zu 10 s");
+                    route.WaitForEstate(now,plot.Id==0?"FC-Grundstück fehlt":"Bezirk, Welt oder Eingangsmarkierung unklar",step,frame.Zone);
+                    return;
+                }
+                if(proximity!=PlotProximity.Near)
+                { CancelTrip("FC-Grundstück außerhalb des Hauswegs • kein weiterer Teleport."); return; }
+                route.EstateConfirmed();
                 if(objects.LocalPlayer is not {} local || !HouseApproach.Valid(local.Position) || !HouseApproach.Valid(plot.Position))
                 { CancelTrip("Position am Gildenhaus ungültig."); return; }
                 var origin=local.Position;
@@ -237,8 +265,17 @@ public sealed partial class Plugin
             }
             if(step==TravelStep.Entrance)
             {
-                if(!OwnCompanyHouse() || target.FCID!=route.Fc || target.Name!=route.Target.Name || target.World!=route.Target.World)
-                { CancelTrip("Gildenhaus nicht eindeutig bestätigt. Kein Teleport."); return; }
+                if(!OwnCompanyHouse(out var reason,out var pending))
+                {
+                    if(pending)
+                    {
+                        if(route.PendingReason!=reason) safety.Note(reason+" • warte bis zu 10 s");
+                        route.WaitForEstate(now,reason,step,frame.Zone);
+                    }
+                    else CancelTrip(reason+" • kein Zutritt.");
+                    return;
+                }
+                route.EstateConfirmed();
                 panelRun=new(now){Entrance=true,Status="Gildenhaus bestätigt • Eingang zur Werkstatt suchen",Deadline=now+90000};
                 safety.Note(panelRun.Status);
                 return;

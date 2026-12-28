@@ -42,6 +42,43 @@ internal static class WorkshopTests
         var target=new TravelCharacter{CID=12,FCID=7,Name="Test Player",World="Shiva"};
         WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
         var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
+        {
+            var gate=New();
+            Check(gate.IdentityError(12,0,12,7)==null && gate.IdentityError(12,7,12,7)==null,"live FC confirms missing offline FC");
+            Check(gate.IdentityError(12,9,12,7)!=null && gate.IdentityError(12,0,12,9)!=null &&
+                gate.IdentityError(12,7,12,0)!=null && gate.IdentityError(11,0,12,7)!=null &&
+                gate.IdentityError(12,0,11,7)!=null,"reject conflicting IDs and unavailable live FC");
+            var yardFrame=at with {Zone=340,Plot=PlotProximity.Near};
+            var houseFrame=at with {Zone=343,Inside=true};
+            foreach(var (frame,step) in new[]{(yardFrame,TravelStep.FrontDoor),(houseFrame,TravelStep.Entrance)})
+            {
+                var delayed=New();
+                Check(delayed.Tick(1,frame)==step,"local route");
+                delayed.WaitForEstate(1,"Daten fehlen",step,frame.Zone);
+                Check(delayed.Tick(251,frame with {Verified=false})==TravelStep.Wait,"retry requires sync");
+                Check(delayed.Tick(501,frame with {Occupied=true})==TravelStep.Wait,"retry respects occupancy");
+                Check(delayed.Tick(10000,frame)==step,"retry only intended check");
+                delayed.EstateConfirmed();
+                Check(delayed.Tick(10002,frame)==TravelStep.Wait && delayed.Running,"confirmed once");
+                var timeout=New();
+                timeout.Tick(1,frame);
+                timeout.WaitForEstate(1,"Haus-ID fehlt",step,frame.Zone);
+                timeout.WaitForEstate(9999,"Haus-ID fehlt",step,frame.Zone);
+                Check(timeout.Tick(10001,frame)==TravelStep.Wait && !timeout.Running && timeout.Status.Contains("Haus-ID fehlt"),"fixed timeout and reason");
+                var conflict=New();
+                conflict.Tick(1,frame);
+                conflict.WaitForEstate(1,"Daten fehlen",step,frame.Zone);
+                Check(conflict.Tick(251,frame with {Company=8})==TravelStep.Wait && !conflict.Running,"reject FC switch on retry");
+            }
+            var loadingFc=New();
+            Check(loadingFc.Tick(1,yardFrame with {Company=0})==TravelStep.Wait &&
+                loadingFc.Tick(5000,yardFrame)==TravelStep.FrontDoor,"FC loads without teleport");
+            var missingPlot=New();
+            var unknownYard=yardFrame with {Plot=PlotProximity.Unknown};
+            missingPlot.Tick(1,unknownYard);
+            Check(missingPlot.Tick(10001,unknownYard)==TravelStep.Wait && !missingPlot.Running,"unknown plot bounded");
+            Console.WriteLine("Estate checks OK: live FC, identity conflict, yard, house, delayed load, fixed 10s timeout");
+        }
         var lobby=at with { Character=0,Company=0,Zone=0,Home=false };
         var cold=New(0);
         Check(cold.AwaitingTitle && cold.Tick(1,lobby with {Verified=false})==TravelStep.Wait,"title requires fresh read");

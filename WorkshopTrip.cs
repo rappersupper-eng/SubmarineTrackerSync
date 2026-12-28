@@ -38,6 +38,35 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal string Status {get;private set;}=test?"Wegtest • Teamfreigabe prüfen":"Teamfreigabe und Rückkehr prüfen";
     private bool doorStarted,entranceStarted;
     private bool loggedOut;
+    private long estateUntil=-1;
+    private TravelStep pendingEstate;
+    private uint pendingZone;
+    private string missing="";
+    internal string? PendingReason=>estateUntil>=0?missing:null;
+    internal bool ReportedLiveFc;
+
+    internal string? IdentityError(ulong cid,ulong offlineFc,ulong liveCid,ulong liveFc)
+    {
+        if(cid==0 || cid!=Target.CID || liveCid!=cid) return "Charakter-ID stimmt nicht mit der Zuordnung überein.";
+        if(Fc==0 || liveFc!=Fc) return "Aktive FC im Spiel nicht bestätigt.";
+        if(offlineFc!=0 && offlineFc!=Fc) return "AutoRetainer meldet eine andere FC.";
+        return null;
+    }
+
+    // Only reissue a local check. Never resend a teleport, login or interaction.
+    internal TravelStep WaitForEstate(long now,string reason,TravelStep step=TravelStep.Wait,uint zone=0)
+    {
+        if(estateUntil<0) estateUntil=now+10000;
+        if(step!=TravelStep.Wait) { pendingEstate=step; pendingZone=zone; }
+        missing=reason;
+        Status=reason+" • erneute Prüfung (max. 10 s)";
+        return TravelStep.Wait;
+    }
+    internal void EstateConfirmed()
+    {
+        estateUntil=-1;
+        pendingEstate=TravelStep.Wait;
+    }
     internal bool AwaitingTitle=>origin==0 && Phase==TravelPhase.Check && Visit==null;
     internal bool CheckPlot=>!doorStarted && !entranceStarted && Phase is TravelPhase.Check or TravelPhase.Recheck or TravelPhase.Workshop;
 
@@ -48,11 +77,11 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         if(exterior)
         {
             doorStarted=true;
-            Status="Am Gildenhaus • ohne Teleport zur Haustür";
+            Status="Haus in der Nähe • Grundstück prüfen";
             return TravelStep.FrontDoor;
         }
         entranceStarted=true;
-        Status="Im Haus • direkt zum Werkstatteingang";
+        Status="Im Haus • Eigentümer prüfen";
         return TravelStep.Entrance;
     }
     private uint departure;
@@ -102,6 +131,7 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
     internal TravelStep Tick(long now,TravelState s)
     {
         if (!Running) return TravelStep.Wait;
+        if (estateUntil>=0 && now>=estateUntil) return Stop(missing+" • nach 10 s nicht bestätigt. Kein weiterer Auftrag.");
         if (now>=Deadline) return Stop("Zeitlimit • "+Status);
         if (!s.Authorized) return Stop("Freigabe, Zuordnung oder Rückkehr nicht mehr gültig.");
         if (s.Restricted) return Stop("Kampf oder Inhalt aktiv.");
@@ -142,9 +172,17 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
             Deadline=now+180000;
             return TravelStep.Switch;
         }
+        if (s.Company==0 && !s.Busy && (District(s.Zone) || IsHouse(s.Zone) || s.Inside))
+            return WaitForEstate(now,"FC-ID im Spiel fehlt");
         if (s.Company==0 && Phase!=TravelPhase.Workshop) return TravelStep.Wait;
         if (s.Company!=0 && s.Company!=Fc) return Stop("Aktive FC stimmt nicht mit der Auswahl überein.");
         if (!s.Home) return Stop("Bitte zuerst auf die Heimatwelt zurückkehren.");
+        if(pendingEstate!=TravelStep.Wait)
+        {
+            if(s.Zone!=pendingZone || s.Character!=Target.CID) return Stop("Standort oder Charakter während der Hausprüfung geändert.");
+            if(!s.Verified || s.Occupied || s.Busy || s.Company!=Fc) return TravelStep.Wait;
+            return pendingEstate;
+        }
         if (IsWorkshop(s.Zone))
         {
             if (s.Company!=Fc || s.Busy || !s.Verified) return TravelStep.Wait;
@@ -157,11 +195,12 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
             if (!s.Verified || s.Occupied) return TravelStep.Wait;
             if (s.Busy) return Stop("Lifestream ist bereits belegt.");
             if(District(s.Zone) && !s.Inside && s.Plot==PlotProximity.Unknown)
-            { Status="Gildengrundstück noch nicht bestätigt • kein Teleport"; return TravelStep.Wait; }
+            return WaitForEstate(now,"Grundstück oder Eingangsmarkierung fehlt • kein Teleport");
             Phase=TravelPhase.Workshop;
             departure=s.Zone;
             if(IsHouse(s.Zone) || s.Inside) return Approach(now,false);
             if(District(s.Zone) && s.Plot==PlotProximity.Near) return Approach(now,true);
+            EstateConfirmed();
             Status="Teleport zum FC-Haus und Weg zur Werkstatt";
             departure=s.Zone;
             Deadline=now+180000;
@@ -173,6 +212,9 @@ internal sealed class WorkshopTrip(ulong fc,TravelCharacter target,ulong origin,
         else if (District(s.Zone)) Status="Im Wohngebiet • zum Hauseingang";
         if (s.Busy || lastZone!=0 && s.Zone!=lastZone) idleSince=-1;
         else if (idleSince<0) idleSince=now;
+        else if(now-idleSince>=2000 && !doorStarted && !entranceStarted && District(s.Zone) &&
+            !s.Inside && s.Plot==PlotProximity.Unknown && s.Company==Fc && s.Verified && !s.Occupied)
+            return WaitForEstate(now,"Grundstück oder Eingangsmarkierung fehlt nach Anreise");
         else if(now-idleSince>=2000 && s.Company==Fc && s.Verified && !s.Occupied && !entranceStarted &&
             (IsHouse(s.Zone) || s.Inside || !doorStarted && District(s.Zone) && s.Plot==PlotProximity.Near))
             return Approach(now,!IsHouse(s.Zone) && !s.Inside);

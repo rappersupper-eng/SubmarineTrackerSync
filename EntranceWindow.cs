@@ -13,13 +13,22 @@ public sealed partial class Plugin
         return housing!=null && housing->IsInside();
     }
 
-    private static unsafe bool OwnCompanyHouse()
+    private static bool OwnCompanyHouse()=>OwnCompanyHouse(out _,out _);
+    private static unsafe bool OwnCompanyHouse(out string reason,out bool loading)
     {
         var housing=HousingManager.Instance();
-        if(housing==null || !housing->IsInside() || housing->IsInWorkshop()) return false;
+        reason="Innenbereich noch nicht geladen";
+        loading=true;
+        if(housing==null || !housing->IsInside()) return false;
+        if(housing->IsInWorkshop()) { loading=false; reason="Bereits in der Werkstatt"; return false; }
         var current=housing->GetCurrentIndoorHouseId();
         var owned=HousingManager.GetOwnedHouseId(EstateType.FreeCompanyEstate);
-        return WorkshopEntrance.Matches(current.Id,owned.Id) && !current.IsApartment && current.RoomNumber==0;
+        if(current.Id is 0 or ulong.MaxValue) { reason="Aktuelle Haus-ID fehlt"; return false; }
+        if(owned.Id is 0 or ulong.MaxValue) { reason="Haus-ID der FC fehlt"; return false; }
+        loading=false;
+        if(current.IsApartment || current.RoomNumber!=0) { reason="Wohnung oder Privatzimmer statt Haupthaus"; return false; }
+        reason="Aktuelles Haus gehört nicht zur ausgewählten FC";
+        return WorkshopEntrance.Matches(current.Id,owned.Id);
     }
 
     private unsafe void EnterWorkshop(long now,PanelRun run)
