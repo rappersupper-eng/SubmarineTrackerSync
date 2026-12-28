@@ -43,11 +43,11 @@ internal static class WorkshopTests
         WorkshopTrip New(ulong origin=12)=>new(7,target,origin,0);
         var at=new TravelState(12,7,128,false,false,false,true,true,true,false);
         {
-            var gate=New();
-            Check(gate.IdentityError(12,0,12,7)==null && gate.IdentityError(12,7,12,7)==null,"live FC confirms missing offline FC");
-            Check(gate.IdentityError(12,9,12,7)!=null && gate.IdentityError(12,0,12,9)!=null &&
-                gate.IdentityError(12,7,12,0)!=null && gate.IdentityError(11,0,12,7)!=null &&
-                gate.IdentityError(12,0,11,7)!=null,"reject conflicting IDs and unavailable live FC");
+            var identityTrip=New();
+            Check(identityTrip.IdentityError(12,0,12,7)==null && identityTrip.IdentityError(12,7,12,7)==null,"live FC confirms missing offline FC");
+            Check(identityTrip.IdentityError(12,9,12,7)!=null && identityTrip.IdentityError(12,0,12,9)!=null &&
+                identityTrip.IdentityError(12,7,12,0)!=null && identityTrip.IdentityError(11,0,12,7)!=null &&
+                identityTrip.IdentityError(12,0,11,7)!=null,"reject conflicting IDs and unavailable live FC");
             var yardFrame=at with {Zone=340,Plot=PlotProximity.Near};
             var houseFrame=at with {Zone=343,Inside=true};
             foreach(var (frame,step) in new[]{(yardFrame,TravelStep.FrontDoor),(houseFrame,TravelStep.Entrance)})
@@ -60,11 +60,11 @@ internal static class WorkshopTests
                 Check(delayed.Tick(10000,frame)==step,"retry only intended check");
                 delayed.EstateConfirmed();
                 Check(delayed.Tick(10002,frame)==TravelStep.Wait && delayed.Running,"confirmed once");
-                var timeout=New();
-                timeout.Tick(1,frame);
-                timeout.WaitForEstate(1,"Haus-ID fehlt",step,frame.Zone);
-                timeout.WaitForEstate(9999,"Haus-ID fehlt",step,frame.Zone);
-                Check(timeout.Tick(10001,frame)==TravelStep.Wait && !timeout.Running && timeout.Status.Contains("Haus-ID fehlt"),"fixed timeout and reason");
+                var estateTimeout=New();
+                estateTimeout.Tick(1,frame);
+                estateTimeout.WaitForEstate(1,"Haus-ID fehlt",step,frame.Zone);
+                estateTimeout.WaitForEstate(9999,"Haus-ID fehlt",step,frame.Zone);
+                Check(estateTimeout.Tick(10001,frame)==TravelStep.Wait && !estateTimeout.Running && estateTimeout.Status.Contains("Haus-ID fehlt"),"fixed timeout and reason");
                 var conflict=New();
                 conflict.Tick(1,frame);
                 conflict.WaitForEstate(1,"Daten fehlen",step,frame.Zone);
