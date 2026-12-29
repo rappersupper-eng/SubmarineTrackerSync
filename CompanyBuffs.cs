@@ -30,6 +30,7 @@ public sealed partial class Plugin
     private readonly Dictionary<string,(uint Id,string Name,long At)> activations=new();
     private long previousAt;
     private readonly BuffSchedule buffSchedule=new();
+    private readonly BuffHistory buffHistory=new();
     private bool sawLiveTimers;
 
     // Dalamud supplies the event on the game thread. Keep only the action
@@ -37,7 +38,7 @@ public sealed partial class Plugin
     private void OnCompanyAction(Dalamud.Game.Chat.ILogMessage message)
     {
         if(message.LogMessageId is not (3126 or 3127 or 3128 or 3129 or 3130 or 3131)) return;
-        buffSchedule.Trigger();
+        buffSchedule.Trigger("Kommandoänderung");
         nextBuffCheck=0;
         previousBuffs=null;
         if(buffOwner==null || buffState is not {Enabled:true} || actionNames==null) return;
@@ -116,7 +117,7 @@ public sealed partial class Plugin
         {
             var icons=ActiveIcons();
             var now=Environment.TickCount64;
-            var recent=activations.Values.Where(x=>now-x.At<=60000).ToArray();
+            var recent=activations.Values.Where(x=>now-x.At<=75000).ToArray();
             buffLastWindow=$"{DateTime.Now:HH:mm:ss} • Hintergrund • Effekte {effects.Length} • Symbole {icons.Length} • Ereignisse {recent.Length} • Timer {remaining[0]} / {remaining[1]} • Takt {clock.TimeSinceUpdate}";
             if(effects.Length==0 && remaining.All(x=>x==0) && sawLiveTimers &&
                confirmedActions is {Length:>0} last && last.All(x=>x.End<=utc))
@@ -128,7 +129,10 @@ public sealed partial class Plugin
             if(known!=null && !known.All(x=>actionNames.GetValueOrDefault(x.Name)==x.Id)) known=null;
             var measured=CompanyActionClock.Background(utc,effects,remaining,icons,known,recent);
             buffDiagnostic=measured!=null ? "Gildentimer im Hintergrund erkannt" :
+                remaining.Any(x=>x>86400) ? "Timer über 24 Stunden • unplausibler Wert" :
                 remaining.All(x=>x==0) ? "Keine aktiven Gildentimer geladen • Serverstand bleibt erhalten" :
+                remaining.Count(x=>x>0)!=effects.Length ? $"Effekte ({effects.Length}) passen nicht zu Timern ({remaining.Count(x=>x>0)})" :
+                effects.Distinct().Count()!=effects.Length ? "Doppelte Gildeneffekte • Zuordnung unklar" :
                 "Zuordnung von Rang und Timer unklar • Serverstand bleibt erhalten";
             return measured;
         }
@@ -243,6 +247,7 @@ public sealed partial class Plugin
                     company==null || company->Id==0 ? "Keine Gesellschaft" :
                     service==null || connecting || leaving || health.Failures!=0 ? "Teamverbindung fehlt" :
                     "FC nicht im Team oder Rechte fehlen";
+                buffHistory.Record(buffDiagnostic,true);
                 previousBuffs=confirmedActions=null;
                 activations.Clear();
                 sawLiveTimers=false;
@@ -253,7 +258,11 @@ public sealed partial class Plugin
             if (buffRequest!=null) return;
             if (job!=null || service.Pacing.BlockedFor(now)>0)
             {
-                if (now-lastBuffSample>15000) buffDiagnostic=job!=null ? "Warte auf Teamsynchronisierung" : "Warte auf Serverfreigabe";
+                if (now>=buffSchedule.Due && now-lastBuffSample>15000)
+                {
+                    buffDiagnostic=job!=null ? "Warte auf Teamsynchronisierung" : "Warte auf Serverfreigabe";
+                    buffHistory.Record(buffDiagnostic,true);
+                }
                 return;
             }
             if (buffOwner!=service || buffFc!=company->Id || buffPlayer!=player.GameObjectId)
@@ -284,7 +293,8 @@ public sealed partial class Plugin
             }
             if (buffState is not {Enabled:true} current)
             {
-                buffDiagnostic="Überwachung für diese FC nicht aktiviert";
+                buffDiagnostic=buffState==null?"FC-Konfiguration fehlt":"Überwachung für diese FC nicht aktiviert";
+                buffHistory.Record(buffDiagnostic,true);
                 previousBuffs=confirmedActions=null;
                 activations.Clear();
                 sawLiveTimers=false;
@@ -302,15 +312,25 @@ public sealed partial class Plugin
             var sample=ReadActions(utc,effects.ToArray());
             var stable=sample!=null && now-previousAt is >=1900 and <=15000 &&
                 CompanyActionClock.Matches(previousBuffs,sample,1);
-            var retry=buffSchedule.Measured(now,stable);
+            var cause=buffSchedule.Cause;
+            var checking=buffSchedule.Confirming;
+            buffSchedule.Measured(now,sample!=null,stable);
             previousAt=now;
-            previousBuffs=retry ? sample : null;
+            previousBuffs=buffSchedule.Confirming ? sample : null;
             if (sample==null || !stable)
             {
-                if(!retry) buffDiagnostic+=" • Nächste Prüfung in 5 Minuten";
-                else if(sample!=null) buffDiagnostic="Warte auf zweite Messung mit gleicher Endzeit";
+                if(buffSchedule.Confirming)
+                    buffDiagnostic="Warte auf zweite Messung mit gleicher Endzeit";
+                else
+                {
+                    if(checking && sample!=null)
+                        buffDiagnostic="Kontrollmessung abweichend • Timer steht oder Buff geändert";
+                    buffHistory.Record($"{cause} • {buffDiagnostic} • nächste Prüfung in {(buffSchedule.Due-now+999)/1000} s");
+                }
                 return;
             }
+            buffDiagnostic=$"{cause} • Messung bestätigt";
+            buffHistory.Record(buffDiagnostic);
             confirmedActions=sample;
             sawLiveTimers=sample.Length>0;
             activations.Clear();
@@ -321,6 +341,7 @@ public sealed partial class Plugin
         catch (Exception ex)
         {
             buffDiagnostic=$"Prüfung fehlgeschlagen • {ex.GetType().Name} • neuer Versuch in 60 s";
+            buffHistory.Record(buffDiagnostic);
             // Optional migration or client data unavailable. Keep vessel sync independent and silent.
             buffOwner=null;
             previousBuffs=confirmedActions=null;

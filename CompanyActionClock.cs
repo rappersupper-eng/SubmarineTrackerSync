@@ -123,33 +123,68 @@ internal static class CompanyActionClock
 
 internal sealed class BuffSchedule
 {
-    private long due;
-    private int attempts;
+    private static readonly int[] offsets=[10000,30000,60000];
+    private long started=-1;
+    private int retry;
     private bool wasOpen;
+    internal bool Confirming { get; private set; }
+    internal long Due { get; private set; }
+    internal string Cause { get; private set; }="Anmeldung / FC-Wechsel";
 
-    internal void Trigger()
+    internal void Trigger(string cause="Anmeldung / FC-Wechsel")
     {
-        due=0;
-        attempts=0;
+        Due=0;
+        started=-1;
+        retry=0;
+        Confirming=false;
+        Cause=cause;
     }
 
     internal bool Ready(long now,bool open)
     {
-        if(open && !wasOpen && attempts==0) Trigger();
+        if(open && !wasOpen && !Confirming) Trigger("Kommandofenster");
         wasOpen=open;
-        return now>=due;
+        return now>=Due;
     }
 
-    internal bool Measured(long now,bool confirmed)
+    // Offsets are relative to the first eligible read, not the last retry.
+    // A plausible sample always gets a separate confirmation, even at +60s.
+    internal void Measured(long now,bool available,bool confirmed)
     {
-        // Allow loading and one confirmation, but never poll a frozen clock indefinitely.
-        if(!confirmed && ++attempts<4)
+        if(started<0) started=now;
+        if(available && !confirmed && !Confirming)
         {
-            due=now+2000;
-            return true;
+            Confirming=true;
+            Due=now+2000;
+            return;
         }
-        attempts=0;
-        due=now+300000;
-        return false;
+        Confirming=false;
+        if(!confirmed)
+        {
+            while(retry<offsets.Length && started+offsets[retry]<=now) retry++;
+            if(retry<offsets.Length)
+            {
+                Due=started+offsets[retry++];
+                return;
+            }
+        }
+        retry=offsets.Length;
+        Due=now+300000;
+        Cause="Regelprüfung";
+    }
+}
+
+internal sealed class BuffHistory
+{
+    private readonly Queue<string> lines=new();
+    private string? pause;
+    internal string[] Entries { get; private set; }=[];
+    internal void Record(string message,bool paused=false)
+    {
+        if(paused && pause==message) return;
+        pause=paused?message:null;
+        if(lines.Count>=12) lines.Dequeue();
+        lines.Enqueue($"{DateTime.Now:HH:mm:ss} • {message}");
+        Entries=lines.Reverse().ToArray();
     }
 }

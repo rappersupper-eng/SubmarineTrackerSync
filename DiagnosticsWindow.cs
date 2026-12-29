@@ -57,6 +57,11 @@ public sealed partial class Plugin
         Hint(buffDiagnostic);
         Hint(buffLastWindow);
         Hint(buffTransfer);
+        var buffLog=buffHistory.Entries;
+        if(buffOwner!=null && buffState is {Enabled:true} && buffSchedule.Due>0)
+            Hint($"Nächste Prüfung in {Math.Max(0,(buffSchedule.Due-Environment.TickCount64+999)/1000)} s");
+        if(buffLog.Length>0 && ImGui.CollapsingHeader("Gildenbuff-Verlauf dieser Sitzung"))
+            foreach(var entry in buffLog) Hint(entry);
         Heading("Lokale Leistung");
         Line($"Update • Ø {tickMeter.AverageMs:F3} ms • Spitze {tickMeter.MaxMs:F3} ms");
         Line($"Darstellung • Ø {drawMeter.AverageMs:F3} ms • Spitze {drawMeter.MaxMs:F3} ms");
@@ -83,7 +88,7 @@ public sealed partial class Plugin
             {
                 Version=VersionLabel,AtUtc=DateTimeOffset.UtcNow,Update=tickMeter,Draw=drawMeter,
                 CpuPercent=cpuPercent,MemoryPercent=memoryPercent,Network=network,
-                Gildenbuffs=new { Status=buffDiagnostic, Fenster=buffLastWindow, Server=buffTransfer },
+                Gildenbuffs=new { Status=buffDiagnostic, Fenster=buffLastWindow, Server=buffTransfer, Verlauf=buffLog },
                 ServerDelayMs=pacing?.DelayMs??0,ServerHoldMs=remaining,
                 GameDelayMs=safety.Running?safety.ExtraMs+safety.FixedMs:0,
                 Faults=faults.GroupBy(x=>x.Key.Reason).ToDictionary(x=>FaultLabel(x.Key),x=>x.Sum(p=>p.Value))
