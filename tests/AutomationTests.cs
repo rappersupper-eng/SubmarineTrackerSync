@@ -3,7 +3,7 @@ using SubmarineTrackerSync;
 internal sealed class AutomationTests : IAutomationRead
 {
     private readonly Dictionary<string,bool?> loaded=new();
-    private readonly HashSet<string> flags=new(){"vnavmesh.Nav.IsReady"};
+    private readonly HashSet<string> flags=new(){"MappingTheRealm.IsReady"};
     private string? broken;
     private int calls;
     public bool? Loaded(string plugin)
@@ -17,6 +17,9 @@ internal sealed class AutomationTests : IAutomationRead
         if (broken==channel) throw new InvalidOperationException();
         return flags.Contains(channel);
     }
+    private bool compatible=true;
+    public bool NavigationAvailable() { calls++; return compatible; }
+    public bool GroundReady()=>Flag("MappingTheRealm.IsReady");
     public List<ulong> RegisteredCharacters()
     {
         calls++;
@@ -54,7 +57,7 @@ internal sealed class AutomationTests : IAutomationRead
         Assert(mock.calls==0,"installation scan must not call IPC");
         Assert(PluginSource.Shortcut(LinkState.Unavailable)==PluginShortcut.Manage,"broken IPC is not missing");
         var good=Read();
-        Assert(good.Ready && good.Registered && mock.calls==7,"all channels available");
+        Assert(good.Ready && good.Registered && mock.calls==9,"all channels available");
         Assert(!Read(567).Registered,"unknown character");
         foreach (var link in good.Links)
         {
@@ -65,7 +68,7 @@ internal sealed class AutomationTests : IAutomationRead
             mock.loaded.Clear();
         }
         foreach (var channel in new[]{"AutoRetainer.PluginState.IsBusy","AutoRetainer.PluginState.GetMultiModeStatus",
-            "Lifestream.IsBusy","vnavmesh.Path.IsRunning","vnavmesh.SimpleMove.PathfindInProgress"})
+            "Lifestream.IsBusy","MappingTheRealm.IsPathing","MappingTheRealm.IsMoving","MappingTheRealm.IsPathfinding"})
         {
             mock.flags.Add(channel);
             Assert(!Read().Ready,channel);
@@ -77,12 +80,12 @@ internal sealed class AutomationTests : IAutomationRead
         }
         mock.broken=AutomationChecks.Characters;
         Assert(!Read().Registered,"lost character channel");
-        mock.broken="vnavmesh.Nav.IsReady";
+        mock.broken="MappingTheRealm.IsReady";
         Assert(!Read().Ready,"lost nav channel");
         mock.broken=null;
         mock.flags.Clear();
         Assert(!Read().Ready,"nav not loaded");
-        mock.flags.Add("vnavmesh.Nav.IsReady");
+        mock.flags.Add("MappingTheRealm.IsReady");
         Assert(Read().Ready,"recovery");
         string? Check(ulong fc=2,ulong member=234,bool online=true,bool duty=false,bool fresh=true,bool visible=true,int ready=1)=>
             AutomationChecks.Blocker(good,234,fc,member,online,duty,fresh,visible,ready);
@@ -90,6 +93,26 @@ internal sealed class AutomationTests : IAutomationRead
         Assert(Check(fc:0)!=null && Check(member:0)!=null && Check(member:12)!=null,"FC and binding");
         Assert(Check(online:false)!=null && Check(duty:true)!=null && Check(fresh:false)!=null,"context");
         Assert(Check(visible:false)!=null && Check(ready:0)!=null,"rights and returns");
+        Assert(PluginSource.All[3] is { Name:"MappingTheRealm", Repository:"https://love.puni.sh/ment.json" },"MTR installation");
+        mock.compatible=false;
+        Assert(Read().Links[3].State==LinkState.Unavailable,"unsupported MTR");
+        var pending=new TaskCompletionSource<bool>().Task;
+        var done=Task.CompletedTask;
+        var cancelled=Task.FromCanceled(new CancellationToken(true));
+        var failed=Task.FromException(new InvalidOperationException());
+        Assert(MtrWalk.Evaluate(pending,null,false,false,false)==WalkDecision.Wait,"queued movement");
+        Assert(MtrWalk.Evaluate(pending,null,true,false,true)==WalkDecision.Foreign,"never take foreign route");
+        Assert(MtrWalk.Evaluate(pending,null,true,true,false)==WalkDecision.Wait,"walk");
+        Assert(MtrWalk.Evaluate(pending,null,true,true,true)==WalkDecision.Stop,"stop in range");
+        Assert(MtrWalk.Evaluate(pending,pending,true,true,true)==WalkDecision.Wait,"no duplicate stop");
+        Assert(MtrWalk.Evaluate(cancelled,pending,false,false,true)==WalkDecision.Wait,"wait for stop");
+        Assert(MtrWalk.Evaluate(cancelled,done,false,false,true)==WalkDecision.Arrived,"own stop complete");
+        Assert(MtrWalk.Evaluate(done,null,false,false,true)==WalkDecision.Arrived,"finished");
+        Assert(MtrWalk.Evaluate(cancelled,null,false,false,true)==WalkDecision.Failed,"manual cancellation");
+        Assert(MtrWalk.Evaluate(failed,null,false,false,false)==WalkDecision.Failed,"faulted walk");
+        Assert(MtrWalk.Evaluate(done,failed,false,false,true)==WalkDecision.Failed,"failed stop");
+        _=failed.Exception;
+        Console.WriteLine("Native MTR OK: setup, busy, pending movement, ownership, stop, cancellation, failure");
         Console.WriteLine("Automation checks OK");
     }
 }

@@ -64,7 +64,7 @@ public sealed partial class Plugin : IDalamudPlugin
         this.objects=objects;
         this.targets=targets;
         automationPlayer=playerState;
-        automationRead=new DalamudAutomationRead(pi);
+        automationRead=new DalamudAutomationRead(pi,client);
         this.condition=condition;
         this.client=client;
         this.chat=chat;

@@ -223,9 +223,9 @@ public sealed partial class Plugin
             if(IsTravelBusy()) { CancelTrip("Lifestream führt bereits einen Auftrag aus."); return; }
             if(automationRead.Flag("AutoRetainer.PluginState.IsBusy"))
             { CancelTrip("AutoRetainer führt bereits einen Auftrag aus."); return; }
-            if(!fromTitle && automationRead.Loaded("vnavmesh")==true && (automationRead.Flag("vnavmesh.Path.IsRunning") ||
-                automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
-            { CancelTrip("vnavmesh bewegt den Charakter oder sucht bereits einen Weg."); return; }
+            if(!fromTitle && automationRead.Loaded(MtrNavigation.Name)==true &&
+                (!automationRead.Nav.Compatible() || automationRead.Nav.Busy()))
+            { CancelTrip("Mapping the Realm ist belegt oder die Schnittstelle fehlt."); return; }
             if(route.Visit!=null) VerifyVisit();
             TravelCharacter target;
             try { target=ReadDestination(route.Fc,route.Target.CID); }

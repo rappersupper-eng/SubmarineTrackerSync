@@ -12,6 +12,8 @@ internal interface IAutomationRead
 {
     bool? Loaded(string plugin);
     bool Flag(string channel);
+    bool NavigationAvailable();
+    bool GroundReady();
     List<ulong> RegisteredCharacters();
 }
 
@@ -23,7 +25,7 @@ internal sealed record PluginSource(string Name,string? Repository)
         new("SubmarineTracker",null),
         new("AutoRetainer","https://love.puni.sh/ment.json"),
         new("Lifestream","https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json"),
-        new("vnavmesh","https://puni.sh/api/repository/veyn")
+        new("MappingTheRealm","https://love.puni.sh/ment.json")
     ];
 
     internal static PluginShortcut Shortcut(LinkState state)=>state switch
@@ -70,11 +72,12 @@ internal static class AutomationChecks
         var ls=Probe("Lifestream",()=>source.Flag("Lifestream.IsBusy")
             ? new("Lifestream",LinkState.Busy,"Reise läuft")
             : new("Lifestream",LinkState.Ready,"Reisedienst frei"));
-        var nav=Probe("vnavmesh",()=>{
-            if (!source.Flag("vnavmesh.Nav.IsReady")) return new("vnavmesh",LinkState.Waiting,"Navigationsdaten werden benötigt");
-            if (source.Flag("vnavmesh.Path.IsRunning") || source.Flag("vnavmesh.SimpleMove.PathfindInProgress"))
-                return new("vnavmesh",LinkState.Busy,"Bewegung oder Wegsuche läuft");
-            return new("vnavmesh",LinkState.Ready,"Navigationsdaten geladen • frei");
+        var nav=Probe("MappingTheRealm",()=>{
+            if(!source.NavigationAvailable()) return new("MappingTheRealm",LinkState.Unavailable,"MTR-Schnittstellen fehlen • Plugin aktualisieren");
+            if(source.Flag("MappingTheRealm.IsPathing") || source.Flag("MappingTheRealm.IsMoving") || source.Flag("MappingTheRealm.IsPathfinding"))
+                return new("MappingTheRealm",LinkState.Busy,"Bewegung oder Wegsuche läuft");
+            if(!source.GroundReady()) return new("MappingTheRealm",LinkState.Waiting,"Bodendaten für das aktuelle Gebiet werden benötigt");
+            return new("MappingTheRealm",LinkState.Ready,"Bodendaten geladen • frei");
         });
         return new([tracker,ar,ls,nav],registered);
     }
@@ -92,5 +95,22 @@ internal static class AutomationChecks
         if (assigned!=character) return "Ein anderer Charakter ist für diese FC zugeordnet.";
         if (ready==0) return "Kein Boot dieser FC ist abholbereit.";
         return null;
+    }
+}
+
+// A route may be queued before MTR starts walking. Wait for its task and
+// the caller-scoped stop to settle before interacting with a game object.
+internal enum WalkDecision { Wait, Stop, Arrived, Failed, Foreign }
+internal static class MtrWalk
+{
+    internal static WalkDecision Evaluate(Task movement,Task? stop,bool active,bool owned,bool close)
+    {
+        if(active && !owned) return WalkDecision.Foreign;
+        if(stop is { IsFaulted:true } or { IsCanceled:true } || movement.IsFaulted ||
+            movement.IsCanceled && stop==null) return WalkDecision.Failed;
+        if(stop is { IsCompleted:false }) return WalkDecision.Wait;
+        if(!movement.IsCompleted || active)
+            return close && owned && stop==null ? WalkDecision.Stop : WalkDecision.Wait;
+        return WalkDecision.Arrived;
     }
 }

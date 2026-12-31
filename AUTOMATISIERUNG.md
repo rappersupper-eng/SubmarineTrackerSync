@@ -1,5 +1,12 @@
 # Automatisierungszentrale · Version 0.7.43
 
+## Navigation ab 0.7.54
+
+[MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm) aus `https://love.puni.sh/ment.json` installieren und mit `/mtr` einrichten. Der Tracker nutzt die native MTR-Schnittstelle für Fußwege. Nach dem Gebietswechsel auf die Bodendaten warten. Vor dem ersten Auftrag den Wegtest unter `/sauto` durchführen. Bei der Umstellung andere Navigationsaufträge beenden und vnavmesh deaktivieren. Für andere Plugins wie Lifestream kann die Kompatibilitätsschicht von MTR nötig sein. Ihren Status zeigt `/mtr vnavipc`.
+
+MTR meldet den Abschluss der Bewegung asynchron. Der Tracker prüft zusätzlich die Entfernung zum Ziel und fordert bei einem Abbruch nur den Stopp der eigenen MTR-Route an. Lifestream behält die Anreise und die gespeicherten Hauswege.
+
+
 Unter **/sauto** findest du vier Bereiche.
 
 - **Einrichtung** prüft Zusatzplugins und ordnet den aktiven Charakter zu.
@@ -30,13 +37,13 @@ Der Verlauf zeigt die horizontale Entfernung und den Höhenunterschied zur Grund
 
 Außerhalb des eigenen Grundstücks wird bei einer bestätigten Markierung über 22 m horizontaler Distanz einmal der FC-Teleport gewählt. Im eigenen Garten oder nach dieser Reise kann bei 22 bis 38 m ein einzelner bodengeprüfter Zwischenpunkt helfen. Anschließend wird die Tür neu gesucht. Ohne eindeutige Zuordnung wird kein Dialog bestätigt.
 
-Liefert vnavmesh nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke, zwei Wege mit Zwischenpunkt und bei Bedarf zwei seitliche Zielpunkte auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. vnavmesh erhält für den lokalen Gartenweg höchstens einen Bewegungsauftrag mit den geprüften Punkten. Lifestream bleibt für die Anreise und gespeicherte Hauswege zuständig. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
+Liefert Mapping the Realm nach drei Versuchen keinen passenden Weg und fehlt ein geeigneter gespeicherter FC-Weg, prüft der Tracker bei höchstens 22 m Abstand die lokale Spielgeometrie. Er prüft die direkte Strecke, zwei Wege mit Zwischenpunkt und bei Bedarf zwei seitliche Zielpunkte auf Boden, Stufen und Hindernisse. Diese Stichproben erkennen nicht jedes Hindernis. Mapping the Realm erhält für den lokalen Gartenweg höchstens einen Bewegungsauftrag mit den geprüften Punkten. Lifestream bleibt für die Anreise und gespeicherte Hauswege zuständig. Ohne bestätigte Strecke bleibt der Charakter stehen. Bei fehlendem Fortschritt greift der bestehende Stopp nach acht Sekunden. Die Türinteraktion setzt weiterhin die Bestätigung des eigenen Gildengrundstücks voraus.
 
 ## Weg zur Haustür
 
-Fehlt die Tür nach Ankunft, wartet der Tracker zunächst bis zu 2,5 Sekunden auf die Spielobjekte. Er fragt vnavmesh nach einem begehbaren Punkt vor dem Eingang. Ist die Route leer oder endet zu weit entfernt, prüft er mit den eingestellten Pausen bis zu zwei weitere Zugänge. Nur ein geprüfter Weg löst Bewegung aus. Der maximale Abstand für die Interaktion bleibt bei 3,5 Spielmetern.
+Fehlt die Tür nach Ankunft, wartet der Tracker zunächst bis zu 2,5 Sekunden auf die Spielobjekte. Er fragt Mapping the Realm nach einem begehbaren Punkt vor dem Eingang. Ist die Route leer oder endet zu weit entfernt, prüft er mit den eingestellten Pausen bis zu zwei weitere Zugänge. Nur ein geprüfter Weg löst Bewegung aus. Der maximale Abstand für die Interaktion bleibt bei 3,5 Spielmetern.
 
-Wenn vnavmesh keine Route findet oder noch lädt, kann der Tracker einen in Lifestream gespeicherten Weg zum Gildenhaus nutzen. Charakter, Wohngebiet, Bezirk, Grundstück sowie Start und Ziel müssen passen. Private Wege werden abgelehnt. Nach beendeter Wegsuche ohne Bewegung fordert der Tracker bei Abbruch die Freigabe der Gilde an. Im Verlauf unter /sauto steht der konkrete Ablehnungsgrund.
+Wenn Mapping the Realm keine Route findet oder noch lädt, kann der Tracker einen in Lifestream gespeicherten Weg zum Gildenhaus nutzen. Charakter, Wohngebiet, Bezirk, Grundstück sowie Start und Ziel müssen passen. Private Wege werden abgelehnt. Nach beendeter Wegsuche ohne Bewegung fordert der Tracker bei Abbruch die Freigabe der Gilde an. Im Verlauf unter /sauto steht der konkrete Ablehnungsgrund.
 
 ## Fällige Reise mit altem Timer
 
@@ -52,17 +59,17 @@ Ist die Tür im eigenen Wohnbezirk nicht geladen, kann die Entfernung zum Grunds
 
 Der Tracker kann zur Eingangsmarkierung des bestätigten Gildengrundstücks gehen, während die Haustür noch lädt. Er prüft die tatsächliche Tür vor der Zielwahl. In der Werkstatt und im Haus berücksichtigt er die Sprache des Clients. Im Eingangsmenü wählt er nur den eindeutigen Werkstatteintrag.
 
-Wenn der Eingang im Haus fehlt oder vnavmesh noch keine Navigationsdaten hat, prüft der Tracker nach drei Sekunden einmal, ob Lifestream einen passenden gespeicherten Innenweg hat. Er verwendet nur diesen lokalen Weg und löst dabei keinen Teleport aus. Im Verlauf unter /sauto erscheinen die Schritte der Türsuche. Offene fremde Dialoge werden nicht bestätigt.
+Wenn der Eingang im Haus fehlt oder Mapping the Realm noch keine Navigationsdaten hat, prüft der Tracker nach drei Sekunden einmal, ob Lifestream einen passenden gespeicherten Innenweg hat. Er verwendet nur diesen lokalen Weg und löst dabei keinen Teleport aus. Im Verlauf unter /sauto erscheinen die Schritte der Türsuche. Offene fremde Dialoge werden nicht bestätigt.
 
 ## Start vor dem Gildenhaus
 
 Auf dem eigenen FC-Grundstück oder horizontal bis 22 Spielmeter von seiner bestätigten Haustür entfernt startet der normale Auftrag oder Wegtest direkt zu Fuß. Dazu müssen Welt, Wohngebiet, Bezirk, Grundstück und die Position der Haustür erkennbar sein. Bei unklarer Zuordnung erfolgt kein Teleport aus dem Wohngebiet.
 
-Endet Lifestream nach der Anreise vor dem Gildenhaus, kann der Tracker nach zwei Sekunden ohne aktiven Reiseauftrag mit vnavmesh weiterlaufen. Die Haustür muss am Eingang des eigenen Grundstücks liegen und die Nachfrage muss zum Hauseintritt passen. Im Haus wird die Zuordnung vor dem Weg zur Werkstatt erneut geprüft. Bei Abbruch gibt es keinen automatischen Neustart.
+Endet Lifestream nach der Anreise vor dem Gildenhaus, kann der Tracker nach zwei Sekunden ohne aktiven Reiseauftrag mit Mapping the Realm weiterlaufen. Die Haustür muss am Eingang des eigenen Grundstücks liegen und die Nachfrage muss zum Hauseintritt passen. Im Haus wird die Zuordnung vor dem Weg zur Werkstatt erneut geprüft. Bei Abbruch gibt es keinen automatischen Neustart.
 
 ## Start im Gildenhaus
 
-Beim normalen Start und beim Wegtest prüft der Tracker den Standort des Zielcharakters. Im eigenen Gildenhaus geht er mit vnavmesh direkt zum Eingang und wählt die Werkstatt. Kein Teleport und kein erneuter Hauseintritt. Wer schon in der Werkstatt ist, überspringt auch den Eingang. Bei unbekannter Hauszuordnung oder fehlendem Menüeintrag hält der Auftrag an. Bei entfernter Anreise übernimmt zunächst Lifestream.
+Beim normalen Start und beim Wegtest prüft der Tracker den Standort des Zielcharakters. Im eigenen Gildenhaus geht er mit Mapping the Realm direkt zum Eingang und wählt die Werkstatt. Kein Teleport und kein erneuter Hauseintritt. Wer schon in der Werkstatt ist, überspringt auch den Eingang. Bei unbekannter Hauszuordnung oder fehlendem Menüeintrag hält der Auftrag an. Bei entfernter Anreise übernimmt zunächst Lifestream.
 
 Unter **/sauto → Verlauf** stehen die Gründe für Abbrüche am Pult und während der Reise. Eine belegte Gilde wird nicht automatisch neu gestartet.
 
@@ -73,7 +80,7 @@ Ohne Menü oder AutoRetainer-Aktivität endet die Überwachung nach 15 Sekunden.
 ## Wegtest
 
 1. In AutoRetainer MultiMode und automatisches Entsenden beim Öffnen des Werkstattpults (SubsAutoResend2) ausschalten und während des Tests ausgeschaltet lassen. Andere automatische Menüaktionen vorher deaktivieren.
-2. Unter **/sauto → Gilden** die Simulation einschalten. Im Overlay **/sus** bei der gewünschten Gilde **Wegtest starten** drücken. Ein zugeordneter Charakter, Teamfreigabe mit Migration 007, Lifestream und vnavmesh werden benötigt. Auch bei 0 bereiten Booten möglich.
+2. Unter **/sauto → Gilden** die Simulation einschalten. Im Overlay **/sus** bei der gewünschten Gilde **Wegtest starten** drücken. Ein zugeordneter Charakter, Teamfreigabe mit Migration 007, Lifestream und Mapping the Realm werden benötigt. Auch bei 0 bereiten Booten möglich.
 3. Der Wegtest wechselt bei Bedarf den Charakter. Er reist wirklich zur Werkstatt (mögliche Gil-Kosten), öffnet die U-Boot-Verwaltung, prüft die Liste und geht zurück. Kein einzelnes Boot wird ausgewählt. Anschließend öffnet er die Gildentruhe und endet. Truhe selbst schließen. Bei unklaren Menüs oder Abbruch offene Fenster selbst schließen. Notstopp mit /sauto stop.
 4. Für den normalen Betrieb Simulation ausschalten und die ursprüngliche AutoRetainer-Einstellung bei geschlossenem Pult wiederherstellen. Der Wegtest ändert diese Einstellung nicht.
 
@@ -126,13 +133,13 @@ Unter **Einlagerung einrichten** wählst du pro FC alle vier Endzeilen. Der letz
 1. **Simulation** bietet einen Prüfbericht und im Overlay einen separaten Wegtest. Der normale Teamabgleich bleibt aktiv.
 2. **Lokaler Doppelstartschutz** lässt pro Plugin nur einen Auftrag zu. Ab 0.7.30 entfällt die gildenweite Reservierung. Nach einem Abbruch gibt es keine Wartefrist der Datenbank. Vor dem Neustart laufende Bewegungen und AutoRetainer prüfen. Starts auf mehreren Rechnern selbst abstimmen. Notstopp und Fehlersperre bleiben aktiv.
 3. **Eingriffe** über WASD, Leertaste, Escape oder einen linken oder rechten Klick außerhalb der ImGui-Bedienung stoppen die lokale Runde bei erfasster Eingabe. Die Anzeige muss aktiv sein. Alternative Tasten und Controller werden nicht vollständig erfasst. Nach Prüfung manuell entsperren und neu starten. Laufende AutoRetainer-Aufträge dort stoppen.
-4. **Stillstand** beendet die eigene vnavmesh-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
+4. **Stillstand** beendet die eigene Mapping the Realm-Bewegung in der Werkstatt, wenn sich die Figur acht Sekunden lang weniger als einen halben Spielmeter vom Messpunkt entfernt. Die internen Wege von Lifestream sind davon ausgenommen.
 5. **Inventarreserve** verlangt vor Pultöffnung mindestens fünf freie Plätze, einstellbar von 1 bis 140. Der tatsächliche Platzbedarf der Fahrt kann höher sein.
 6. **Neustart** nach einer unterbrochenen Runde sperrt neue Aufträge. Erst aktive Zusatzplugins und Bestände kontrollieren, dann manuell freigeben. Wenn der Startvermerk nicht gespeichert werden kann, beginnt keine Fahrt.
 
 ## Fehlende Plugins installieren
 
-Öffne **/sm → System → Plugin-Verwaltung**. Submarine Tracker ist das Pflichtplugin aus dem normalen Dalamud-Katalog. Für die Automatisierung werden AutoRetainer, Lifestream und vnavmesh angezeigt. Die Installation bestätigst du selbst in Dalamud.
+Öffne **/sm → System → Plugin-Verwaltung**. Submarine Tracker ist das Pflichtplugin aus dem normalen Dalamud-Katalog. Für die Automatisierung werden AutoRetainer, Lifestream und Mapping the Realm angezeigt. Die Installation bestätigst du selbst in Dalamud.
 
 Bei geöffneter Seite prüft die Zentrale alle zwei Sekunden die lokale Plugin-Liste. Das funktioniert auch ohne Teamverbindung und bei ausgeschalteter Schnittstellenprüfung.
 
@@ -141,7 +148,7 @@ Bei geöffneter Seite prüft die Zentrale alle zwei Sekunden die lokale Plugin-L
 - **Installiert, aber nicht geladen** – Über **In Dalamud verwalten** lässt sich das Plugin aktivieren oder prüfen. Bei einem Fehler in der Schnittstelle steht ebenfalls die Verwaltung zur Verfügung.
 - **Installationsstatus unbekannt** – Über **Jetzt prüfen** die Plugin-Liste neu einlesen. Bei fehlgeschlagener Erkennung erscheint kein Installationsangebot.
 
-Die Quellen folgen den Installationshinweisen von [AutoRetainer](https://github.com/PunishXIV/AutoRetainer#installation), [Lifestream](https://github.com/NightmareXIV/Lifestream#installation) und [vnavmesh](https://github.com/awgil/ffxiv_navmesh#installation). Die Zentrale trägt keine Quelle selbst ein und installiert keine Plugins im Hintergrund.
+Die Quellen folgen den Installationshinweisen von [AutoRetainer](https://github.com/PunishXIV/AutoRetainer#installation), [Lifestream](https://github.com/NightmareXIV/Lifestream#installation) und [Mapping the Realm](https://github.com/PunishXIV/MappingTheRealm#installation). Die Zentrale trägt keine Quelle selbst ein und installiert keine Plugins im Hintergrund.
 
 ## Was die Zentrale prüft
 
@@ -151,9 +158,9 @@ Aktiviere **Schnittstellen prüfen**. Bei geöffneter Zentrale wird der Zustand 
 | --- | --- | --- |
 | AutoRetainer | Registrierte Charaktere, Beschäftigung, MultiMode | Aktiver Charakter unbekannt oder laufender Auftrag |
 | Lifestream | Reiseaktivität | Reise läuft |
-| vnavmesh | Navigationsdaten, laufender Pfad und Wegsuche über SimpleMove | Daten fehlen oder Bewegung läuft |
+| Mapping the Realm | Bodendaten im aktuellen Gebiet, laufende Route, Bewegung und Wegsuche | Daten fehlen oder Bewegung läuft |
 
-Alle drei Erweiterungen sind optional. Ein fehlender oder fehlerhafter Anbieter blockiert die gemeinsame Vorprüfung. Die anderen Anzeigen und der normale Tracker bleiben nutzbar. Die reine Zustandsprüfung löst keine Spielaktion aus. Für die Werkstattreise sind AutoRetainer und Lifestream erforderlich. vnavmesh ist optional. Wenn es geladen ist, darf keine andere Wegsuche oder Bewegung laufen.
+Alle drei Erweiterungen sind optional. Ein fehlender oder fehlerhafter Anbieter blockiert die gemeinsame Vorprüfung. Die anderen Anzeigen und der normale Tracker bleiben nutzbar. Die reine Zustandsprüfung löst keine Spielaktion aus. Für die Werkstattreise sind AutoRetainer und Lifestream erforderlich. Mapping the Realm ist optional. Wenn es geladen ist, darf keine andere Wegsuche oder Bewegung laufen.
 
 ## Lokale Zuordnung
 
@@ -177,7 +184,7 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 1. Aktiviere in AutoRetainer die gewünschten U-Boote und das erneute Entsenden beim Öffnen des Werkstattpults (`SubsAutoResend2`). Für dieselbe Route wähle **Redeploy**. Auch Level-, Freischalt- und Routenpläne werden übernommen. Halte beim Öffnen keine Taste zum Unterdrücken oder reinen Abholen gedrückt.
 2. Deaktiviere Luftschiffe, automatische Neuregistrierung und Verkauf nach Reisen. Verwende einen Inventarplan ohne Wegwerfliste. Prüfe auch Einstellungen für Teilewechsel. Das Plugin ändert deine AutoRetainer-Konfiguration nicht.
 3. Sorge für FC-Berechtigungen, genügend freien Inventarplatz, Treibstoff und Reparaturmaterial. Die Zahl der benötigten Plätze und Materialien hängt von der Reise ab. AutoRetainer repariert Teile mit Haltbarkeit null vor dem erneuten Entsenden. Eine separate Bestätigung der Reparatur liefert die Schnittstelle nicht.
-4. Bei mehr als 3,5 Einheiten Abstand zum Pult braucht der Auftrag vnavmesh. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne vnavmesh kannst du selbst ans Pult gehen und dort den Auftrag starten.
+4. Bei mehr als 3,5 Einheiten Abstand zum Pult braucht der Auftrag Mapping the Realm. Für den Weg und die Prüfung am Pult stehen zusammen 45 Sekunden zur Verfügung. Ohne Mapping the Realm kannst du selbst ans Pult gehen und dort den Auftrag starten.
 5. Die Auswahl der U-Boote, Reparaturen und Entsendungen richten sich nach den Einstellungen in AutoRetainer. Der Tracker prüft am Pult keine einzelnen Namen, Pläne oder Timer.
 
 **Das Pult wird einmal geöffnet.** Nach erkannter AutoRetainer-Aktivität wartet der Tracker bis zu fünf Minuten auf das Ende. AutoRetainer, Menüs, Charakter und Inventar müssen fünf Sekunden durchgehend frei sein. Jede neue Aktivität setzt diese Wartezeit zurück. Danach folgt bei erteilter Freigabe die Einlagerung. Der Verlauf zählt beendete AutoRetainer-Abläufe. Der Leerlauf bestätigt keine einzelne Entsendung. Ergebnisse in AutoRetainer prüfen.
@@ -195,7 +202,7 @@ Wähle unter **Gilden → Overlay-Auftrag** die Option **Abholen ohne Einlagerun
 
 **Ohne die Option wird auch vorher vorhandene Beute übertragen.** Es gilt der vollständige Bestand in den vier normalen Inventartaschen des jeweils eingeloggten Zielcharakters. Maßgeblich sind die acht Verkaufsartikel im Preiskatalog mit den IDs 22500 bis 22507. Die Herkunft lässt sich dabei nicht unterscheiden. Treibstoff, Reparaturmaterial, alle anderen Items, Gil, Kristalle, Satteltaschen und Gehilfen bleiben unangetastet.
 
-Nach bestätigter Entsendung wartet das Plugin auf das Ende der Pultaktionen. Gibt es nichts einzulagern, ist dieser Auftrag erledigt. Sonst sucht es die Gildentruhe in der Werkstatt und verwendet bei Bedarf vnavmesh. Ohne erreichbare Werkstatttruhe stoppt der Auftrag. Die Figur benötigt die entsprechenden Einlagerungsrechte. Die Spieloberfläche bestimmt die zugänglichen Fächer und das Spiel entscheidet über die Berechtigung zum Verschieben.
+Nach bestätigter Entsendung wartet das Plugin auf das Ende der Pultaktionen. Gibt es nichts einzulagern, ist dieser Auftrag erledigt. Sonst sucht es die Gildentruhe in der Werkstatt und verwendet bei Bedarf Mapping the Realm. Ohne erreichbare Werkstatttruhe stoppt der Auftrag. Die Figur benötigt die entsprechenden Einlagerungsrechte. Die Spieloberfläche bestimmt die zugänglichen Fächer und das Spiel entscheidet über die Berechtigung zum Verschieben.
 
 Während des Vorgangs keine Items bewegen oder Fächer wechseln. Jede Bewegung geht aus dem Inventar in die Truhe. Die nächste Bewegung wartet auf zwei übereinstimmende Prüfungen von Quelle und Ziel im Abstand von mindestens 450 Millisekunden. Vor dem Schließen werden Inventar und zuletzt verwendetes Zielfach erneut geprüft. Bei einer Rücknahme stoppt die Runde ohne automatischen Wiederholungsversuch. **Einlagerungsprotokoll** zeigt die letzten 50 lokalen Meldungen dieser Pluginsitzung. Bei einem Fehler prüfe beide Bestände im Spiel. Bereits abgeschlossene Transfers bleiben bestehen. Die bestehende Lagererfassung läuft weiter und ihre Bestätigungsregeln bleiben aktiv. Eine lokale Transferbestätigung gilt nicht als vollständiger Lagerabgleich oder Auszahlung.
 
@@ -262,7 +269,7 @@ Unter **/sauto → Sicherheit** ist der Modus standardmäßig mit **100 ms** akt
 - **Dynamischer Zuschlag** je Bereich bis 2.000 ms zusätzlich zum festen Wert. Er steigt bei langsamen Antworten auf mindestens die Hälfte der Schwellenüberschreitung und halbiert sich bei zügigen Bestätigungen. Eine bereits eingeplante Pause bleibt erhalten. Die Diagnose zeigt beide Werte getrennt.
 - **HTTP 429 und 503** unterbrechen den automatischen Abgleich gemäß `Retry-After`, im Schonmodus ohne positive Vorgabe für zehn Sekunden. Eine vorgegebene Pause bleibt auch bei abgeschaltetem Modus wirksam. Manuelle Anfragen werden während der Sperre abgewiesen. Vor dem erneuten Senden einer Änderung den Stand kontrollieren.
 
-Die Wartezeiten sind Mindestwerte. Spielzustand und Aktualisierungsintervalle können sie verlängern. Der Modus steuert nur Aufrufe des Trackers. Interne Abläufe von AutoRetainer, Lifestream und vnavmesh bleiben unverändert. Eine gesperrte Automatisierung stoppt den unabhängigen Teamabgleich nicht.
+Die Wartezeiten sind Mindestwerte. Spielzustand und Aktualisierungsintervalle können sie verlängern. Der Modus steuert nur Aufrufe des Trackers. Interne Abläufe von AutoRetainer, Lifestream und Mapping the Realm bleiben unverändert. Eine gesperrte Automatisierung stoppt den unabhängigen Teamabgleich nicht.
 
 ### Stopp und Fehlerfälle
 

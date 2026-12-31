@@ -22,8 +22,8 @@ public sealed partial class Plugin
         {
             automationRead.Refresh();
             VerifyVisit();
-            if(automationRead.Loaded("vnavmesh")!=true || automationRead.Loaded("Lifestream")!=true)
-            { travelNotice="Wegtest benötigt vnavmesh und Lifestream."; return false; }
+            if(automationRead.Loaded(MtrNavigation.Name)!=true || automationRead.Loaded("Lifestream")!=true)
+            { travelNotice="Wegtest benötigt Mapping the Realm und Lifestream."; return false; }
             if(ChestShown() || SelectVisible() || CharacterOccupied())
             { travelNotice="Bitte offene Menüs schließen und Aktionen abwarten."; return false; }
             return true;

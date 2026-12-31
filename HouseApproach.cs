@@ -45,7 +45,7 @@ internal static class HouseApproach
         projected is {} p && Valid(p) && Vector3.Distance(p,door)<=3.1f ? p : candidate;
     internal static string? Check(IReadOnlyList<Vector3>? points,Vector3 door)
     {
-        if(points==null || points.Count==0) return "vnavmesh liefert keinen Weg";
+        if(points==null || points.Count==0) return "Mapping the Realm liefert keinen Weg";
         for(int i=0;i<points.Count;i++)
             if(!Valid(points[i])) return "Ungültige Koordinaten im Weg";
         float gap=Vector3.Distance(points[^1],door);

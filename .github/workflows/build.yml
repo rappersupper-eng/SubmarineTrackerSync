@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main, feature/company-buffs-0744, fix/panel-ipc-0748, fix/duty-return-overlay-0749, feature/background-buffs-0750, fix/buff-interval-0751, fix/estate-confirmation-0752, fix/buff-login-retries-0753]
+    branches: [main, feature/company-buffs-0744, fix/panel-ipc-0748, fix/duty-return-overlay-0749, feature/background-buffs-0750, fix/buff-interval-0751, fix/estate-confirmation-0752, fix/buff-login-retries-0753, feature/native-mtr-0754]
     paths:
       - '**.cs'
       - '**.csproj'
@@ -117,7 +117,7 @@ jobs:
             }
           } finally { $archive.Dispose() }
       - name: Package Flottenlog x64
-        if: ${{ !startsWith(env.PLUGIN_VERSION, '0.7.48.') && !startsWith(env.PLUGIN_VERSION, '0.7.49.') && !startsWith(env.PLUGIN_VERSION, '0.7.50.') && !startsWith(env.PLUGIN_VERSION, '0.7.51.') && !startsWith(env.PLUGIN_VERSION, '0.7.52.') && !startsWith(env.PLUGIN_VERSION, '0.7.53.') }}
+        if: ${{ !startsWith(env.PLUGIN_VERSION, '0.7.48.') && !startsWith(env.PLUGIN_VERSION, '0.7.49.') && !startsWith(env.PLUGIN_VERSION, '0.7.50.') && !startsWith(env.PLUGIN_VERSION, '0.7.51.') && !startsWith(env.PLUGIN_VERSION, '0.7.52.') && !startsWith(env.PLUGIN_VERSION, '0.7.53.') && !startsWith(env.PLUGIN_VERSION, '0.7.54.') }}
         shell: pwsh
         run: |
           Push-Location Flottenlog/Quellcode
@@ -197,9 +197,11 @@ jobs:
           if ($env:PROMOTE_108 -eq 'true') {
             $notes = "Fachverwaltung je FC unter Lager in Plugin und Flottenlog 1.0.6 (Windows x64, unsigniert). Materialprüfung über alle freigeschalteten Fächer. Migration 009 nach 008 erforderlich. Versionen automatisiert getestet, kein Praxistest im Spiel. [Anleitung]($base/blob/$tag/ANLEITUNG.md)" + [Environment]::NewLine + [Environment]::NewLine + $notes
           }
-          $pluginOnly = $version -like '0.7.48.*' -or $version -like '0.7.49.*' -or $version -like '0.7.50.*' -or $version -like '0.7.51.*' -or $version -like '0.7.52.*' -or $version -like '0.7.53.*'
+          $pluginOnly = $version -like '0.7.48.*' -or $version -like '0.7.49.*' -or $version -like '0.7.50.*' -or $version -like '0.7.51.*' -or $version -like '0.7.52.*' -or $version -like '0.7.53.*' -or $version -like '0.7.54.*'
           if ($pluginOnly) {
-            $change = if ($version -like '0.7.53.*') {
+            $change = if ($version -like '0.7.54.*') {
+              "Lokale Wege mit MappingTheRealm (MTR) über die native Schnittstelle. MTR aus https://love.puni.sh/ment.json installieren und mit /mtr einrichten. Für den Tracker ist vnavmesh nicht mehr erforderlich. Lifestream übernimmt weiter die Anreise. Bitte vor dem ersten Auftrag den Wegtest ausführen."
+            } elseif ($version -like '0.7.53.*') {
               "Gildenbuffs bei Anmeldung und Kommandoänderung sofort prüfen. Bei fehlenden Daten nach 10, 30 und 60 Sekunden erneut prüfen, danach alle fünf Minuten. Lokaler Verlauf unter /sm → Diagnose. Ohne geladene Timer kann das Öffnen des Kommandofensters nötig sein."
             } elseif ($version -like '0.7.52.*') {
               "Gildenhaus und Pult prüfen die aktive FC auch bei fehlender AutoRetainer-FC-ID. Bis zu zehn Sekunden für nachladende Hausdaten und genauere Hinweise zum Abbruch. Kein erneuter Teleport."

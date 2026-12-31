@@ -11,8 +11,7 @@ public sealed partial class Plugin
         Vector3? floor=null;
         try
         {
-            var query=pi.GetIpcSubscriber<Vector3,float,float,Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable");
-            if(query.HasFunction) floor=query.InvokeFunc(candidate,2.5f,4f);
+            floor=automationRead.Nav.Ground(candidate);
         }
         catch(Exception) { safety.Note("Bodenabfrage nicht verfügbar • Wegpunkt vor der Tür prüfen"); }
         var goal=HouseApproach.Choose(candidate,floor,door);
@@ -95,10 +94,9 @@ public sealed partial class Plugin
     {
         if(safety.Delay(now)>0 || InventoryBusy() || AnimationBlocked()) return;
         if(run.Exterior is not {} plot || (!plot.IsDoor(destination) && run.RawPlot?.IsDoor(destination)!=true) || run.GardenUsed ||
-           automationRead.Loaded("vnavmesh")!=true || !automationRead.Flag("vnavmesh.Nav.IsReady") ||
-           !pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").HasAction ||
-           !pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
-        { EndPanel("Gartenweg • Ziel oder vnavmesh-Steuerung nicht bestätigt."); return; }
+           automationRead.Loaded(MtrNavigation.Name)!=true || !automationRead.Nav.GroundReady(client.TerritoryType) ||
+           !automationRead.Nav.Compatible() || automationRead.Nav.Busy())
+        { EndPanel("Gartenweg • Ziel oder MTR-Steuerung nicht bestätigt."); return; }
         if(SelectVisible() || YesNoVisible() || ChestShown())
         { EndPanel("Gartenweg • offenes Menü vor Bewegung schließen."); return; }
         bool staging=HouseApproach.Horizontal(player,destination)>HouseApproach.LocalRadius;
@@ -116,9 +114,8 @@ public sealed partial class Plugin
         run.LegTried|=staging;
         run.Approach=staging?path[^1]:destination;
         run.Progress=new();
-        run.Walking=true;
-        DoorState(run,staging?"Gartenweg • geprüfter Zwischenpunkt, danach Tür neu suchen":$"Gartenweg • vnavmesh direkt • {path.Count} Wegpunkte • Zielabstand {Vector3.Distance(path[^1],destination):F1} m");
+        DoorState(run,staging?"Gartenweg • geprüfter Zwischenpunkt, danach Tür neu suchen":$"Gartenweg • MTR direkt • {path.Count} Wegpunkte • Zielabstand {Vector3.Distance(path[^1],destination):F1} m");
         // Use the exact collision-checked points, without requesting another mesh path or a second navigator.
-        pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(path,false);
+        run.Movement=automationRead.Nav.Walk(path.ToArray());
     }
 }

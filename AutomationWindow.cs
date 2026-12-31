@@ -17,8 +17,11 @@ public partial class Config
     public Dictionary<ulong,ulong> AutomationCharacters=new();
 }
 
-internal sealed class DalamudAutomationRead(IDalamudPluginInterface pi) : IAutomationRead
+internal sealed class DalamudAutomationRead(IDalamudPluginInterface pi,IClientState client) : IAutomationRead
 {
+    internal readonly MtrNavigation Nav=new(pi);
+    public bool NavigationAvailable()=>Nav.Compatible();
+    public bool GroundReady()=>Nav.GroundReady(client.TerritoryType);
     private readonly Dictionary<string,bool> installed=new(StringComparer.OrdinalIgnoreCase);
     private bool valid;
     internal void Refresh()

@@ -24,7 +24,7 @@ internal static class MenuLayout
         {
             Page.Home=>"Start Dashboard Flotte",
             Page.Boats=>"Rückkehr Boote Timer",
-            Page.Automation=>"sauto AutoRetainer Lifestream vnavmesh Charakter Truhe Einlagerung Sicherheit Schonmodus Notstopp Simulation",
+            Page.Automation=>"sauto AutoRetainer Lifestream MappingTheRealm Mapping the Realm MTR Charakter Truhe Einlagerung Sicherheit Schonmodus Notstopp Simulation",
             Page.Statistics=>"Ertrag Routen Gil Reparatur Statistik",
             Page.Storage=>"slager Bestand Material Truhe",
             Page.Pay=>"spay Auszahlung Verkauf",
@@ -32,7 +32,7 @@ internal static class MenuLayout
             Page.Admin=>"sadmin Rechte Rollen",
             Page.Overlay=>"sus stteam Anzeige Größe Farben",
             Page.Alerts=>"Chat Meldungen Warnungen",
-            Page.Plugins=>"SubmarineTracker Submarine Tracker AutoRetainer Lifestream vnavmesh Schnellinstallation Installieren Repository Quellen Abhängigkeiten",
+            Page.Plugins=>"SubmarineTracker Submarine Tracker AutoRetainer Lifestream MappingTheRealm Mapping the Realm MTR Schnellinstallation Installieren Repository Quellen Abhängigkeiten",
             Page.Settings=>"Verbindung Einladung Synchronisierung Server Akzentfarbe",
             Page.Diagnostics=>"Last Leistung Performance Fehler",
             _=>""

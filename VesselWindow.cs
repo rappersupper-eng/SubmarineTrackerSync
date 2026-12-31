@@ -28,11 +28,13 @@ public sealed partial class Plugin
         internal EstatePath? SavedPath;
         internal readonly long DoorLoadUntil=now+2500;
         internal nint Panel;
-        internal bool Walking,Targeted,Entrance,DoorOpened;
+        internal bool Targeted,Entrance,DoorOpened;
+        internal Task? Movement,Stopping;
+        internal bool Walking=>Movement!=null;
         internal EstateDoor? Exterior,RawPlot;
         internal WalkProgress Progress=new();
         internal LootGuard? Loot;
-        internal Task<List<Vector3>>? Path;
+        internal Task<Vector3[]>? Path;
         internal CancellationTokenSource? Cancel;
         internal PanelHandoff? Handoff;
         internal Transfer? Chest;
@@ -72,6 +74,12 @@ public sealed partial class Plugin
             throw new InvalidOperationException($"Mindestens {config.MinimumFreeSlots} freie Inventarplätze erforderlich.");
     }
 
+    private static void ObserveMtr(Task task)
+    {
+        _=task.ContinueWith(t=>{ _=t.Exception; },CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+    }
+
     private void EndPanel(string message,bool manual=false)
     {
         if (panelRun is not {} run) return;
@@ -98,10 +106,24 @@ public sealed partial class Plugin
             run.Cancel?.Cancel();
             if(run.StreamMoving && IsTravelBusy())
                 pi.GetIpcSubscriber<object>("Lifestream.Abort").InvokeAction();
-            if (run.Walking && automationRead.Flag("vnavmesh.Path.IsRunning"))
-                pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
         }
-        catch { travelNotice+=" Bewegung in vnavmesh prüfen."; safety.Note("Bewegungsstopp unbestätigt"); }
+        catch { safety.Note("Abbruch von Wegsuche oder Lifestream unbestätigt"); }
+        try
+        {
+            if(run.Movement is {} walk)
+            {
+                if(run.Stopping==null && (!walk.IsCompleted || automationRead.Nav.OwnRoute()))
+                    run.Stopping=automationRead.Nav.Stop();
+                if(run.Stopping is {} stopping)
+                {
+                    if(stopping.IsFaulted || stopping.IsCanceled) safety.Note("MTR-Stopp nicht bestätigt");
+                    else if(!stopping.IsCompleted) safety.Note("MTR-Stopp für eigenen Auftrag angefordert");
+                    ObserveMtr(stopping);
+                }
+                ObserveMtr(walk);
+            }
+        }
+        catch { travelNotice+=" Bewegung in Mapping the Realm prüfen."; safety.Note("Bewegungsstopp unbestätigt"); }
         finally { run.Cancel?.Dispose(); }
         if (run.Handoff!=null)
         {
@@ -345,10 +367,18 @@ public sealed partial class Plugin
                 automationRead.Refresh();
                 run.NextRefresh=now+2000;
             }
-            bool nav=automationRead.Loaded("vnavmesh")==true;
-            bool moving=nav && automationRead.Flag("vnavmesh.Path.IsRunning");
-            if ((moving && !run.Walking) || (nav && automationRead.Flag("vnavmesh.SimpleMove.PathfindInProgress")))
-            { EndPanel("Andere Navigation aktiv."); return; }
+            var mtr=automationRead.Nav;
+            bool nav=automationRead.Loaded(MtrNavigation.Name)==true;
+            if(nav && !mtr.Compatible()) { EndPanel("Mapping the Realm • Schnittstelle fehlt. MTR aktualisieren."); return; }
+            if(!nav && (run.Walking || run.Path!=null)) { EndPanel("Mapping the Realm nicht mehr geladen."); return; }
+            if(nav && !run.Walking)
+            {
+                if(mtr.RouteActive()) { EndPanel("Andere MTR-Navigation aktiv."); return; }
+                // IsPathfinding includes our own outstanding query.
+                if(run.Path is { IsCompleted:false }) return;
+                if(automationRead.Flag("MappingTheRealm.IsPathfinding"))
+                { EndPanel("Andere MTR-Wegsuche aktiv."); return; }
+            }
             float distance=Vector3.Distance(player.Position,destination);
             if(run.GardenPending)
             {
@@ -367,15 +397,24 @@ public sealed partial class Plugin
                 TryIndoorPath(now,run);
                 return;
             }
-            if (run.Walking)
+            if (run.Movement is {} walk)
             {
-                if (moving && distance>(run.LegActive?0.8f:3.0f))
+                var decision=MtrWalk.Evaluate(walk,run.Stopping,mtr.RouteActive(),mtr.OwnRoute(),
+                    distance<=(run.LegActive?0.8f:3.0f));
+                if(decision==WalkDecision.Foreign) { EndPanel("Andere MTR-Navigation aktiv."); return; }
+                if(decision==WalkDecision.Failed)
+                {
+                    var error=run.Stopping?.Exception??walk.Exception;
+                    EndPanel(error==null?"MTR • Bewegung abgebrochen.":$"MTR • Bewegung fehlgeschlagen ({error.GetBaseException().GetType().Name}).");
+                    return;
+                }
+                if(decision==WalkDecision.Stop) { run.Stopping=mtr.Stop(); return; }
+                if(decision==WalkDecision.Wait)
                 {
                     if(run.Progress.Stalled(now,player.Position)) EndPanel("Acht Sekunden ohne Bewegung. Weg prüfen.");
                     return;
                 }
-                if (moving) pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
-                run.Walking=false;
+                run.Movement=run.Stopping=null;
                 if(run.LegActive)
                 {
                     if(run.RawPlot is not {} raw || HouseApproach.Horizontal(player.Position,raw.Position)>HouseApproach.LocalRadius)
@@ -404,21 +443,21 @@ public sealed partial class Plugin
             }
             if (!PanelReach.Close(distance))
             {
-                if(run.Entrance && !run.Targeted && run.Path==null && (!nav || !automationRead.Flag("vnavmesh.Nav.IsReady")))
+                if(run.Entrance && !run.Targeted && run.Path==null && (!nav || !mtr.GroundReady(client.TerritoryType)))
                 {
-                    DoorState(run,nav?"Eingang erkannt • vnavmesh lädt die Navigationsdaten":"Eingang erkannt • vnavmesh nicht geladen");
+                    DoorState(run,nav?"Eingang erkannt • Mapping the Realm lädt die Navigationsdaten":"Eingang erkannt • Mapping the Realm nicht geladen");
                     if(run.Exterior is {} estate && now>=run.IndoorCheck && !run.SavedTried)
                     {
                         run.SavedTried=true;
                         run.SavedPath=ReadSavedPath(estate);
-                        if(run.SavedPath==null) safety.Note("Kein passender FC-Hausweg • warte auf vnavmesh");
+                        if(run.SavedPath==null) safety.Note("Kein passender FC-Hausweg • warte auf Mapping the Realm");
                     }
                     else TryIndoorPath(now,run);
                     return;
                 }
-                if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder vnavmesh aktivieren."); return; }
+                if (run.Targeted || !nav || run.Path?.IsCompletedSuccessfully==true && run.Cancel==null) { EndPanel("Zum Ziel gehen oder Mapping the Realm aktivieren."); return; }
                 run.Status="Weg zum Ziel berechnen";
-                if (!run.Entrance && !automationRead.Flag("vnavmesh.Nav.IsReady")) return;
+                if (!run.Entrance && !mtr.GroundReady(client.TerritoryType)) return;
                 if (run.Path==null)
                 {
                     if(run.Exterior!=null && (run.GardenUsed || run.SearchCount>=HouseApproach.MaxQueries))
@@ -426,29 +465,27 @@ public sealed partial class Plugin
                     if(!Permit(AutomationAction.Wegsuche)) return;
                     var goal=run.Exterior==null?destination:OutdoorGoal(run,player.Position,destination);
                     run.Cancel=new();
-                    run.Path=pi.GetIpcSubscriber<Vector3,Vector3,bool,CancellationToken,Task<List<Vector3>>>(
-                        "vnavmesh.Nav.PathfindCancelable").InvokeFunc(player.Position,goal,false,run.Cancel.Token);
+                    run.Path=mtr.Calculate(player.Position,goal,run.Cancel.Token);
+                    ObserveMtr(run.Path);
                     return;
                 }
                 if (!run.Path.IsCompleted) return;
                 if(!run.Path.IsCompletedSuccessfully)
                 {
-                    var error=run.Path.IsCanceled?"vnavmesh • Wegsuche abgebrochen":
-                        $"vnavmesh • Wegsuche fehlgeschlagen ({run.Path.Exception?.GetBaseException().GetType().Name})";
+                    var error=run.Path.IsCanceled?"Mapping the Realm • Wegsuche abgebrochen":
+                        $"Mapping the Realm • Wegsuche fehlgeschlagen ({run.Path.Exception?.GetBaseException().GetType().Name})";
                     RejectPath(run,error,true);
                     return;
                 }
                 var points=run.Path.Result;
                 if(HouseApproach.Check(points,destination) is {} problem)
                 { RejectPath(run,problem,true); return; }
-                if(!pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop").HasAction)
-                { RejectPath(run,"vnavmesh • Stoppfunktion fehlt. Keine Bewegung gestartet.",false); return; }
+                if(!mtr.GroundReady(client.TerritoryType)) return;
                 if(!Permit(AutomationAction.Bewegung)) return;
                 run.Cancel?.Dispose();
                 run.Cancel=null;
-                run.Walking=true;
                 run.Status=run.Exterior!=null?"Zur Haustür gehen":run.Entrance?"Zum Werkstatteingang gehen":toChest?"Zur Gildentruhe gehen":"Zum Werkstattpult gehen";
-                pi.GetIpcSubscriber<List<Vector3>,bool,object>("vnavmesh.Path.MoveTo").InvokeAction(points,false);
+                run.Movement=mtr.Walk(points);
                 return;
             }
             if(run.Entrance && !DoorGuide.CanSelect(panel!=null,panel?.IsTargetable==true,
